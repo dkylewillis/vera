@@ -63,7 +63,7 @@ jobs:
           VERA_PRO_SUPABASE_URL: ${{ secrets.VERA_PRO_SUPABASE_URL }}
           VERA_PRO_SUPABASE_ANON_KEY: ${{ secrets.VERA_PRO_SUPABASE_ANON_KEY }}
           VERA_PRO_RELAY_URL: ${{ secrets.VERA_PRO_RELAY_URL }}
-        run: node packages/vera-app/scripts/write-pro-cloud.cjs
+        run: node packages/vera-app/scripts/write-pro-cloud.cjs --require
 
       - name: Build Windows NSIS installer
         working-directory: packages/vera-app

@@ -1311,6 +1311,22 @@ def test_cloud_agent_relay_is_documented():
     assert "stays unrestricted" in changelog
 
 
+def test_packaged_account_config_is_not_rewritten():
+    """The installer packages pro-cloud.json written earlier and does not clear it."""
+    getting_started = (DOCS / "desktop-app-getting-started.md").read_text(encoding="utf-8")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    workflow = (ROOT / ".github" / "workflows" / "sidecar-release.yml").read_text(encoding="utf-8")
+    builder = (ROOT / "packages" / "vera-app" / "electron-builder.config.cjs").read_text(
+        encoding="utf-8"
+    )
+    assert "does not write it again" in getting_started
+    assert "Another checkout needs its own repo-root `.env`" in getting_started
+    assert "regenerating" in changelog
+    assert "pro-cloud.json" in changelog
+    assert "write-pro-cloud.cjs --require" in workflow
+    assert "writeProCloud" not in builder
+
+
 def test_desktop_security_and_markdown_locator_docs():
     architecture = (DOCS / "desktop-app-architecture.md").read_text(encoding="utf-8")
     troubleshooting = (DOCS / "troubleshooting.md").read_text(encoding="utf-8")

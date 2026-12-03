@@ -110,6 +110,11 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ### Fixed
 
+- Packaged Account sign-in keeps the VERA Pro settings written before
+  electron-builder runs. The Windows installer step was regenerating
+  `pro-cloud.json` without `VERA_PRO_SITE_URL`, `VERA_PRO_SUPABASE_URL`,
+  `VERA_PRO_SUPABASE_ANON_KEY`, and `VERA_PRO_RELAY_URL`, so a release built
+  on the CI machine shipped with Account disconnected.
 - The chat composer keeps typed text off the model button. The input is at least two lines, with the model on the bottom row.
 - Citations saved before a library moved its archives under `.vera/archives` open the document. Those citations still name `Sheet.pdf.vera` beside the source, which is no longer there, so the viewer was switching to the chunk tab. It now opens the source file that stayed in place.
 - The first click on a citation opens that page. The viewer used to finish loading the PDF on page 1, so a second click was required to scroll.

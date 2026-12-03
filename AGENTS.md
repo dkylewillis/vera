@@ -295,7 +295,9 @@ non-obvious caveats for this environment; standard commands live in the sections
   separate from a personal OpenRouter key) when the build includes `pro-cloud.json` or
   `VERA_PRO_SITE_URL` / `VERA_PRO_SUPABASE_URL` / `VERA_PRO_SUPABASE_ANON_KEY`.
   `npm run app:dev` loads those variables from the gitignored repo-root `.env`
-  (see `.env.example`); a shell value wins. Otherwise add
+  (see `.env.example`); a shell value wins. `npm run app:dist` copies them into
+  `pro-cloud.json`, and the installer packages that file without writing it
+  again. Otherwise add
   OpenAI, OpenRouter, Ollama, or LM Studio under **AI providers** (model lists load once a key
   is saved or a local server connects). There is no offline answer
   mode, so Chat offers **Use VERA Pro** and **Add your own provider** when none is configured.

@@ -164,8 +164,14 @@ public site URL, the Supabase anon key, and the cloud relay origin, not the
 service role key. A source run reads them from the repo-root `.env` (copy
 `.env.example`). `npm run app:dev` loads that file before Electron starts, and
 the desktop process loads it again when it is not packaged. Values already
-set in the shell win. A packaged build with empty `pro-cloud.json` shows
-Account as not connected. Release builds fill that file from the same variables.
+set in the shell win. `npm run app:dist` and `npm run app:release` copy
+them into `pro-cloud.json` before electron-builder runs. The Windows release
+workflow writes that same file from the repository secrets and fails the build
+when any of the four values is missing. Packaging uses the file already
+written and does not write it again, so the installer keeps the account
+connection. A packaged build with an empty `pro-cloud.json` shows Account as
+not connected. Another checkout needs its own repo-root `.env`; that file is
+not committed.
 
 Chat through VERA Pro sends the question and retrieved passages to OpenRouter and the
 selected model provider. When OpenRouter rejects the saved key, VERA asks the
