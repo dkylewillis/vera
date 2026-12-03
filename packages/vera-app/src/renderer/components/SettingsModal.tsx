@@ -342,6 +342,21 @@ export function SettingsModal({
     };
   }, [section]);
 
+  // Pro sign-in (or recovery) writes the key/provider on disk; reload without flushing a stale draft.
+  useEffect(() => {
+    if (!account?.hasProKey) return undefined;
+    const draft = draftRef.current.list;
+    const proReady = draft.some((profile) => profile.preset_key === PRO_PRESET_KEY && profile.has_api_key);
+    if (proReady) return undefined;
+    let cancelled = false;
+    void onRefresh().then((saved) => {
+      if (!cancelled) applySaved(saved);
+    }).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [account?.hasProKey]);
+
   function updateList(updater: (prev: ProviderProfile[]) => ProviderProfile[]) {
     const next = updater(draftRef.current.list);
     draftRef.current = { ...draftRef.current, list: next };

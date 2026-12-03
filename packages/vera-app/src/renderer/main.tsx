@@ -2120,6 +2120,14 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (!window.vera?.onProAccountChanged) return undefined;
+    return window.vera.onProAccountChanged((account) => {
+      if (!account.hasProKey) return;
+      void refreshSettings();
+    });
+  }, []);
+
+  useEffect(() => {
     if (!ingestPipelineDescriptors.length) return;
     const installed = ingestPipelineDescriptors.filter((item) => item.installed);
     const match = installed.find(

@@ -13,6 +13,7 @@ import {
   usagePercent,
   veraProLimitMessage,
   veraAuthCallbackFromArgs,
+  ensureProProviderPresent,
   withProProvider,
 } from './pro.js';
 import type { AppSettings } from './contracts.js';
@@ -79,6 +80,33 @@ describe('VERA Pro credential separation', () => {
     expect(next.embedding_model).toBe('hashing');
     const again = withProProvider(next);
     expect(again.providers.filter((profile) => profile.preset_key === PRO_PRESET_KEY)).toHaveLength(1);
+  });
+
+  it('restores a missing Pro provider without stealing the Chat default', () => {
+    const settings: AppSettings = {
+      providers: [{
+        id: 'prov_own',
+        preset_key: 'openrouter',
+        label: 'OpenRouter',
+        provider: 'openai_compatible',
+        base_url: PRO_OPENROUTER_BASE_URL,
+        api_key_env: 'OPENROUTER_API_KEY',
+        auth_type: 'api_key',
+        temperature: 0.2,
+        models: ['openai/gpt-4.1-mini'],
+      }],
+      active_provider_id: 'prov_own',
+      active_model: 'openai/gpt-4.1-mini',
+      active_mode_id: '',
+      embedding_model: 'hashing',
+      ingest_pipeline: 'pymupdf',
+      ingest_pipeline_configs: {},
+    };
+    const next = ensureProProviderPresent(settings);
+    expect(next.providers).toHaveLength(2);
+    expect(next.providers.some((profile) => profile.preset_key === PRO_PRESET_KEY)).toBe(true);
+    expect(next.active_provider_id).toBe('prov_own');
+    expect(next.active_model).toBe('openai/gpt-4.1-mini');
   });
 });
 

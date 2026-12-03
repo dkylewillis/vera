@@ -34,6 +34,7 @@ import {
   PRO_PKCE_SECRET,
   PRO_PRESET_KEY,
   PRO_SESSION_SECRET,
+  ensureProProviderPresent,
   parseVeraAuthCallback,
   providerCredentialKey,
   veraAuthCallbackFromArgs,
@@ -1060,7 +1061,7 @@ function writeSettings(settings: AppSettings): AppSettings {
   const layoutLabDir = settings.layout_lab_dir === undefined
     ? previousLayoutLabDir
     : settings.layout_lab_dir.trim();
-  const sanitized: AppSettings = {
+  let sanitized: AppSettings = {
     providers: (settings.providers || [])
       .map(normalizeProvider)
       .filter((value): value is ProviderProfile => value !== null),
@@ -1074,6 +1075,8 @@ function writeSettings(settings: AppSettings): AppSettings {
     agent_service: incomingAgent,
     layout_lab_dir: layoutLabDir,
   };
+  // Settings autosave can race Pro sign-in and drop vera_pro while the key remains.
+  if (hasProKey()) sanitized = ensureProProviderPresent(sanitized);
   const target = settingsPath();
   const temp = `${target}.tmp`;
   writeFileSync(temp, JSON.stringify(sanitized, null, 2), 'utf8');
@@ -1243,6 +1246,13 @@ async function currentProAccount(): Promise<ProAccount> {
       } catch (error) {
         keyError = error instanceof Error ? error.message : 'Unable to save the VERA Pro key.';
       }
+    } else if (
+      hasProKey()
+      && (usage.subscriptionStatus === 'active' || usage.subscriptionStatus === 'trialing')
+      && !readSettings().providers.some((profile) => profile.preset_key === PRO_PRESET_KEY)
+    ) {
+      // Key survived a Settings autosave that dropped the Pro provider row.
+      writeSettings(ensureProProviderPresent(readSettings()));
     }
     const account: ProAccount = {
       ...base,

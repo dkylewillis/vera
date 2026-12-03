@@ -165,18 +165,31 @@ export function proProviderProfile(existingId?: string): ProviderProfile {
   };
 }
 
-/** Ensure the VERA Pro provider exists and is the default chat provider. */
-export function withProProvider(settings: AppSettings): AppSettings {
+/** Add or refresh the VERA Pro provider row without changing the Chat default. */
+export function ensureProProviderPresent(settings: AppSettings): AppSettings {
   const existing = settings.providers.find((profile) => profile.preset_key === PRO_PRESET_KEY);
   const profile = proProviderProfile(existing?.id);
   if (existing?.model_options) profile.model_options = existing.model_options;
+  if (existing?.models_refreshed_at) profile.models_refreshed_at = existing.models_refreshed_at;
+  if (existing?.models?.length) {
+    profile.models = [...existing.models];
+    profile.available_models = existing.available_models?.length
+      ? [...existing.available_models]
+      : [...existing.models];
+  }
   const providers = existing
     ? settings.providers.map((entry) => (entry.preset_key === PRO_PRESET_KEY ? profile : entry))
     : [...settings.providers, profile];
+  return { ...settings, providers };
+}
+
+/** Ensure the VERA Pro provider exists and is the default chat provider. */
+export function withProProvider(settings: AppSettings): AppSettings {
+  const withProvider = ensureProProviderPresent(settings);
+  const profile = withProvider.providers.find((entry) => entry.preset_key === PRO_PRESET_KEY);
   return {
-    ...settings,
-    providers,
-    active_provider_id: profile.id,
+    ...withProvider,
+    active_provider_id: profile?.id || PRO_PROVIDER_ID,
     active_model: PRO_DEFAULT_MODELS[0],
   };
 }
