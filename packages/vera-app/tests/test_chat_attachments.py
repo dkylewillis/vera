@@ -329,11 +329,13 @@ def test_filter_lists_details_and_registers_citations(tmp_path) -> None:
     request = {"path": str(archive)}
     registry = CitationRegistry()
     search_tool = SearchTool(request, mode, citations=registry)
+    events: list[dict] = []
     ctx = ToolContext(
         request=request,
         mode=mode,
         citations=registry,
         search_tool=search_tool,
+        write_event=events.append,
     )
     listed = _run_filter({"where": {"record_type": "detail"}}, ctx)
     assert listed["total"] == 1
@@ -343,7 +345,92 @@ def test_filter_lists_details_and_registers_citations(tmp_path) -> None:
     assert listed["records"][0]["regions"][0]["bbox"] == [1, 2, 3, 4]
     assert search_tool.chunk_count == 1
     assert search_tool.citations[0]["result"]["chunk_id"] == "chunk_0001"
+    assert events[0] == {
+        "event": "search_start",
+        "query": '{"record_type": "detail"}',
+        "mode": "filter",
+        "top_k": 0,
+    }
+    assert events[1] == {
+        "event": "search_done",
+        "query": '{"record_type": "detail"}',
+        "mode": "filter",
+        "hits": 1,
+    }
     keys = _run_filter({}, ctx)
     assert {item["key"] for item in keys["facets"]} >= {"record_type", "record_label"}
     record_types = next(item for item in keys["facets"] if item["key"] == "record_type")
     assert {item["value"] for item in record_types["values"]} == {"detail", "sheet"}
+    assert events[2] == {"event": "search_start", "query": "", "mode": "facets", "top_k": 0}
+    assert events[3]["event"] == "search_done"
+    assert events[3]["mode"] == "facets"
+    assert events[3]["query"] == ""
+    assert events[3]["hits"] == len(keys["facets"])
+    assert events[3]["hits"] > 0
+    assert search_tool.searches[0]["mode"] == "filter"
+    assert search_tool.searches[0]["hits"] == 1
+    assert search_tool.searches[1]["mode"] == "facets"
+    assert search_tool.searches[1]["hits"] == len(keys["facets"])
+
+
+def test_bound_where_limits_filter_and_citations(tmp_path) -> None:
+    from vera_app.chat import _enforce_admitted, _split_prior_evidence
+    from vera_doc import ChunkRecord
+
+    archive = tmp_path / "drainage.vera"
+    with VeraDocument.create(archive) as document:
+        document.add(
+            [
+                ChunkRecord(
+                    id="chunk_0001",
+                    text="flume body",
+                    metadata={"record_type": "detail", "page_start": 18},
+                ),
+                ChunkRecord(
+                    id="chunk_0002",
+                    text="sheet",
+                    metadata={"record_type": "sheet", "page_start": 18},
+                ),
+            ]
+        )
+    bindings = {
+        "search": {"where": {"record_type": "detail"}},
+        "filter": {"where": {"record_type": "detail"}},
+    }
+    mode = Mode(id="details", label="Details", bindings=bindings)
+    request = {"path": str(archive)}
+    registry = CitationRegistry()
+    search_tool = SearchTool(request, mode, citations=registry)
+    ctx = ToolContext(
+        request=request,
+        mode=mode,
+        citations=registry,
+        search_tool=search_tool,
+        bindings=bindings,
+    )
+    table = ToolTable(_builtin_tools(search_tool))
+    listed = table.dispatch("filter", {}, ctx)
+    assert listed["total"] == 1
+    assert listed["records"][0]["metadata"]["record_type"] == "detail"
+
+    kept, dropped = _split_prior_evidence(
+        [
+            {"id": "C9", "chunk_id": "old", "metadata": {"record_type": "sheet"}, "text": "sheet"},
+            {"id": "C8", "chunk_id": "kept", "metadata": {"record_type": "detail"}, "text": "flume"},
+        ],
+        table,
+        ctx,
+    )
+    assert dropped == ["C9"]
+    assert [item["id"] for item in kept] == ["C8"]
+
+    events: list[dict] = []
+    sheet_id = registry.label(
+        {"chunk_id": "chunk_0002", "text": "sheet", "metadata": {"record_type": "sheet"}},
+        record=True,
+    )
+    answer = _enforce_admitted(f"The sheet [{sheet_id}].", registry, table, ctx, dropped, events.append)
+    assert f"[{sheet_id}]" not in answer
+    assert "[C9]" not in answer
+    assert events[-1]["dropped"] == [sheet_id, "C9"]
+    assert [item["result"]["chunk_id"] for item in registry.recorded] == ["chunk_0001"]

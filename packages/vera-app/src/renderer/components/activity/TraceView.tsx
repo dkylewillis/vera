@@ -82,10 +82,22 @@ export function TraceView({ events }: { events: StreamEvent[] }) {
           );
         }
         if (ev.event === 'search_start' || ev.event === 'search_done') {
+          const pending = ev.event !== 'search_done';
+          const count = ev.hits ?? 0;
+          const badge = ev.mode === 'facets'
+            ? (pending ? 'checking filters' : 'filters listed')
+            : ev.mode === 'filter'
+              ? (pending ? 'filtering' : 'filter done')
+              : (pending ? 'searching' : 'search done');
+          const meta = ev.mode === 'facets'
+            ? (pending ? '…' : `${count} ${count === 1 ? 'field' : 'fields'}`)
+            : ev.mode === 'filter'
+              ? (pending ? `${ev.query} …` : `${ev.query} · ${count} ${count === 1 ? 'chunk' : 'chunks'}`)
+              : (pending ? `${ev.query} …` : `${ev.query} · ${ev.mode}, ${count} ${count === 1 ? 'hit' : 'hits'}`);
           return (
             <div className="traceEntry traceSearch" key={index}>
-              <span className={ev.event === 'search_done' ? 'traceBadge search done' : 'traceBadge search'}>{ev.event === 'search_done' ? 'search done' : 'searching'}</span>
-              <span className="traceMeta">{ev.query}{ev.event === 'search_done' ? ` · ${ev.mode}, ${ev.hits} hits` : ' …'}</span>
+              <span className={pending ? 'traceBadge search' : 'traceBadge search done'}>{badge}</span>
+              <span className="traceMeta">{meta}</span>
             </div>
           );
         }

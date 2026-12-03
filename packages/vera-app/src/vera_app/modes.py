@@ -8,7 +8,8 @@ files into a user modes directory (user files win on name collisions).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +44,7 @@ class Mode:
     max_figure_images: int = 4
     search_policy: str = "auto"
     tools: tuple[str, ...] = ()
+    bindings: dict[str, dict[str, Any]] = field(default_factory=dict)
     builtin: bool = False
     path: str = ""
 
@@ -61,6 +63,7 @@ class Mode:
             "max_figure_images": self.max_figure_images,
             "search_policy": self.search_policy,
             "tools": list(self.tools),
+            "bindings": {tool: dict(args) for tool, args in self.bindings.items()},
             "builtin": self.builtin,
             "path": self.path,
         }
@@ -124,6 +127,29 @@ def _tool_allowlist(value: str) -> tuple[str, ...]:
     return names
 
 
+def parse_binding_value(value: str) -> Any:
+    """Parse a bound argument. JSON when it parses, otherwise the raw string."""
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        return value
+
+
+def parse_bindings(meta: dict[str, str]) -> dict[str, dict[str, Any]]:
+    """Read ``tool.arg`` frontmatter keys into ``{tool: {arg: value}}``."""
+    bindings: dict[str, dict[str, Any]] = {}
+    for key, raw in meta.items():
+        if "." not in key:
+            continue
+        tool, _, arg = key.partition(".")
+        tool = tool.strip()
+        arg = arg.strip()
+        if not tool or not arg:
+            continue
+        bindings.setdefault(tool, {})[arg] = parse_binding_value(raw)
+    return bindings
+
+
 def _slugify(name: str) -> str:
     slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in name)
     while "--" in slug:
@@ -154,6 +180,7 @@ def parse_mode(text: str, *, path: str = "", builtin: bool = False) -> Mode | No
         max_figure_images=max(0, min(20, _coerce_int(meta.get("max_figure_images", "4"), 4))),
         search_policy=_search_policy(meta.get("search_policy", "auto")),
         tools=_tool_allowlist(meta.get("tools", "")),
+        bindings=parse_bindings(meta),
         builtin=builtin,
         path=path,
     )

@@ -81,6 +81,8 @@ describe('ChatComposer file chips', () => {
         onStopAnswer={() => {}}
       />,
     );
+    expect(html).toContain('askComposer--multiline');
+    expect(html).toContain('rows="2"');
     expect(html).toContain('Select documents or attach a file to ask');
     expect(html).not.toMatch(/<textarea[^>]*disabled/);
     expect(html).not.toMatch(/<button[^>]*attachButton[^>]*disabled/);

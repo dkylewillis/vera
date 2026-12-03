@@ -2034,6 +2034,27 @@ def test_list_modes_action_returns_builtin_modes():
     assert {"ask", "research", "summarize"} <= ids
 
 
+def test_list_commands_action_reads_commands_dir(tmp_path):
+    folder = tmp_path / "commands"
+    folder.mkdir()
+    (folder / "details.md").write_text(
+        "---\n"
+        "name: details\n"
+        "description: Details only\n"
+        'search.where: {"record_type": "detail"}\n'
+        "---\n"
+        "{{ input }}\n",
+        encoding="utf-8",
+    )
+    response = handle({"id": "1", "action": "list_commands", "commands_dir": str(folder)})
+
+    assert response["ok"] is True
+    assert response["result"]["commands"][0]["id"] == "details"
+    assert response["result"]["commands"][0]["bindings"]["search"]["where"] == {
+        "record_type": "detail"
+    }
+
+
 def test_llm_config_accepts_injected_api_key():
     config = LlmConfig.from_request(
         {

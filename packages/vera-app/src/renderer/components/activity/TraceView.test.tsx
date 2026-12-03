@@ -26,5 +26,32 @@ describe('TraceView', () => {
     expect(html.match(/>search done</g)).toHaveLength(1);
     expect(html).not.toContain('I will search.');
     expect(html).not.toContain('More streamed text.');
+    expect(html).toContain('4 hits');
+  });
+
+  it('labels a facet listing separately from a search', () => {
+    const events: StreamEvent[] = [
+      { id: 'answer-1', event: 'search_start', query: '', mode: 'facets' },
+      { id: 'answer-1', event: 'search_done', query: '', mode: 'facets', hits: 4 },
+      { id: 'answer-1', event: 'search_start', query: '{"record_type":"detail"}', mode: 'filter' },
+      {
+        id: 'answer-1',
+        event: 'search_done',
+        query: '{"record_type":"detail"}',
+        mode: 'filter',
+        hits: 2,
+      },
+    ];
+
+    const html = renderToStaticMarkup(<TraceView events={events} />);
+
+    expect(html).toContain('checking filters');
+    expect(html).toContain('filters listed');
+    expect(html).toContain('4 fields');
+    expect(html).toContain('filtering');
+    expect(html).toContain('filter done');
+    expect(html).toContain('2 chunks');
+    expect(html).not.toContain('0 hits');
+    expect(html).not.toContain('>searching<');
   });
 });

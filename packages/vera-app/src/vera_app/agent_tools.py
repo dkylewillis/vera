@@ -7,6 +7,8 @@ that still have budget and currently apply.
 
 from __future__ import annotations
 
+import copy
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -18,6 +20,9 @@ from vera_app.types import Request, WriteEvent
 
 ToolHandler = Callable[[dict[str, Any], "ToolContext"], dict[str, Any]]
 Availability = Callable[["ToolContext"], bool]
+# A tool's own check: does this citation satisfy the arguments the mode bound?
+Admits = Callable[[dict[str, Any], dict[str, Any]], bool]
+Bindings = dict[str, dict[str, Any]]
 
 
 @dataclass
@@ -33,6 +38,8 @@ class ToolContext:
     vision_available: bool = True
     calls: dict[str, int] = field(default_factory=dict)
     search_tool: Any = None
+    # tool name -> argument name -> value the model cannot change
+    bindings: Bindings = field(default_factory=dict)
 
 
 @dataclass
@@ -44,6 +51,7 @@ class AgentTool:
     run: ToolHandler
     max_calls: int
     available: Availability = lambda _ctx: True
+    admits: Admits | None = None
 
     def schema_name(self) -> str:
         return str(self.schema.get("function", {}).get("name") or self.name)
@@ -79,15 +87,42 @@ class ToolTable:
                 offered.append(tool)
         return offered
 
-    def schemas(self, offered: list[AgentTool]) -> list[dict[str, Any]] | None:
+    def schemas(
+        self,
+        offered: list[AgentTool],
+        bindings: Bindings | None = None,
+    ) -> list[dict[str, Any]] | None:
         if not offered:
             return None
-        return [tool.schema for tool in offered]
+        bound = bindings or {}
+        schemas: list[dict[str, Any]] = []
+        for tool in offered:
+            schema = copy.deepcopy(tool.schema)
+            _hide_bound_scalars(schema, bound.get(tool.name) or {})
+            schemas.append(schema)
+        return schemas
+
+    def admits(self, result: dict[str, Any], ctx: ToolContext) -> bool:
+        """Whether a chunk may be cited under the bound arguments.
+
+        Tools that did not implement ``admits``, and tools with no bindings,
+        do not constrain citations. When at least one bound tool can judge,
+        the chunk must satisfy one of them.
+        """
+        judges = [
+            tool
+            for tool in self._tools
+            if tool.admits is not None and ctx.bindings.get(tool.name)
+        ]
+        if not judges:
+            return True
+        return any(bool(tool.admits(result, ctx.bindings[tool.name])) for tool in judges)
 
     def dispatch(self, name: str, arguments: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         tool = next((item for item in self._tools if item.name == name), None)
         if tool is None:
             return {"error": f"Unknown tool: {name}"}
+        arguments = apply_bindings(arguments, ctx.bindings.get(name))
         used = ctx.calls.get(name, 0)
         if used >= tool.max_calls:
             return {"error": f"Tool budget exhausted for {name}; answer with what you have."}
@@ -102,6 +137,61 @@ class ToolTable:
         if not isinstance(output, dict):
             return {"result": output}
         return output
+
+
+def apply_bindings(arguments: dict[str, Any] | None, bound: dict[str, Any] | None) -> dict[str, Any]:
+    """Fill in bound arguments. Object values merge, and bound keys win."""
+    merged = dict(arguments or {})
+    for key, value in (bound or {}).items():
+        current = merged.get(key)
+        if isinstance(value, dict) and isinstance(current, dict):
+            merged[key] = {**current, **value}
+        else:
+            merged[key] = copy.deepcopy(value) if isinstance(value, dict) else value
+    return merged
+
+
+def merge_bindings(*layers: Bindings | None) -> Bindings:
+    """Combine binding layers. Later layers win for the same tool argument."""
+    merged: Bindings = {}
+    for layer in layers:
+        for tool, args in (layer or {}).items():
+            slot = merged.setdefault(tool, {})
+            slot.update(args)
+    return merged
+
+
+def binding_note(bindings: Bindings | None) -> str:
+    """Tell the model which arguments are fixed, without interpreting them."""
+    lines: list[str] = []
+    for tool in sorted(bindings or {}):
+        args = (bindings or {})[tool]
+        for name in sorted(args):
+            lines.append(
+                f"In this mode `{tool}` always uses {name} = {json.dumps(args[name])}. "
+                "Say so when the allowed results do not answer the question."
+            )
+    return "\n".join(lines)
+
+
+def _hide_bound_scalars(schema: dict[str, Any], bound: dict[str, Any]) -> None:
+    """Remove bound non-object arguments from the schema the model sees."""
+    function = schema.get("function")
+    if not isinstance(function, dict):
+        return
+    parameters = function.get("parameters")
+    if not isinstance(parameters, dict):
+        return
+    properties = parameters.get("properties")
+    if not isinstance(properties, dict):
+        return
+    required = parameters.get("required")
+    for key, value in bound.items():
+        if isinstance(value, dict):
+            continue
+        properties.pop(key, None)
+        if isinstance(required, list) and key in required:
+            required.remove(key)
 
 
 def allowlisted(tools: list[AgentTool], mode: Mode) -> list[AgentTool]:

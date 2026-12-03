@@ -65,6 +65,24 @@ def test_parse_mode_slugifies_label_when_id_omitted() -> None:
     assert "Body text." in mode.instructions
 
 
+def test_parse_mode_reads_tool_argument_bindings() -> None:
+    mode = parse_mode(
+        "---\n"
+        "name: Details\n"
+        'search.where: {"record_type": "detail"}\n'
+        "search.mode: keyword\n"
+        "filter.top_k: 4\n"
+        "---\n"
+        "Answer from details.\n"
+    )
+    assert mode is not None
+    assert mode.bindings["search"]["where"] == {"record_type": "detail"}
+    assert mode.bindings["search"]["mode"] == "keyword"
+    assert mode.bindings["filter"]["top_k"] == 4
+    assert mode.to_dict()["bindings"]["search"]["where"] == {"record_type": "detail"}
+    assert mode.search_mode == "hybrid"
+
+
 def test_user_mode_overrides_builtin_and_unknown_id_falls_back_to_ask(tmp_path) -> None:
     user_dir = tmp_path / "modes"
     user_dir.mkdir()

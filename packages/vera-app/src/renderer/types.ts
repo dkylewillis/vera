@@ -114,6 +114,8 @@ export interface VeraApi {
   deleteSession(id: string): Promise<Session[]>;
   listModes(): Promise<VeraResponse<{ modes: Mode[] }>>;
   openModesFolder(): Promise<unknown>;
+  listCommands(): Promise<VeraResponse<{ commands: ChatCommand[] }>>;
+  openCommandsFolder(): Promise<unknown>;
   pluginsList(): Promise<VeraResponse<PluginsListResult>>;
   /** Opens a `.whl` picker; `null` when the user cancels. */
   pluginsInstall(): Promise<VeraResponse<InstalledPlugin> | null>;
@@ -357,7 +359,18 @@ export interface Mode {
   max_figure_images: number;
   search_policy?: 'auto' | 'first_turn' | 'always';
   tools?: string[];
+  bindings?: Record<string, Record<string, unknown>>;
   builtin: boolean;
+  path: string;
+}
+
+export interface ChatCommand {
+  id: string;
+  name: string;
+  description: string;
+  mode: string;
+  bindings: Record<string, Record<string, unknown>>;
+  template: string;
   path: string;
 }
 

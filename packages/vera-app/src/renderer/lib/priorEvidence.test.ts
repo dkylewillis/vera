@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ChatCitationResult, SessionTurn } from '../types';
-import { citationKey, priorCitationRefs, priorEvidence } from './priorEvidence';
+import { citationKey, citationMetadata, priorCitationRefs, priorEvidence } from './priorEvidence';
 
 function citation(id: string, chunkId: string, file?: string): ChatCitationResult {
   return {
@@ -61,5 +61,23 @@ describe('prior evidence', () => {
     expect(evidence.map((item) => item.id)).toEqual(['C2', 'C1']);
     expect(evidence[0]?.from_latest).toBe(true);
     expect(evidence[1]?.from_latest).toBe(false);
+  });
+
+  it('keeps filter metadata and flattened search fields', () => {
+    const filterRow = citation('C1', 'chunk_0001');
+    filterRow.result = {
+      ...filterRow.result,
+      metadata: { record_type: 'detail', record_label: 'FLUME' },
+    };
+    const searchHit = citation('C2', 'chunk_0002');
+    (searchHit.result as ChatCitationResult['result'] & { record_type?: string }).record_type = 'sheet';
+    expect(citationMetadata(filterRow)).toEqual({ record_type: 'detail', record_label: 'FLUME' });
+    expect(citationMetadata(searchHit).record_type).toBe('sheet');
+    expect(citationMetadata(searchHit).text).toBeUndefined();
+
+    const turns: SessionTurn[] = [
+      { role: 'assistant', content: 'a', timestamp: 1, citations: [filterRow] },
+    ];
+    expect(priorEvidence(turns)[0]?.metadata).toEqual({ record_type: 'detail', record_label: 'FLUME' });
   });
 });

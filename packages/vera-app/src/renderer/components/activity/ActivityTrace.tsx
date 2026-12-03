@@ -1,7 +1,12 @@
-import { FileText, Image as ImageIcon, ListChecks, Search } from 'lucide-react';
+import { FileText, Filter, Image as ImageIcon, ListChecks, ListFilter, Search } from 'lucide-react';
 import type { ChatCitationResult, FigureResult } from '../../types';
 
 export type ActivitySearchItem = { query: string; mode?: string; hits?: number; pending?: boolean };
+
+function countLabel(count: number | undefined, singular: string, plural: string): string {
+  const value = count ?? 0;
+  return `${value} ${value === 1 ? singular : plural}`;
+}
 
 type ActivityStep =
   | { kind: 'scope'; paths: string[] }
@@ -35,6 +40,28 @@ function ActivityStepRow({
   }
   if (step.kind === 'search') {
     const { item } = step;
+    if (item.mode === 'facets') {
+      return (
+        <li className={item.pending ? 'activityItem activityItem--pending' : 'activityItem'}>
+          <ListFilter size={12} className="activityIcon" />
+          <span className="activityText">
+            {item.pending ? 'Checking filters' : 'Checked available filters'}
+            <span className="activityMeta">{item.pending ? ' …' : ` · ${countLabel(item.hits, 'field', 'fields')}`}</span>
+          </span>
+        </li>
+      );
+    }
+    if (item.mode === 'filter') {
+      return (
+        <li className={item.pending ? 'activityItem activityItem--pending' : 'activityItem'}>
+          <Filter size={12} className="activityIcon" />
+          <span className="activityText">
+            Filtered by <code className="activityPill">{item.query}</code>
+            <span className="activityMeta">{item.pending ? ' …' : ` · ${countLabel(item.hits, 'chunk', 'chunks')}`}</span>
+          </span>
+        </li>
+      );
+    }
     return (
       <li className={item.pending ? 'activityItem activityItem--pending' : 'activityItem'}>
         <Search size={12} className="activityIcon" />
@@ -43,7 +70,7 @@ function ActivityStepRow({
           {item.pending ? (
             <span className="activityMeta"> …</span>
           ) : (
-            <span className="activityMeta"> · {item.mode}, {item.hits} {item.hits === 1 ? 'hit' : 'hits'}</span>
+            <span className="activityMeta"> · {item.mode}, {countLabel(item.hits, 'hit', 'hits')}</span>
           )}
         </span>
       </li>
@@ -147,19 +174,26 @@ export function ActivityTrace({
     return <div className="activityTrace activityTrace--live">{list}</div>;
   }
 
-  const searchCount = searches?.length || 0;
+  const items = searches || [];
+  const facetChecks = items.filter((item) => item.mode === 'facets').length;
+  const filterCount = items.filter((item) => item.mode === 'filter').length;
+  const searchCount = items.length - facetChecks - filterCount;
   const sourceCount = citations?.length || 0;
   const imageCount = steps.filter((step) => step.kind === 'image').length;
   const selectedCount = selectedPaths?.length || 0;
   const summaryParts: string[] = [];
   if (selectedCount) summaryParts.push(`${selectedCount} selected document${selectedCount === 1 ? '' : 's'}`);
   if (searchCount) summaryParts.push(`Searched ${searchCount} ${searchCount === 1 ? 'query' : 'queries'}`);
+  if (filterCount) summaryParts.push(`applied ${filterCount} ${filterCount === 1 ? 'filter' : 'filters'}`);
+  if (facetChecks) summaryParts.push(facetChecks === 1 ? 'checked filters' : `checked filters ${facetChecks} times`);
   if (sourceCount) summaryParts.push(`reviewed ${sourceCount} ${sourceCount === 1 ? 'source' : 'sources'}`);
   if (imageCount) summaryParts.push(`viewed ${imageCount} ${imageCount === 1 ? 'image' : 'images'}`);
+  const summary = summaryParts.join(' and ');
+  const summaryLabel = summary ? summary.charAt(0).toUpperCase() + summary.slice(1) : 'Activity';
 
   return (
     <details className="activityDisclosure">
-      <summary>{summaryParts.join(' and ') || 'Activity'}</summary>
+      <summary>{summaryLabel}</summary>
       {list}
     </details>
   );

@@ -20,6 +20,7 @@ import { isModelListStale, MODEL_LIST_MAX_AGE_MS, providerDisplayName, REASONING
 import type {
   AttachmentUsage,
   ChatAttachment,
+  ChatCommand,
   ChatFileAttachment,
   ChatCitationResult,
   Mode,
@@ -70,6 +71,7 @@ export function CenterChatView({
   modePickerOpen,
   onModePickerOpenChange,
   modes,
+  commands = [],
   activeMode,
   onSelectActiveMode,
   onOpenModesFolder,
@@ -136,6 +138,7 @@ export function CenterChatView({
   modePickerOpen: boolean;
   onModePickerOpenChange: (open: boolean | ((value: boolean) => boolean)) => void;
   modes: Mode[];
+  commands?: ChatCommand[];
   activeMode: Mode | null;
   onSelectActiveMode: (id: string) => void;
   onOpenModesFolder: () => void;
@@ -255,6 +258,7 @@ export function CenterChatView({
           onAddAttachments={onAddAttachments}
           onRemoveAttachment={onRemoveAttachment}
           onRemoveFile={onRemoveFile}
+          commands={commands}
           onAsk={onAsk}
           onStopAnswer={onStopAnswer}
         />

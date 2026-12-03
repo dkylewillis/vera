@@ -10,6 +10,15 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ### Added
 
+- Chat modes and slash commands can pre-fill tool arguments. A mode file
+  line such as `search.where: {"record_type": "detail"}` is applied before
+  the tool runs, and the model cannot remove it. `search` and `filter`
+  decide which chunks satisfy a bound `where`; earlier evidence and the
+  final citations stay inside that binding. Slash commands are Markdown
+  files in `userData/commands` (**File → Chat Commands Folder…**). A
+  command uses the same frontmatter for one message, and `{{ input }}` is
+  the rest of the message with the `/name` token removed. Typing `/`
+  lists commands wherever the cursor is in the composer.
 - Desktop library setup can assign PDF pipelines to folders before the first
   conversion. When more than one PDF pipeline is installed, **Different
   folders use a different pipeline** adds paths or patterns such as
@@ -101,6 +110,7 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ### Fixed
 
+- The chat composer keeps typed text off the model button. The input is at least two lines, with the model on the bottom row.
 - Citations saved before a library moved its archives under `.vera/archives` open the document. Those citations still name `Sheet.pdf.vera` beside the source, which is no longer there, so the viewer was switching to the chunk tab. It now opens the source file that stayed in place.
 - The first click on a citation opens that page. The viewer used to finish loading the PDF on page 1, so a second click was required to scroll.
 - Desktop PDF viewer paints scanned pages encoded as JBIG2, JPEG2000, or CCITT. PDF.js 6 drops those images when `wasmUrl` is unset, so plan sheets opened as a blank page.

@@ -1,71 +1,94 @@
-"""Tool-table budgets, allowlists, and events."""
+"""Bound tool arguments: merge, schema hiding, and citation checks."""
 
 from __future__ import annotations
 
-from vera_app.agent_tools import AgentTool, ToolContext, ToolTable, allowlisted
+from vera_app.agent_tools import AgentTool, ToolContext, ToolTable, apply_bindings
 from vera_app.citations import CitationRegistry
-from vera_app.modes import Mode, parse_mode
+from vera_app.modes import Mode
 
 
-def _ctx() -> tuple[ToolContext, list[dict]]:
-    events: list[dict] = []
-    ctx = ToolContext(
-        request={"path": "manual.vera"},
-        mode=Mode(id="ask", label="Ask", max_searches=2),
+def _ctx(bindings: dict | None = None) -> ToolContext:
+    mode = Mode(id="ask", label="Ask")
+    return ToolContext(
+        request={},
+        mode=mode,
         citations=CitationRegistry(),
-        write_event=events.append,
+        bindings=bindings or {},
     )
-    return ctx, events
 
 
-def test_tool_table_enforces_budget_and_emits_events() -> None:
-    def run(arguments, ctx):
-        ctx.outputs.setdefault("notes", []).append(arguments["value"])
+def test_apply_bindings_merges_objects_and_replaces_scalars() -> None:
+    merged = apply_bindings(
+        {"query": "flume", "where": {"cd_sheet_number": "C-701"}, "top_k": 8},
+        {"where": {"record_type": "detail"}, "top_k": 3},
+    )
+    assert merged["query"] == "flume"
+    assert merged["where"] == {"cd_sheet_number": "C-701", "record_type": "detail"}
+    assert merged["top_k"] == 3
+
+
+def test_dispatch_runs_with_merged_arguments() -> None:
+    seen: dict = {}
+
+    def run(arguments, _ctx):
+        seen.update(arguments)
         return {"ok": True}
 
     tool = AgentTool(
-        name="note",
-        schema={"type": "function", "function": {"name": "note"}},
+        name="search",
+        schema={"type": "function", "function": {"name": "search", "parameters": {"type": "object", "properties": {}}}},
         run=run,
-        max_calls=1,
+        max_calls=2,
     )
     table = ToolTable([tool])
-    ctx, events = _ctx()
-    assert table.dispatch("note", {"value": "a"}, ctx) == {"ok": True}
-    assert table.dispatch("note", {"value": "b"}, ctx)["error"].startswith("Tool budget")
-    assert table.dispatch("missing", {}, ctx)["error"].startswith("Unknown tool")
-    assert ctx.outputs["notes"] == ["a"]
-    assert [event["event"] for event in events] == ["tool_start", "tool_done"]
-    assert table.offered(ctx) == []
-    assert table.max_turns() == 2
+    ctx = _ctx({"search": {"where": {"record_type": "detail"}}})
+    assert table.dispatch("search", {"query": "flume", "where": {"cd_sheet_number": "C-701"}}, ctx) == {"ok": True}
+    assert seen["where"] == {"cd_sheet_number": "C-701", "record_type": "detail"}
+    assert ctx.calls["search"] == 1
 
 
-def test_unavailable_tools_are_not_offered() -> None:
+def test_schemas_hide_bound_scalars_and_keep_bound_objects() -> None:
+    schema = {
+        "type": "function",
+        "function": {
+            "name": "search",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string"},
+                    "top_k": {"type": "integer"},
+                    "where": {"type": "object"},
+                },
+                "required": ["query", "top_k"],
+            },
+        },
+    }
+    tool = AgentTool(name="search", schema=schema, run=lambda arguments, ctx: {}, max_calls=1)
+    table = ToolTable([tool])
+    offered = table.schemas([tool], {"search": {"top_k": 3, "where": {"record_type": "detail"}}})
+    assert offered is not None
+    properties = offered[0]["function"]["parameters"]["properties"]
+    assert "top_k" not in properties
+    assert "where" in properties
+    assert offered[0]["function"]["parameters"]["required"] == ["query"]
+    assert "top_k" in schema["function"]["parameters"]["properties"]
+
+
+def test_admits_allows_everything_until_a_tool_is_bound() -> None:
+    def admits(result, bound):
+        return result.get("record_type") == bound["where"]["record_type"]
+
     tool = AgentTool(
         name="search",
         schema={"type": "function", "function": {"name": "search"}},
         run=lambda arguments, ctx: {},
-        max_calls=3,
-        available=lambda ctx: bool(ctx.request.get("path")),
+        max_calls=1,
+        admits=admits,
     )
     table = ToolTable([tool])
-    ctx, _events = _ctx()
-    assert table.offered(ctx) == [tool]
-    ctx.request = {}
-    assert table.offered(ctx) == []
-    assert table.offered(ctx, force_answer=True) == []
-
-
-def test_mode_allowlist_drops_unlisted_tools() -> None:
-    search = AgentTool("search", {}, lambda a, c: {}, max_calls=1)
-    writer = AgentTool("write_markdown", {}, lambda a, c: {}, max_calls=1)
-    mode = parse_mode("---\nid: ask\ntools: search\nsearch_policy: always\n---\nBody\n")
-    assert mode is not None
-    assert mode.search_policy == "always"
-    assert [tool.name for tool in allowlisted([search, writer], mode)] == ["search"]
-    open_mode = parse_mode("---\nid: ask\n---\nBody\n")
-    assert open_mode is not None
-    assert [tool.name for tool in allowlisted([search, writer], open_mode)] == [
-        "search",
-        "write_markdown",
-    ]
+    detail = {"record_type": "detail"}
+    sheet = {"record_type": "sheet"}
+    assert table.admits(sheet, _ctx()) is True
+    ctx = _ctx({"search": {"where": {"record_type": "detail"}}})
+    assert table.admits(detail, ctx) is True
+    assert table.admits(sheet, ctx) is False

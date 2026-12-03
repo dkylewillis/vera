@@ -101,6 +101,8 @@ export interface SearchResult {
   before_chunks?: ContextChunkResult[];
   after_chunks?: ContextChunkResult[];
   file?: string;
+  /** Present when the chunk was listed by filter. Search hits flatten these keys instead. */
+  metadata?: Record<string, unknown>;
 }
 
 export interface SkippedSemanticModelGroup {

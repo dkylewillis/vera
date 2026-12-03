@@ -84,6 +84,11 @@ Initial actions:
 
 `list_modes` and `answer` accept `modes_dir` (Electron `userData/modes`). User
 `.md` files there override built-in Ask/Research/Summarize modes by `id`.
+`list_commands` and `answer` accept `commands_dir` (Electron `userData/commands`).
+A command is a one-message mode: the same frontmatter, plus a prompt template.
+Dotted `tool.arg` keys bind arguments. `ToolTable.dispatch` merges them into
+the model's call, with bound keys winning. `search` and `filter` report which
+chunks satisfy a bound `where`, and the answer drops citations that do not.
 Chat's search tool applies a relative `quality` cutoff (`strict` 0.85,
 `balanced` 0.55, `permissive` 0.0) against the top hit and skips already-cited
 chunks; CLI/MCP search does not. Chat's `filter` tool lists every chunk matching
@@ -202,6 +207,8 @@ and highlights its source in the document viewer. Retrieval controls remain
 available beneath the Search composer. Explorer, chat history, and conversion
 remain sidebar views. Customize Chat behavior with Markdown files in
 `userData/modes`; see [Customize chat modes](desktop-app-getting-started.md#customize-chat-modes).
+Slash commands in `userData/commands` override that mode for one message; see
+[Chat slash commands](desktop-app-getting-started.md#chat-slash-commands).
 
 Figure-aware searches return metadata without image bytes. The renderer calls
 `figure_data` only after selecting a result and caches the returned image data
@@ -429,7 +436,11 @@ The Chat renderer parses assistant Markdown with `remark-gfm` and
 `\(`…`\)` and `\[`…`\]` delimiters are normalized to dollars before parse.
 
 The optional LLM trace renders only explicit `search_start` and `search_done`
-events as retrieval activity. Token-level `answer_delta` and `answer_reset`
+events as retrieval activity. A filter call with no `where` uses `mode` `facets`:
+the trace says it is checking filters and reports how many fields were found,
+and the activity row says it checked available filters. A filter with a `where`
+clause uses `mode` `filter` and reports matching chunks. Neither is shown as a
+search that returned zero hits. Token-level `answer_delta` and `answer_reset`
 events update the streamed answer but are omitted from the diagnostic trace.
 Completed traces retain the real search events shown during generation.
 

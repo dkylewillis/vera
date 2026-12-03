@@ -24,6 +24,32 @@ export interface PriorEvidenceItem {
   heading_path: string | null;
   source_filename: string | null;
   from_latest: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+const METADATA_SKIP = new Set([
+  'text',
+  'regions',
+  'figures',
+  'before_chunks',
+  'after_chunks',
+]);
+
+/** Metadata a citation carried, so a later turn can apply tool bindings to it. */
+export function citationMetadata(citation: ChatCitationResult): Record<string, unknown> {
+  const result = citation.result as ChatCitationResult['result'] & Record<string, unknown>;
+  const nested = result.metadata;
+  if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+    return { ...(nested as Record<string, unknown>) };
+  }
+  const metadata: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(result)) {
+    if (METADATA_SKIP.has(key)) continue;
+    if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) {
+      metadata[key] = value;
+    }
+  }
+  return metadata;
 }
 
 /** Citation ids already used in this session, keyed so two files cannot share a chunk id. */
@@ -67,6 +93,7 @@ export function priorEvidence(turns: SessionTurn[]): PriorEvidenceItem[] {
         heading_path: citation.result.heading_path ?? null,
         source_filename: citation.result.source_filename ?? null,
         from_latest: turn === latest,
+        metadata: citationMetadata(citation),
       });
     }
   }

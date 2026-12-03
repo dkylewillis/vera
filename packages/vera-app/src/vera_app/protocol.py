@@ -30,6 +30,7 @@ SIDECAR_ACTIONS = (
     "ocr_languages_list",
     "ocr_languages_download",
     "list_modes",
+    "list_commands",
     "library_init",
     "library_sync",
     "library_status",

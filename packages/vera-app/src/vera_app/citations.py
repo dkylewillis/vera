@@ -200,6 +200,9 @@ class CitationRegistry:
                 }
                 if file:
                     result["file"] = file
+                meta = entry.get("metadata")
+                if isinstance(meta, dict):
+                    result["metadata"] = meta
                 key = f"{file}::{chunk_id}" if file else chunk_id
                 self._remember(citation_id, key, result, prefer_result=True)
 

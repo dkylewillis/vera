@@ -3228,6 +3228,7 @@ details.traceEntry[open] > summary {
 .askComposer {
   grid-column: 1 / -1;
   grid-row: 2;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -3239,6 +3240,43 @@ details.traceEntry[open] > summary {
   border-radius: 999px;
   box-shadow: none;
   transition: border-color 0.14s, background 0.14s;
+}
+
+.commandPopup {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.commandOption {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.commandOption small {
+  color: var(--text-muted);
+}
+
+.commandOption--active {
+  background: var(--bg-surface-2);
 }
 
 .askComposer:focus-within {
@@ -3273,6 +3311,8 @@ details.traceEntry[open] > summary {
 .askComposer.askComposer--multiline .askInput {
   display: block;
   width: 100%;
+  /* Two text lines, plus the bottom row shared by attach, model, and send. */
+  min-height: calc(2 * 1.55em + 36px);
   padding: 2px 3px 34px;
 }
 
@@ -3287,6 +3327,8 @@ details.traceEntry[open] > summary {
   grid-row: 2;
   align-self: end;
   justify-self: start;
+  min-width: 0;
+  max-width: calc(100% - 88px);
   margin: 0 0 5px 45px;
 }
 
@@ -3475,7 +3517,7 @@ details.traceEntry[open] > summary {
   flex: 1;
   min-width: 0;
   max-height: 200px;
-  padding: 5px 175px 5px 3px;
+  padding: 2px 3px 34px;
   border: 0;
   background: transparent;
   font-size: 14.5px;
@@ -3566,6 +3608,8 @@ details.traceEntry[open] > summary {
 
 .composerBar > .modelPicker:nth-child(2) .modelPickerButton {
   height: 30px;
+  max-width: 100%;
+  min-width: 0;
   padding: 0 7px;
   font-size: 13px;
 }
@@ -3626,6 +3670,7 @@ details.traceEntry[open] > summary {
 }
 
 .modelPickerButton span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

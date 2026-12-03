@@ -55,6 +55,30 @@ def test_search_tool_permissive_keeps_weak_hits(monkeypatch) -> None:
     assert [passage["citation"] for passage in result["passages"]] == ["C1", "C2"]
 
 
+def test_search_tool_drops_neighbors_outside_where(monkeypatch) -> None:
+    def fake_search(request, cancel=None):
+        assert request["where"] == {"record_type": "detail"}
+        return [
+            {
+                "chunk_id": "detail",
+                "score": 1.0,
+                "text": "flume",
+                "record_type": "detail",
+                "before_chunks": [
+                    {"chunk_id": "sheet", "text": "sheet note", "record_type": "sheet"},
+                    {"chunk_id": "other", "text": "other detail", "record_type": "detail"},
+                ],
+            }
+        ]
+
+    monkeypatch.setattr("vera_app.chat.search", fake_search)
+    tool = SearchTool({}, Mode(id="ask", label="Ask"))
+    result = tool.run(
+        {"query": "flume", "where": {"record_type": "detail"}, "quality": "permissive"}
+    )
+    assert result["passages"][0]["context_before"] == ["other detail"]
+
+
 def test_search_tool_exhausted_budget_and_duplicate_hits(monkeypatch) -> None:
     def fake_search(request, cancel=None):
         hits = _hits(("a", 1.0), ("b", 0.9))

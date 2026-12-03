@@ -98,7 +98,7 @@ import { folderScopeInclude, libraryQueryScope, multiLibraryScope, multiLibraryS
 import { hydrateSessionTurns, stripTrace, traceKey } from './lib/sessions';
 import { filterDiscoveredModels, listModelsLlm, providerDisplayName, REASONING_EFFORTS, withDiscoveredModels } from './lib/providers';
 import { SIDECAR_ACTIONS } from '../shared/protocol';
-import type { AgentServiceStatus, AppSettings, BatchConvertResult, ChatAnswerResult, ChatAttachment, ChatFileAttachment, ChatCitationResult, EmbedderDescriptor, ExportResult, FolderEntry, InspectResult, LibraryIndexBuildReport, LibraryIndexStatus, LibrarySyncReport, Mode, PageResult, PipelineDescriptor, PipelineOptions, ProviderProfile, SearchResult, Session, SessionTurn, SkippedSemanticModelGroup, StreamEvent, SourceDocumentResult, ValidateResult } from './types';
+import type { AgentServiceStatus, AppSettings, BatchConvertResult, ChatAnswerResult, ChatAttachment, ChatCommand, ChatFileAttachment, ChatCitationResult, EmbedderDescriptor, ExportResult, FolderEntry, InspectResult, LibraryIndexBuildReport, LibraryIndexStatus, LibrarySyncReport, Mode, PageResult, PipelineDescriptor, PipelineOptions, ProviderProfile, SearchResult, Session, SessionTurn, SkippedSemanticModelGroup, StreamEvent, SourceDocumentResult, ValidateResult } from './types';
 import 'katex/dist/katex.min.css';
 import './styles.css';
 
@@ -154,6 +154,7 @@ function App() {
   const [activeProviderId, setActiveProviderId] = useState('');
   const [activeModel, setActiveModel] = useState('');
   const [modes, setModes] = useState<Mode[]>([]);
+  const [commands, setCommands] = useState<ChatCommand[]>([]);
   const [activeModeId, setActiveModeId] = useState('');
   const [embeddingModel, setEmbeddingModel] = useState(DEFAULT_EMBEDDING_MODEL);
   const [embeddingProviders, setEmbeddingProviders] = useState<string[]>([]);
@@ -1675,12 +1676,12 @@ function App() {
       } else if (ev.event === 'tool_call') {
         setResponseStatus('Retrieving');
       } else if (ev.event === 'search_start') {
-        setResponseStatus('Searching');
+        setResponseStatus(ev.mode === 'facets' ? 'Checking filters' : ev.mode === 'filter' ? 'Filtering' : 'Searching');
         setStreamEvents((prev) => [...prev, ev]);
       } else if (ev.event === 'search_done') {
         setResponseStatus('Retrieving');
         setStreamEvents((prev) => {
-          const revIdx = [...prev].reverse().findIndex((e) => e.event === 'search_start' && e.query === ev.query);
+          const revIdx = [...prev].reverse().findIndex((e) => e.event === 'search_start' && e.query === ev.query && e.mode === ev.mode);
           if (revIdx >= 0) {
             const idx = prev.length - 1 - revIdx;
             return prev.map((e, i) => i === idx ? ev : e);
@@ -2250,6 +2251,10 @@ function App() {
     if (response.ok && response.result) {
       setModes(response.result.modes);
     }
+    const commandsResponse = await window.vera.listCommands();
+    if (commandsResponse.ok && commandsResponse.result) {
+      setCommands(commandsResponse.result.commands);
+    }
   }, []);
 
   useEffect(() => {
@@ -2640,6 +2645,7 @@ function App() {
             modePickerOpen={modePickerOpen}
             onModePickerOpenChange={setModePickerOpen}
             modes={modes}
+            commands={commands}
             activeMode={activeMode}
             onSelectActiveMode={(id) => { void selectActiveMode(id); }}
             onOpenModesFolder={() => { void window.vera.openModesFolder(); }}

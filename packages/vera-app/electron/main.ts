@@ -768,6 +768,12 @@ function deleteSession(id: string): Session[] {
   return saved;
 }
 
+function commandsDir(): string {
+  const dir = join(app.getPath('userData'), 'commands');
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 function modesDir(): string {
   const dir = join(app.getPath('userData'), 'modes');
   mkdirSync(dir, { recursive: true });
@@ -1434,10 +1440,14 @@ function withStoredApiKey(payload: SidecarPayload): SidecarPayload {
 }
 
 function withModesDir(payload: SidecarPayload): SidecarPayload {
+  let next = payload;
   if (payload.action === 'answer' || payload.action === 'list_modes') {
-    return { ...payload, modes_dir: modesDir() };
+    next = { ...next, modes_dir: modesDir() };
   }
-  return payload;
+  if (payload.action === 'answer' || payload.action === 'list_commands') {
+    next = { ...next, commands_dir: commandsDir() };
+  }
+  return next;
 }
 
 /** Unpacked plugin wheels; the sidecar reads it from `VERA_PLUGIN_DIRS`. */
@@ -2007,6 +2017,12 @@ function configureMenu(): void {
           },
         },
         {
+          label: 'Chat Commands Folder...',
+          click: () => {
+            void shell.openPath(commandsDir());
+          },
+        },
+        {
           label: 'Open convert log...',
           click: () => {
             void openConvertLog();
@@ -2286,6 +2302,8 @@ if (singleInstanceLock) app.whenReady().then(() => {
   ipcMain.handle(IPC_CHANNELS.skipConversion, (_event, requestId: string) => sidecar.skipConversion(requestId));
   ipcMain.handle(IPC_CHANNELS.listModes, async () => sidecar.request({ action: SIDECAR_ACTIONS.listModes, modes_dir: modesDir() }));
   ipcMain.handle(IPC_CHANNELS.openModesFolder, async () => shell.openPath(modesDir()));
+  ipcMain.handle(IPC_CHANNELS.listCommands, async () => sidecar.request({ action: SIDECAR_ACTIONS.listCommands, commands_dir: commandsDir() }));
+  ipcMain.handle(IPC_CHANNELS.openCommandsFolder, async () => shell.openPath(commandsDir()));
   ipcMain.handle(IPC_CHANNELS.pluginsList, async () => listPlugins());
   ipcMain.handle(IPC_CHANNELS.pluginsInstall, async (event) => installPluginFromFile(BrowserWindow.fromWebContents(event.sender)));
   ipcMain.handle(IPC_CHANNELS.pluginsRemove, async (_event, name: string) => removePlugin(String(name || '')));

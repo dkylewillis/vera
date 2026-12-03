@@ -429,6 +429,8 @@ def test_hardening_json_contracts_are_documented():
     ).read_text(encoding="utf-8")
     assert not (ROOT / "packages" / "vera-app" / "src" / "vera_plugin_host").exists()
     assert "only explicit `search_start` and `search_done`" in desktop_architecture
+    assert "mode` `facets`" in desktop_architecture
+    assert "checked available filters" in desktop_architecture
     assert "Token-level `answer_delta`" in desktop_architecture
     assert "describe_ingest_pipelines" in desktop_architecture
     assert "describe_embedding_providers" in desktop_architecture
@@ -993,6 +995,7 @@ def test_index_ask_and_embedder_operational_docs():
     skill_cli = (
         ROOT / "plugins" / "vera" / "skills" / "vera-search" / "references" / "cli-reference.md"
     ).read_text(encoding="utf-8")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
     assert "future explicit garbage-collection command" not in collection
     assert "deletes every other generation directory" in collection
@@ -1011,6 +1014,10 @@ def test_index_ask_and_embedder_operational_docs():
     assert "provider_error_detail" in troubleshooting
     assert "Open modes folder" in desktop
     assert "File → Chat Modes Folder" in desktop
+    assert "Chat Commands Folder" in desktop
+    assert "search.where" in desktop
+    assert "Chat Commands Folder" in changelog
+    assert "search.where" in changelog
     assert "Answer Modes Folder" not in desktop
     assert "quality" in desktop and "permissive" in desktop
     assert "provider_error_detail" in architecture

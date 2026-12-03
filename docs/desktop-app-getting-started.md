@@ -407,6 +407,7 @@ prompt body. Clamped fields:
 | `max_figure_images` | 4 | 0–20 |
 | `search_policy` | `auto` | `auto`, `first_turn`, `always` |
 | `tools` | every built-in tool | comma-separated names |
+| `tool.arg` | unset | a fixed argument, as JSON or a plain string |
 
 `search_policy: auto` searches when the evidence already in the conversation
 does not cover the question. `first_turn` requires a search on the opening
@@ -419,6 +420,51 @@ when few distinct values exist, those values. Call it again with `where`
 using one of those keys to list every matching chunk, with a citation, the
 page, and the highlight box. `search` stays the ranked lookup. Pass `where`
 to search only with a key and value already seen in the facets.
+
+A dotted frontmatter key pre-fills one argument of one tool. The model can add
+to an object argument, and it cannot change or remove the pre-filled keys.
+A plain value replaces the argument. For example, a Details mode that only
+cites `record_type=detail` chunks:
+
+```markdown
+---
+name: Details
+search.where: {"record_type": "detail"}
+filter.where: {"record_type": "detail"}
+---
+Answer questions about construction details. Name the detail and the sheet.
+```
+
+`search` and `filter` decide which chunks satisfy `where`. Earlier passages
+that do not satisfy it are left out of the next turn, and a citation that
+does not satisfy it is removed from the answer. Other tools can be bound the
+same way, for example `search.top_k: 4`.
+
+### Chat slash commands
+
+A slash command is a Markdown file in Electron `userData/commands` (in
+`npm run app:dev` on Windows, `%APPDATA%\@vera\app\commands`). It uses the
+same frontmatter keys as a mode, including `tool.arg` bindings, and its body
+is the prompt for that one message. `{{ input }}` is the rest of the
+message, with the `/name` token removed. An empty body sends that text
+unchanged. `mode` names a mode to use for the message. There are no
+built-in commands.
+
+```markdown
+---
+name: details
+description: Answer from construction details only
+search.where: {"record_type": "detail"}
+filter.where: {"record_type": "detail"}
+---
+{{ input }}
+```
+
+Type `/details what flume details are there?` to ask that question with
+those bindings. Typing `/` lists the commands wherever the cursor is in
+the box. Command bindings override the
+active mode when both set the same argument. Open the folder from
+**File → Chat Commands Folder…**. **Reload modes** reloads commands too.
 
 Chat's LLM `search` tool also accepts `quality`: `strict` (keep hits at least
 0.85 of the top score), `balanced` (0.55, default), or `permissive` (keep

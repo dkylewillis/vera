@@ -9,7 +9,16 @@ import sys
 from collections.abc import Callable
 from typing import Any
 
-from vera_app.agent_tools import AgentTool, ToolContext, ToolTable, allowlisted
+from vera_app.agent_tools import (
+    AgentTool,
+    ToolContext,
+    ToolTable,
+    allowlisted,
+    apply_bindings,
+    binding_note,
+    merge_bindings,
+)
+from vera_app.commands import load_commands, render, resolve as resolve_command
 from vera_app.cancellation import CancellationToken, CancelledError
 from vera_app.chat_attachments import (
     SEARCH_ATTACHMENTS_TOOL,
@@ -37,6 +46,7 @@ from vera_app.modes import Mode, load_modes, resolve_mode
 from vera_app.search import search
 from vera_app.types import Request, WriteEvent
 from vera_doc import VeraDocument
+from vera_doc._where import metadata_matches
 from vera_ingest.viewer import get_chunk_regions
 
 DEFAULT_RAG_INSTRUCTIONS = """You are VERA, a grounded document assistant.
@@ -348,6 +358,87 @@ def _chat_turn(
         raise
 
 
+def _metadata_of(result: dict[str, Any]) -> dict[str, Any]:
+    """Metadata for a citation, whether search flattened it or filter nested it."""
+    nested = result.get("metadata")
+    if isinstance(nested, dict):
+        return nested
+    return result
+
+
+def _admits_where(result: dict[str, Any], bound: dict[str, Any]) -> bool:
+    """True when a chunk satisfies a bound ``where``, or when ``where`` is not bound."""
+    where = bound.get("where") if isinstance(bound, dict) else None
+    if not isinstance(where, dict) or not where:
+        return True
+    return metadata_matches(_metadata_of(result), where)
+
+
+def _matching_context(chunks: Any, where: dict[str, Any] | None) -> list[Any]:
+    """Drop neighboring chunks that do not satisfy ``where``."""
+    items = list(chunks or [])
+    if not where:
+        return items
+    return [
+        chunk
+        for chunk in items
+        if isinstance(chunk, dict) and metadata_matches(_metadata_of(chunk), where)
+    ]
+
+
+def _split_prior_evidence(
+    entries: Any, table: ToolTable, ctx: ToolContext
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Keep earlier passages a bound tool admits. Return dropped citation ids."""
+    if not isinstance(entries, list):
+        return [], []
+    kept: list[dict[str, Any]] = []
+    dropped: list[str] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        result: dict[str, Any] = {"chunk_id": entry.get("chunk_id")}
+        if entry.get("file"):
+            result["file"] = entry.get("file")
+        meta = entry.get("metadata")
+        if isinstance(meta, dict):
+            result["metadata"] = meta
+        if table.admits(result, ctx):
+            kept.append(entry)
+            continue
+        citation_id = str(entry.get("id") or "").strip()
+        if citation_id:
+            dropped.append(citation_id)
+    return kept, dropped
+
+
+def _enforce_admitted(
+    answer: str,
+    registry: CitationRegistry,
+    table: ToolTable,
+    ctx: ToolContext,
+    extra_ids: list[str],
+    record,
+) -> str:
+    """Remove citations a bound tool rejects, and their markers in the answer."""
+    kept: list[dict[str, Any]] = []
+    dropped: list[str] = []
+    for entry in list(registry.recorded):
+        result = entry.get("result") if isinstance(entry, dict) else None
+        citation_id = str(entry.get("id") or "") if isinstance(entry, dict) else ""
+        if isinstance(result, dict) and table.admits(result, ctx):
+            kept.append(entry)
+        elif citation_id:
+            dropped.append(citation_id)
+    registry.recorded[:] = kept
+    ids = list(dict.fromkeys([*dropped, *extra_ids]))
+    if ids:
+        record({"event": "citation_resolve", "dropped": ids})
+        for citation_id in ids:
+            answer = answer.replace(f"[{citation_id}]", "")
+    return answer
+
+
 def _answered_from(request: Request, searches: list[dict[str, Any]]) -> str:
     if searches:
         return "search"
@@ -486,9 +577,12 @@ def _run_filter(arguments: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
     targets = _filter_targets(ctx.request)
     if not targets:
         return {"error": "No document or library is open."}
-    query = json.dumps(where, sort_keys=True) if where else "facets"
+    # No where: this call lists fields. It is not a query and it returns no chunks.
+    listing_facets = where is None
+    query = json.dumps(where, sort_keys=True) if where else ""
+    mode = "facets" if listing_facets else "filter"
     if ctx.write_event:
-        ctx.write_event({"event": "search_start", "query": query, "mode": "filter", "top_k": 0})
+        ctx.write_event({"event": "search_start", "query": query, "mode": mode, "top_k": 0})
     facet_groups: list[list[dict[str, Any]]] = []
     records: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
@@ -523,18 +617,20 @@ def _run_filter(arguments: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
                 "metadata": row.get("metadata") or {},
             }
         )
+    facets = combine_facets(facet_groups)
+    hits = len(facets) if listing_facets else len(passages)
     ctx.search_tool.searches.append(
-        {"query": query, "mode": "filter", "top_k": len(passages), "hits": len(passages)}
+        {"query": query, "mode": mode, "top_k": len(passages), "hits": hits}
     )
     if ctx.write_event:
         ctx.write_event(
-            {"event": "search_done", "query": query, "mode": "filter", "hits": len(passages)}
+            {"event": "search_done", "query": query, "mode": mode, "hits": hits}
         )
     if errors and not facet_groups and not passages:
         return {"error": errors[0]}
     response: dict[str, Any] = {
         "where": where or {},
-        "facets": combine_facets(facet_groups),
+        "facets": facets,
         "total": len(passages),
         "records": passages,
     }
@@ -559,6 +655,7 @@ def _search_agent_tool(search_tool: SearchTool) -> AgentTool:
         ),
         max_calls=search_tool._mode.max_searches,
         available=lambda ctx: has_library_scope(ctx.request),
+        admits=_admits_where,
     )
 
 
@@ -620,6 +717,7 @@ def _builtin_tools(search_tool: SearchTool) -> list[AgentTool]:
             run=_run_filter,
             max_calls=2,
             available=lambda ctx: has_library_scope(ctx.request),
+            admits=_admits_where,
         ),
         AgentTool(
             name="search_attachments",
@@ -627,6 +725,7 @@ def _builtin_tools(search_tool: SearchTool) -> list[AgentTool]:
             run=_run_search_attachments,
             max_calls=mode.max_searches,
             available=_attachments_available,
+            admits=_admits_where,
         ),
         AgentTool(
             name="view_figure",
@@ -805,8 +904,8 @@ class SearchTool:
                 "heading_path": result.get("heading_path"),
                 "text": _compact_text(str(result.get("text", "")), limit=4000),
             }
-            before = result.get("before_chunks") or []
-            after = result.get("after_chunks") or []
+            before = _matching_context(result.get("before_chunks"), where if isinstance(where, dict) else None)
+            after = _matching_context(result.get("after_chunks"), where if isinstance(where, dict) else None)
             if before:
                 passage["context_before"] = [
                     _compact_text(str(chunk.get("text", "")), limit=2000) for chunk in before
@@ -870,12 +969,31 @@ class SearchTool:
         return response
 
 
+def _bound_search_request(mode: Mode, bindings: dict[str, Any] | None) -> dict[str, Any]:
+    """Retrieval defaults with the mode's bound ``search`` arguments filled in."""
+    return apply_bindings(
+        {
+            "mode": mode.search_mode,
+            "top_k": mode.top_k,
+            "context_chunks": mode.context_chunks,
+            "include_figures": mode.include_figures,
+        },
+        (bindings or {}).get("search"),
+    )
+
+
 def _retrieval_payload(
-    request: Request, mode: Mode, instructions: str, cancel: CancellationToken | None = None
+    request: Request,
+    mode: Mode,
+    instructions: str,
+    cancel: CancellationToken | None = None,
+    bindings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Non-agentic fallback: one search, then synthesize (or list passages)."""
     prompt = str(request.get("prompt", "")).strip()
     search_request = dict(request)
+    bound = _bound_search_request(mode, bindings)
+    where = bound.get("where") if isinstance(bound.get("where"), dict) else None
     if not has_library_scope(request):
         paths = [str(row.get("vera_path") or "") for row in attachment_rows(request)]
         paths = [path for path in paths if path]
@@ -888,12 +1006,13 @@ def _retrieval_payload(
                 {
                     **search_request,
                     "query": prompt,
-                    "mode": mode.search_mode,
-                    "top_k": mode.top_k,
-                    "context_chunks": mode.context_chunks,
+                    "mode": bound.get("mode", mode.search_mode),
+                    "top_k": bound.get("top_k", mode.top_k),
+                    "context_chunks": bound.get("context_chunks", mode.context_chunks),
                     "include_regions": True,
-                    "include_figures": mode.include_figures,
-                    "include_figure_data": mode.include_figures,
+                    "include_figures": bound.get("include_figures", mode.include_figures),
+                    "include_figure_data": bound.get("include_figures", mode.include_figures),
+                    **({"where": where} if where else {}),
                 },
                 cancel=cancel,
             )
@@ -902,14 +1021,15 @@ def _retrieval_payload(
             {
                 **request,
                 "query": prompt,
-                "mode": mode.search_mode,
-                "top_k": mode.top_k,
-                "context_chunks": mode.context_chunks,
+                "mode": bound.get("mode", mode.search_mode),
+                "top_k": bound.get("top_k", mode.top_k),
+                "context_chunks": bound.get("context_chunks", mode.context_chunks),
                 "include_regions": True,
-                "include_figures": mode.include_figures,
+                "include_figures": bound.get("include_figures", mode.include_figures),
                 # Fetch actual image bytes too (not just captions), same as the agentic
                 # path, so this fallback can also offer figure images to the model.
-                "include_figure_data": mode.include_figures,
+                "include_figure_data": bound.get("include_figures", mode.include_figures),
+                **({"where": where} if where else {}),
             },
             cancel=cancel,
         )
@@ -1013,7 +1133,21 @@ def answer(
     if not prompt:
         raise ValueError("prompt is required")
 
-    mode = resolve_answer_mode(request)
+    command = None
+    command_input = ""
+    resolved = resolve_command(
+        prompt, load_commands(str(request.get("commands_dir") or "") or None)
+    )
+    mode_request = request
+    if resolved is not None:
+        command, command_input = resolved
+        if command.mode:
+            mode_request = {**request, "mode_id": command.mode}
+        prompt = render(command, command_input).strip()
+        if not prompt:
+            raise ValueError("prompt is required")
+
+    mode = resolve_answer_mode(mode_request)
     instructions = _instructions(request, mode)
     config = LlmConfig.from_request(request.get("llm"))
     if not config.enabled:
@@ -1047,7 +1181,6 @@ def answer(
     scoped = scoped_single_file(request)
     if scoped:
         registry.fallback_file = scoped
-    registry.seed_request(request)
     tool = SearchTool(
         request,
         mode,
@@ -1065,6 +1198,10 @@ def answer(
         search_tool=tool,
     )
     table = ToolTable(allowlisted(_builtin_tools(tool), mode))
+    ctx.bindings = merge_bindings(mode.bindings, command.bindings if command else None)
+    kept_evidence, dropped_prior = _split_prior_evidence(request.get("prior_evidence"), table, ctx)
+    request["prior_evidence"] = kept_evidence
+    registry.seed_request(request)
     if attachment_rows(request):
         instructions += (
             "\n\nThe user attached files. Use the attached text when it is included in full. "
@@ -1076,10 +1213,16 @@ def answer(
         "\n\nWhen the user asks for a report, document, or file, call write_markdown "
         "and keep the chat reply to a short summary. Otherwise answer in the chat."
     )
+    note = binding_note(ctx.bindings)
+    if note:
+        instructions += f"\n\n{note}"
     attachment_preamble, _delivery = build_attachment_prompt(request, registry)
     if searchable_paths(request, _delivery):
         tool.run(
-            {"query": prompt, "top_k": mode.top_k, "include_figures": mode.include_figures},
+            apply_bindings(
+                {"query": prompt, "top_k": mode.top_k, "include_figures": mode.include_figures},
+                ctx.bindings.get("search_attachments"),
+            ),
             paths_override=searchable_paths(request, _delivery),
         )
     prior_block = evidence_block(request.get("prior_evidence"), evidence_token_budget(request))
@@ -1116,7 +1259,7 @@ def answer(
             chunk_limited = tool.chunk_count >= mode.max_chunks
             offered = table.offered(ctx, force_answer=chunk_limited)
             force_answer = not offered
-            offered_tools = table.schemas(offered)
+            offered_tools = table.schemas(offered, ctx.bindings)
             choice = _tool_choice(mode, turn, has_prior_evidence, bool(offered))
             answer_stream = AnswerStream(write_event)
             record(
@@ -1237,7 +1380,9 @@ def answer(
     except ToolsUnsupportedError:
         # Provider can't do tool-calling: fall back to one-shot retrieve-then-answer.
         answer_stream.abandon()
-        fallback = _retrieval_payload(request, mode, instructions, cancel=cancel)
+        fallback = _retrieval_payload(
+            request, mode, instructions, cancel=cancel, bindings=ctx.bindings
+        )
         fallback_prompt = fallback["llm_prompt"]
         prefix = "\n\n".join(part for part in (attachment_preamble, prior_block) if part)
         if prefix:
@@ -1316,10 +1461,13 @@ def answer(
         unresolved = fallback["registry"].resolve_answer(llm_result.answer)
         if unresolved:
             record({"event": "citation_resolve", "unresolved": unresolved})
+        fallback_answer = _enforce_admitted(
+            llm_result.answer, fallback["registry"], table, ctx, dropped_prior, record
+        )
         _add_missing_regions(fallback["citations"], scoped or "")
         return {
             "prompt": prompt,
-            "answer": llm_result.answer,
+            "answer": fallback_answer,
             "citations": fallback["citations"],
             "instructions": instructions,
             "mode": mode.id,
@@ -1395,6 +1543,7 @@ def answer(
     unresolved = registry.resolve_answer(answer_text)
     if unresolved:
         record({"event": "citation_resolve", "unresolved": unresolved})
+    answer_text = _enforce_admitted(answer_text, registry, table, ctx, dropped_prior, record)
     _add_missing_regions(tool.citations, scoped or "")
     images_sent = _count_image_parts(messages)
     if images_sent == 0:
