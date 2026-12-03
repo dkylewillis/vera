@@ -2,10 +2,13 @@ const fs = require('fs');
 const path = require('path');
 const { loadRepoEnv } = require('../../../scripts/load-dotenv.cjs');
 
-const REQUIRED_PRO_CLOUD_KEYS = [
+const ACCOUNT_PRO_CLOUD_KEYS = [
   ['siteUrl', 'VERA_PRO_SITE_URL'],
   ['supabaseUrl', 'VERA_PRO_SUPABASE_URL'],
   ['supabaseAnonKey', 'VERA_PRO_SUPABASE_ANON_KEY'],
+];
+const PRO_CLOUD_KEYS = [
+  ...ACCOUNT_PRO_CLOUD_KEYS,
   ['relayUrl', 'VERA_PRO_RELAY_URL'],
 ];
 
@@ -18,10 +21,19 @@ function proCloudConfigFromEnv(env) {
   };
 }
 
-function missingProCloudKeys(config) {
-  return REQUIRED_PRO_CLOUD_KEYS
+function missingNamedKeys(config, fields) {
+  return fields
     .filter(([field]) => !String(config[field] || '').trim())
     .map(([, name]) => name);
+}
+
+function missingProCloudKeys(config) {
+  return missingNamedKeys(config, PRO_CLOUD_KEYS);
+}
+
+/** Account sign-in needs these. The relay URL is cloud agents only. */
+function missingRequiredProCloudKeys(config) {
+  return missingNamedKeys(config, ACCOUNT_PRO_CLOUD_KEYS);
 }
 
 function writeProCloud(options = {}) {
@@ -31,11 +43,17 @@ function writeProCloud(options = {}) {
   }
   const out = options.out || path.join(__dirname, '..', 'build', 'pro-cloud.json');
   const config = proCloudConfigFromEnv(env);
-  const missing = missingProCloudKeys(config);
-  if (missing.length) {
+  const missingAccount = missingRequiredProCloudKeys(config);
+  const missingRelay = !String(config.relayUrl || '').trim();
+  if (missingAccount.length) {
     console.warn(
-      `VERA Pro account is not configured for this build (missing ${missing.join(', ')}). `
+      `VERA Pro account is not configured for this build (missing ${missingAccount.join(', ')}). `
       + 'Copy the repo-root .env onto this machine, or set those variables, before packaging.',
+    );
+  } else if (missingRelay) {
+    console.warn(
+      'VERA_PRO_RELAY_URL is not set. This build can sign in to the account. '
+      + 'Cloud agents stay disconnected until that variable is set.',
     );
   }
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -46,7 +64,7 @@ function writeProCloud(options = {}) {
 if (require.main === module) {
   const out = writeProCloud();
   if (process.argv.includes('--require')) {
-    const missing = missingProCloudKeys(JSON.parse(fs.readFileSync(out, 'utf8')));
+    const missing = missingRequiredProCloudKeys(JSON.parse(fs.readFileSync(out, 'utf8')));
     if (missing.length) {
       console.error(`pro-cloud.json is missing ${missing.join(', ')}.`);
       process.exit(1);
@@ -54,4 +72,9 @@ if (require.main === module) {
   }
 }
 
-module.exports = { writeProCloud, missingProCloudKeys, proCloudConfigFromEnv };
+module.exports = {
+  writeProCloud,
+  missingProCloudKeys,
+  missingRequiredProCloudKeys,
+  proCloudConfigFromEnv,
+};

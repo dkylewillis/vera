@@ -158,16 +158,19 @@ Search does not need Pro. Without a subscription, add your own provider
 (OpenAI, OpenRouter, Ollama, or LM Studio). If Chat is opened with no provider,
 VERA offers **Use VERA Pro** and **Add your own provider**.
 
-Account sign-in needs `VERA_PRO_SITE_URL`, `VERA_PRO_SUPABASE_URL`,
-`VERA_PRO_SUPABASE_ANON_KEY`, and `VERA_PRO_RELAY_URL`. Those values are the
-public site URL, the Supabase anon key, and the cloud relay origin, not the
-service role key. A source run reads them from the repo-root `.env` (copy
+Account sign-in needs `VERA_PRO_SITE_URL`, `VERA_PRO_SUPABASE_URL`, and
+`VERA_PRO_SUPABASE_ANON_KEY`. Cloud agents also need `VERA_PRO_RELAY_URL`.
+Those values are the public site URL, the Supabase anon key, and the cloud
+relay origin, not the service role key. A source run reads them from the repo-root `.env` (copy
 `.env.example`). `npm run app:dev` loads that file before Electron starts, and
 the desktop process loads it again when it is not packaged. Values already
 set in the shell win. `npm run app:dist` and `npm run app:release` copy
 them into `pro-cloud.json` before electron-builder runs. The Windows release
 workflow writes that same file from the repository secrets and fails the build
-when any of the four values is missing. Packaging uses the file already
+when `VERA_PRO_SITE_URL`, `VERA_PRO_SUPABASE_URL`, or
+`VERA_PRO_SUPABASE_ANON_KEY` is missing. An empty `VERA_PRO_RELAY_URL` does
+not fail the release: Account sign-in is included, and cloud agents stay
+disconnected until that secret is set. Packaging uses the file already
 written and does not write it again, so the installer keeps the account
 connection. A packaged build with an empty `pro-cloud.json` shows Account as
 not connected. Another checkout needs its own repo-root `.env`; that file is

@@ -7,8 +7,9 @@ import { describe, expect, it } from 'vitest';
 
 const appRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
-const { missingProCloudKeys, writeProCloud } = require(join(appRoot, 'scripts', 'write-pro-cloud.cjs')) as {
+const { missingProCloudKeys, missingRequiredProCloudKeys, writeProCloud } = require(join(appRoot, 'scripts', 'write-pro-cloud.cjs')) as {
   missingProCloudKeys: (config: Record<string, string>) => string[];
+  missingRequiredProCloudKeys: (config: Record<string, string>) => string[];
   writeProCloud: (options?: { env?: NodeJS.ProcessEnv; out?: string }) => string;
 };
 
@@ -20,6 +21,12 @@ describe('packaged VERA Pro config', () => {
       supabaseAnonKey: 'anon',
       relayUrl: '  ',
     })).toEqual(['VERA_PRO_SUPABASE_URL', 'VERA_PRO_RELAY_URL']);
+    expect(missingRequiredProCloudKeys({
+      siteUrl: 'https://veradoc.si',
+      supabaseUrl: 'https://project.supabase.co',
+      supabaseAnonKey: 'anon',
+      relayUrl: '',
+    })).toEqual([]);
   });
 
   it('writes the account variables into pro-cloud.json', () => {

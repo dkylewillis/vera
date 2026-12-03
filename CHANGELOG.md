@@ -110,6 +110,10 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ### Fixed
 
+- The release gate publishes when `VERA_PRO_RELAY_URL` is unset. Account
+  sign-in uses `VERA_PRO_SITE_URL`, `VERA_PRO_SUPABASE_URL`, and
+  `VERA_PRO_SUPABASE_ANON_KEY`. Cloud agents stay disconnected until the relay
+  secret is set.
 - Packaged Account sign-in keeps the VERA Pro settings written before
   electron-builder runs. The Windows installer step was regenerating
   `pro-cloud.json` without `VERA_PRO_SITE_URL`, `VERA_PRO_SUPABASE_URL`,

@@ -1320,6 +1320,8 @@ def test_packaged_account_config_is_not_rewritten():
         encoding="utf-8"
     )
     assert "does not write it again" in getting_started
+    assert "An empty `VERA_PRO_RELAY_URL` does" in getting_started
+    assert "not fail the release" in getting_started
     assert "Another checkout needs its own repo-root `.env`" in getting_started
     assert "regenerating" in changelog
     assert "pro-cloud.json" in changelog
