@@ -309,8 +309,8 @@ def test_hardening_json_contracts_are_documented():
     assert "8–4096" in conversion
     assert "IngestRequest" in conversion
     assert "describe_ingest_pipelines" in conversion
-    assert "PipelineConfigForm" in conversion
-    assert "**Advanced**" in conversion
+    assert "InputsForm" in conversion
+    assert "React JSON Schema Form" in conversion
     assert "compatibility alias" in conversion.lower() or "Compatibility aliases" in conversion
     assert "ocr_language=en" in conversion
     assert "whitespace-split words" in conversion
@@ -398,7 +398,7 @@ def test_hardening_json_contracts_are_documented():
     assert "initially returns only figure metadata" in desktop
     assert "loads image previews" in desktop
     assert "describe_ingest_pipelines" in desktop
-    assert "PipelineConfigForm" in desktop
+    assert "InputsForm" in desktop
     assert "**Advanced**" in desktop
     assert "same environment" in desktop
     assert "vera.ingest_pipelines" in desktop
@@ -436,8 +436,9 @@ def test_hardening_json_contracts_are_documented():
     assert "describe_embedding_providers" in desktop_architecture
     assert "embedder_options" in desktop_architecture
     assert "pipeline_options" in desktop_architecture
-    assert "PipelineConfigForm" in desktop_architecture
-    assert "**Advanced**" in desktop_architecture
+    assert "PipelineConfigForm" not in desktop_architecture
+    assert "InputsForm" in desktop_architecture
+    assert "**Options**" in desktop_architecture
     assert "**Reconvert…**" in desktop_architecture
     assert "opens Convert immediately" in desktop_architecture
     assert "the folder badge spins" in desktop_architecture
@@ -1116,8 +1117,9 @@ def test_desktop_quick_convert_and_simplified_convert_view():
 
     for text in (architecture, desktop, changelog, app_pkg):
         assert "Convert with options…" in text
+    assert "Include a copy of the original file" in changelog
+    assert "Keep a copy of the original file inside the .vera" in desktop
     for text in (desktop, changelog):
-        assert "Include a copy of the original file" in text
         assert "**What to convert**" in text
     assert "quickConvert" in architecture
     assert "libraryEmbeddingModel" in architecture
@@ -1130,7 +1132,7 @@ def test_desktop_quick_convert_and_simplified_convert_view():
         assert "Advanced pipeline options" not in text
         assert "Convert **Open log**" not in text
         assert "Convert **Options" not in text
-    assert "**Advanced → Search model**" in desktop
+    assert "**Options → Embedding model**" in desktop
 
 
 def test_folder_scope_search_and_nested_library_warning_are_documented():

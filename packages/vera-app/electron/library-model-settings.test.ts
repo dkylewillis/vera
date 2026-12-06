@@ -24,4 +24,13 @@ describe('plansheetRulesToUpdate', () => {
       {},
     )).toEqual([]);
   });
+
+  it('omits extraction_manifest when syncing scalar model settings', () => {
+    expect(plansheetRulesToUpdate(
+      [{ folder: '', parser: 'plansheet', pipeline_options: {} }],
+      { ...config, extraction_manifest: { id: 'construction', version: 1 } },
+    )).toEqual([
+      { folder: '', pipeline_options: config },
+    ]);
+  });
 });

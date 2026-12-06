@@ -149,6 +149,8 @@ export interface VeraApi {
   onLibrarySyncProgress(callback: (folderPath: string, requestId: string, event: StreamEvent) => void): () => void;
   pickPdf(): Promise<string[]>;
   saveAny(): Promise<string | null>;
+  saveTextFile(suggestedName: string, contents: string): Promise<string | null>;
+  openTextFile(): Promise<string | null>;
   openTargetReady(): Promise<void>;
   onOpenTarget(callback: (path: string, kind?: 'library' | 'folder') => void): () => void;
   onOpenSettings(callback: () => void): () => void;

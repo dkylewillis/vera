@@ -54,6 +54,8 @@ const IPC_CHANNELS: typeof IpcChannels = {
   setWatchedFolders: 'vera:setWatchedFolders',
   pickPdf: 'vera:pickPdf',
   saveAny: 'vera:saveAny',
+  saveTextFile: 'vera:saveTextFile',
+  openTextFile: 'vera:openTextFile',
   openTarget: 'vera:openTarget',
   openTargetReady: 'vera:openTargetReady',
   openSettings: 'vera:openSettings',
@@ -152,6 +154,8 @@ contextBridge.exposeInMainWorld('vera', {
   readDraft: (sourcePath: string) => ipcRenderer.invoke(IPC_CHANNELS.readDraft, sourcePath),
   pickPdf: () => ipcRenderer.invoke(IPC_CHANNELS.pickPdf),
   saveAny: () => ipcRenderer.invoke(IPC_CHANNELS.saveAny),
+  saveTextFile: (suggestedName: string, contents: string) => ipcRenderer.invoke(IPC_CHANNELS.saveTextFile, suggestedName, contents),
+  openTextFile: () => ipcRenderer.invoke(IPC_CHANNELS.openTextFile),
   openTargetReady: () => ipcRenderer.invoke(IPC_CHANNELS.openTargetReady),
   onOpenTarget: (callback: (path: string, kind?: 'library' | 'folder') => void) => {
     const listener = (_event: unknown, path: string, kind?: 'library' | 'folder') => callback(path, kind);

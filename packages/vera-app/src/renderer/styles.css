@@ -1434,6 +1434,7 @@ button {
   accent-color: var(--accent);
 }
 
+input:not([type]),
 input[type='text'],
 input[type='password'],
 input[type='number'],
@@ -1441,7 +1442,7 @@ input[type='number'],
 textarea,
 select {
   width: 100%;
-  color: var(--text);
+  color: var(--text-strong);
   background: var(--bg-input);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -1451,6 +1452,7 @@ select {
 
 .numberInput,
 select,
+input:not([type]),
 input[type='text'],
 input[type='password'],
 input[type='number'] {
@@ -1748,6 +1750,463 @@ div.convertTargetItem {
 
 .convertAdvanced[open] > summary {
   margin-bottom: 2px;
+}
+
+.convertOptionGroup {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-faint);
+}
+
+.convertOptionGroup > .fieldLabel {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.convertNested {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-faint);
+}
+
+.convertNested > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.extractEditor {
+  display: grid;
+  gap: 14px;
+}
+
+.extractGroup {
+  display: grid;
+  gap: 8px;
+}
+
+.extractGroup header h3,
+.extractPreview h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.extractGroup header p,
+.extractPreview p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.extractCard {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.extractCard label,
+.extractCardHead label {
+  display: grid;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.extractCard input,
+.extractCard select {
+  color: var(--text-strong);
+  background: var(--bg-input);
+}
+
+.extractCard input::placeholder {
+  color: var(--text-muted);
+}
+
+.extractCardHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem;
+  gap: 6px;
+  align-items: end;
+}
+
+.extractCard .miniCheck {
+  font-weight: 500;
+}
+
+.extractRemove {
+  justify-self: start;
+  padding: 0;
+}
+
+.extractNested {
+  display: grid;
+  gap: 8px;
+}
+
+.extractNested > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.extractActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.extractTemplates {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-surface);
+}
+
+.extractTemplatesHeader {
+  display: grid;
+  gap: 2px;
+}
+
+.extractTemplatesHeader strong {
+  font-size: 12px;
+  color: var(--text-strong);
+}
+
+.extractTemplatesHeader p {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.inputsForm,
+.inputsForm form {
+  min-width: 0;
+}
+
+.inputsForm form,
+.inputsForm fieldset,
+.inputsForm .form-group,
+.inputsForm .row,
+.inputsForm p {
+  margin: 0;
+}
+
+.inputsForm fieldset {
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.inputsForm .inputsStack,
+.inputsForm .inputsTabs,
+.inputsForm .inputsArray,
+.inputsForm .inputsArrayList,
+.inputsForm .inputsArrayBody,
+.inputsForm .inputsField {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inputsForm .inputsField {
+  gap: 4px;
+}
+
+.inputsForm .inputsLabel,
+.inputsForm .inputsGroupLabel,
+.inputsForm legend {
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.inputsForm .inputsHint,
+.inputsForm .field-description,
+.inputsForm .help-block {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.inputsForm .inputsError {
+  color: var(--danger);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.inputsForm .inputsCheck {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.inputsForm .inputsCheck input {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+}
+
+.inputsForm .inputsCheck span {
+  min-width: 0;
+}
+
+.inputsForm .inputsTabList {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.inputsForm .inputsTab {
+  min-width: 0;
+  padding: 5px 6px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.inputsForm .inputsTab.is-active {
+  color: var(--text-strong);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.inputsForm .inputsTabPanel[hidden] {
+  display: none;
+}
+
+.inputsForm .inputsArrayHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inputsForm .inputsArrayHead legend {
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.inputsForm .inputsCount {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.inputsForm .inputsArrayList {
+  gap: 4px;
+}
+
+.inputsForm .inputsArrayItem {
+  min-width: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.inputsForm .inputsArrayItem.is-open {
+  border-color: var(--border-strong);
+}
+
+.inputsForm .inputsCardHead {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inputsForm .inputsCardToggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 2px 6px 6px;
+  color: var(--text-strong);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.inputsForm .inputsCardToggle svg {
+  flex: none;
+  color: var(--text-faint);
+  transition: transform 0.12s ease;
+}
+
+.inputsForm .inputsArrayItem.is-open .inputsCardToggle svg {
+  transform: rotate(90deg);
+}
+
+.inputsForm .inputsCardTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inputsForm .inputsCardMeta {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.inputsForm .inputsArrayBody {
+  padding: 0 8px 8px;
+}
+
+.inputsForm .inputsArrayBody[hidden] {
+  display: none;
+}
+
+.inputsForm .inputsArrayTools {
+  display: flex;
+  flex: none;
+  padding-right: 2px;
+}
+
+.inputsForm .inputsIconButton {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--text-faint);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.inputsForm .inputsIconButton:hover:not(:disabled) {
+  color: var(--text-strong);
+  background: var(--bg-surface-3);
+}
+
+.inputsForm .inputsIconButton:disabled {
+  opacity: 0.35;
+}
+
+.inputsForm .inputsIconButton.is-remove:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.inputsForm .inputsAdd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.inputsForm .inputsAdd:hover:not(:disabled) {
+  color: var(--accent-text);
+  border-color: var(--accent-soft-border);
+  background: var(--accent-soft);
+}
+
+.inputsForm .inputsAdd:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.inputsForm .inputsPrimitive {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.inputsForm .inputsPrimitiveBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.inputsTemplateActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.inputsTemplateNotice {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.inputsTemplateNotice.is-error {
+  color: var(--danger);
+}
+
+.extractPreview {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.extractPreview span {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.extractPreview pre,
+.extractPreview ul {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  white-space: pre-wrap;
 }
 
 .convertAdvanced .pipelineConfigForm {

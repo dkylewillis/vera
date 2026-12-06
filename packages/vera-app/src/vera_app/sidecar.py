@@ -143,6 +143,8 @@ HANDLERS: dict[str, Handler] = {
     "library_restore": library_handlers.library_restore,
     "library_pipelines": library_handlers.library_pipelines,
     "library_set_pipeline": library_handlers.library_set_pipeline,
+    "extraction_save": library_handlers.extraction_save,
+    "extraction_preview": library_handlers.extraction_preview,
     "plugins_list": plugin_handlers.handle_plugins_list,
     "plugin_install": plugin_handlers.handle_plugin_install,
     "plugin_remove": plugin_handlers.handle_plugin_remove,
@@ -322,6 +324,7 @@ _THREADED_ACTIONS = _CANCELLABLE_ACTIONS | {
     "library_status",
     "library_trash_list",
     "library_pipelines",
+    "extraction_preview",
     "layout_lab",
 }
 

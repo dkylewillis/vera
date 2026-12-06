@@ -41,6 +41,16 @@ class PipelineField:
 
 
 @dataclass(frozen=True)
+class ExtractionTemplate:
+    """Opt-in extraction manifest template advertised by a pipeline plugin."""
+
+    id: str
+    label: str
+    description: str = ""
+    manifest: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class PipelineCapabilities:
     """Capability flags that help clients hide irrelevant controls."""
 
@@ -53,6 +63,9 @@ class PipelineCapabilities:
     source_formats: tuple[str, ...] = ("pdf",)
     requires_api_key: bool = False
     credential_env: str = ""
+    extraction_supported: bool = False
+    extraction_regions_supported: bool = False
+    extraction_preview_supported: bool = False
 
 
 @dataclass(frozen=True)
@@ -71,6 +84,7 @@ class PipelineDescriptor:
     # Other variants this provider accepts as ``provider:variant``. Set on the
     # default variant's descriptor so clients can list them.
     variants: tuple[str, ...] = ()
+    extraction_templates: tuple[ExtractionTemplate, ...] = ()
 
     def field_keys(self) -> set[str]:
         return {item.key for item in self.fields}
@@ -106,6 +120,14 @@ class PipelineDescriptor:
                 for choice in values.get("choices") or ()
             )
             pipeline_fields.append(PipelineField(**values))
+        templates = []
+        for raw in data.get("extraction_templates") or ():
+            values = _known(ExtractionTemplate, raw)
+            if not values.get("id"):
+                continue
+            manifest = values.get("manifest")
+            values["manifest"] = dict(manifest) if isinstance(manifest, Mapping) else {}
+            templates.append(ExtractionTemplate(**values))
         return cls(
             provider=provider,
             variant=variant,
@@ -117,6 +139,7 @@ class PipelineDescriptor:
             fields=tuple(pipeline_fields),
             notes=tuple(str(item) for item in data.get("notes") or ()),
             variants=tuple(str(item) for item in data.get("variants") or ()),
+            extraction_templates=tuple(templates),
         )
 
 

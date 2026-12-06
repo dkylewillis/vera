@@ -52,6 +52,7 @@ from vera_doc.library import (
 
 from .cancellation import raise_if_cancelled
 from .convert import _stored_source_file_hash, convert, read_ingest_notes, read_ingest_warnings
+from .extraction import validate_extraction_manifest
 from .formats import (
     installed_source_formats,
     is_office_owner_file,
@@ -148,13 +149,15 @@ def _pipeline_rules(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
         if not isinstance(parser, str) or not parser.strip() or not isinstance(folder, str):
             continue
         options = rule.get("pipeline_options")
-        kept.append(
-            {
-                "folder": folder,
-                "parser": parser.strip(),
-                "pipeline_options": dict(options) if isinstance(options, dict) else {},
-            }
-        )
+        kept_rule = {
+            "folder": folder,
+            "parser": parser.strip(),
+            "pipeline_options": dict(options) if isinstance(options, dict) else {},
+        }
+        config_id = rule.get("extraction_config")
+        if isinstance(config_id, str) and config_id.strip():
+            kept_rule["extraction_config"] = config_id.strip()
+        kept.append(kept_rule)
     return kept
 
 
@@ -173,6 +176,23 @@ def _rule_formats(spec: str) -> tuple[str, ...]:
         return ()
 
 
+def _extraction_block(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
+    block = manifest.get("extraction")
+    if not isinstance(block, dict):
+        return []
+    configs = block.get("configs")
+    if not isinstance(configs, list):
+        return []
+    return [dict(item) for item in configs if isinstance(item, dict)]
+
+
+def _extraction_config_by_id(manifest: Mapping[str, Any], config_id: str) -> dict[str, Any] | None:
+    for item in _extraction_block(manifest):
+        if str(item.get("id") or "") == config_id:
+            return item
+    return None
+
+
 class _PipelineResolver:
     """Pick each source file's pipeline from the library manifest.
 
@@ -188,6 +208,7 @@ class _PipelineResolver:
         options = settings.get("pipeline_options")
         self.options = dict(options) if isinstance(options, dict) else {}
         self.rules = _pipeline_rules(manifest)
+        self._manifest = manifest
         self._formats: dict[str, tuple[str, ...] | None] = {}
         self._defaults: dict[str, str] = {}
         self._base_suffixes: set[str] | None = None
@@ -209,8 +230,13 @@ class _PipelineResolver:
     def resolve(self, source_rel: str) -> tuple[str | None, dict[str, Any]]:
         best = self._matching_rule(source_rel)
         if best is not None:
-            return best["parser"], {**self.options, **best["pipeline_options"]}
-        return self.parser, dict(self.options)
+            parser, options = best["parser"], {**self.options, **best["pipeline_options"]}
+        else:
+            parser, options = self.parser, dict(self.options)
+        config = self.extraction_config(source_rel)
+        if config is not None and "extraction_manifest" not in options:
+            options = {**options, "extraction_manifest": config}
+        return parser, options
 
     def converts(self, source_rel: str) -> bool:
         """False for a file type only a folder rule reads, outside that rule's folders.
@@ -244,8 +270,29 @@ class _PipelineResolver:
             best, best_depth = rule, len(segments)
         return best
 
-    def key(self, spec: str | None, source_rel: str) -> str:
-        """Comparable pipeline identity; ``""`` is the extension default."""
+    def extraction_identity(self, source_rel: str) -> str:
+        """``id@version`` when a folder rule selects a saved extraction config."""
+        config = self.extraction_config(source_rel)
+        if config is None:
+            return ""
+        return f"{config['id']}@{config['version']}"
+
+    def extraction_config(self, source_rel: str) -> dict[str, Any] | None:
+        rule = self._matching_rule(source_rel)
+        if rule is None:
+            return None
+        config_id = rule.get("extraction_config")
+        if not isinstance(config_id, str) or not config_id.strip():
+            return None
+        return _extraction_config_by_id(self._manifest, config_id.strip())
+
+    def key(self, spec: str | None, source_rel: str, identity: str | None = None) -> str:
+        """Comparable pipeline identity; ``""`` is the extension default.
+
+        ``identity`` overrides the config selected for ``source_rel``. Sync
+        passes the id and version stored on an archive so a newer manifest
+        reconverts that file.
+        """
         if not spec:
             return ""
         suffix = source_suffix(source_rel)
@@ -255,7 +302,11 @@ class _PipelineResolver:
             except Exception:
                 self._defaults[suffix] = ""
         canonical = _canonical_spec(spec)
-        return "" if canonical == self._defaults[suffix] else canonical
+        base = "" if canonical == self._defaults[suffix] else canonical
+        chosen = self.extraction_identity(source_rel) if identity is None else identity
+        if not chosen:
+            return base
+        return f"{base}|{chosen}" if base else chosen
 
     def wanted_key(self, source_rel: str) -> str:
         return self.key(self.resolve(source_rel)[0], source_rel)
@@ -269,6 +320,24 @@ class _PipelineResolver:
                 formats = self._formats[rule["parser"]]
             suffixes.update(formats or ())
         return suffixes
+
+
+def _stored_extraction_identity(path: Path) -> str:
+    """``id@version`` stamped on an archive, or ``""`` when it has none."""
+    try:
+        with VeraDocument.open(path) as document:
+            metadata = document.metadata
+    except Exception:
+        return ""
+    if not isinstance(metadata, dict):
+        return ""
+    ident = metadata.get("extraction_id")
+    version = metadata.get("extraction_version")
+    if not isinstance(ident, str) or not ident.strip():
+        return ""
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        return ""
+    return f"{ident.strip()}@{version}"
 
 
 def _stored_parser_name(path: Path) -> str | None:
@@ -569,7 +638,11 @@ def _plan(
         # library parser every file uses the extension default, so skip the read.
         if not resolver.has_choices:
             return resolver.wanted_key(source_rel)
-        return resolver.key(_stored_parser_name(archive), source_rel)
+        # No saved pipeline key: compare the archive's extraction id and version
+        # with the config the folder rule selects now.
+        current = resolver.extraction_identity(source_rel)
+        identity = _stored_extraction_identity(archive) if current else ""
+        return resolver.key(_stored_parser_name(archive), source_rel, identity=identity)
 
     def pipeline_changed(source_rel: str, archive: Path) -> bool:
         return recorded_key(source_rel, archive) != resolver.wanted_key(source_rel)
@@ -1237,6 +1310,7 @@ def _pipelines_report(root: Path, manifest: Mapping[str, Any]) -> dict[str, Any]
         "parser": resolver.parser,
         "pipeline_options": resolver.options,
         "rules": resolver.rules,
+        "extraction_configs": _extraction_block(manifest),
     }
 
 
@@ -1296,14 +1370,79 @@ def set_folder_pipeline(
         formats = _rule_formats(rule["parser"])
         return replaced is None or not formats or bool(replaced.intersection(formats))
 
+    previous = [rule for rule in _pipeline_rules(manifest) if replaces(rule)]
     rules = [rule for rule in _pipeline_rules(manifest) if not replaces(rule)]
     if new_rule is not None:
+        if previous and previous[0].get("extraction_config") and "extraction_config" not in new_rule:
+            new_rule["extraction_config"] = previous[0]["extraction_config"]
         rules.append(new_rule)
     settings["pipeline_rules"] = rules
     write_manifest(root, manifest)
     report = _pipelines_report(root, manifest)
     report["folder"] = target
     return report
+
+
+def save_extraction_config(
+    directory: str,
+    config: Mapping[str, Any],
+    *,
+    folder: str | None = None,
+    parser: str | None = None,
+    assign: bool = True,
+) -> dict[str, Any]:
+    """Store a versioned extraction manifest and optionally bind it to a folder rule.
+
+    A content change bumps ``version`` when the caller did not already supply a
+    higher version. Assigning the config changes the library sync pipeline key,
+    so the next sync reconverts that folder.
+    """
+    requested, located = _library_root_for(directory)
+    root = located or requested
+    if not is_managed_library(root):
+        raise LibraryNotFoundError(f"No managed library at {root}")
+    validated = validate_extraction_manifest(config)
+    stored = validated.as_dict()
+    manifest = read_manifest(root)
+    configs = _extraction_block(manifest)
+    previous = next((item for item in configs if item.get("id") == stored["id"]), None)
+    if previous is not None:
+        old = validate_extraction_manifest(previous)
+        if old.content_hash() != validated.content_hash() and int(stored["version"]) <= old.version:
+            stored["version"] = old.version + 1
+        configs = [stored if item.get("id") == stored["id"] else item for item in configs]
+    else:
+        configs.append(stored)
+    manifest["extraction"] = {"configs": configs}
+    if assign:
+        target = normalize_rule_folder(root, folder if folder is not None else "")
+        target_parser = _canonical_spec(parser) if isinstance(parser, str) and parser.strip() else ""
+        settings = manifest.setdefault("convert", {})
+        rules = _pipeline_rules(manifest)
+        bound = False
+        for rule in rules:
+            if rule["folder"].casefold() != target.casefold():
+                continue
+            if target_parser and _canonical_spec(rule["parser"]) != target_parser:
+                continue
+            rule["extraction_config"] = stored["id"]
+            bound = True
+        if not bound:
+            if not target_parser:
+                raise ValueError(
+                    "parser is required to assign an extraction config to a folder without a rule"
+                )
+            rules.append(
+                {
+                    "folder": target,
+                    "parser": target_parser,
+                    "pipeline_options": {},
+                    "extraction_config": stored["id"],
+                }
+            )
+        settings["pipeline_rules"] = rules
+    write_manifest(root, manifest)
+    return {"ok": True, "directory": str(root), "config": stored}
 
 
 def list_trash(directory: str) -> dict[str, Any]:

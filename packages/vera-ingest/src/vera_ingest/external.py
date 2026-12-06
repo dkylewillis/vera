@@ -39,6 +39,7 @@ __all__ = [
     "list_external_descriptors",
     "resolve_python",
     "run_external_convert",
+    "run_external_extraction_preview",
 ]
 
 _MARKER = "VERA_EXTERNAL_RESULT:"
@@ -71,6 +72,27 @@ request = json.loads(sys.stdin.read())
 try:
     from vera_ingest import convert
     reply = {{'ok': True, 'output': convert(request['input'], request['output'], **request['options'])}}
+except Exception as exc:
+    reply = {{'ok': False, 'error': str(exc) or type(exc).__name__}}
+print()
+print('{_MARKER}' + json.dumps(reply))
+sys.exit(0 if reply['ok'] else 1)
+"""
+
+_PREVIEW_SCRIPT = f"""
+import json
+import sys
+request = json.loads(sys.stdin.read())
+try:
+    from vera_ingest import preview_ingest_extraction
+    result = preview_ingest_extraction(
+        request['spec'],
+        request['source_path'],
+        page_number=request['page_number'],
+        manifest=request['manifest'],
+        pipeline_options=request['pipeline_options'],
+    )
+    reply = {{'ok': True, 'result': result}}
 except Exception as exc:
     reply = {{'ok': False, 'error': str(exc) or type(exc).__name__}}
 print()
@@ -305,3 +327,62 @@ def run_external_convert(
         )
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+def run_external_extraction_preview(
+    python: str | Path,
+    spec: str,
+    source_path: str,
+    *,
+    page_number: int = 1,
+    manifest: Mapping[str, Any] | None = None,
+    pipeline_options: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run one-page extraction preview inside the separate Python environment."""
+    interpreter = resolve_python(python)
+    try:
+        payload = json.dumps(
+            {
+                "spec": spec,
+                "source_path": source_path,
+                "page_number": int(page_number),
+                "manifest": dict(manifest) if isinstance(manifest, Mapping) else None,
+                "pipeline_options": dict(pipeline_options)
+                if isinstance(pipeline_options, Mapping)
+                else {},
+            }
+        )
+    except (TypeError, ValueError) as exc:
+        raise ExternalPipelineError(
+            f"Preview options for a separate Python environment must be plain JSON values: {exc}"
+        ) from exc
+    try:
+        completed = subprocess.run(
+            [str(interpreter), "-c", _PREVIEW_SCRIPT],
+            input=payload,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=_LIST_TIMEOUT_SECONDS,
+            env=_child_env(),
+            creationflags=_NO_WINDOW,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ExternalPipelineError(
+            f"{interpreter} did not finish extraction preview within {_LIST_TIMEOUT_SECONDS} seconds."
+        ) from exc
+    except OSError as exc:
+        raise ExternalPipelineError(f"Could not start {interpreter}: {exc}") from exc
+    reply = _marked_reply(completed.stdout)
+    if reply is not None and reply.get("ok") and completed.returncode == 0:
+        result = reply.get("result")
+        if isinstance(result, dict):
+            return result
+        raise ExternalPipelineError("Extraction preview returned no object.")
+    if reply is not None and reply.get("error"):
+        raise ExternalPipelineError(str(reply["error"]))
+    detail = _failure_detail(interpreter, completed.stderr.splitlines())
+    raise ExternalPipelineError(
+        detail or f"{interpreter} failed extraction preview (exit code {completed.returncode})."
+    )

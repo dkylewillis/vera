@@ -187,7 +187,7 @@ dimension-incompatible. Result order is the rank; the CLI does not emit a
    is applied before `top_k`. Convert `--metadata` tags live on the archive and
    every chunk. Convert-owned archive headers (for example `source_file_name`)
    match indexed corpus search; single-file and fallback search evaluate chunk
-   metadata. Distinct keys are AND; `KEY=a,b` is IN. `--include` is directory
+   metadata. Distinct keys are AND; `KEY=a,b` is IN. `KEY.gte` and `KEY.lte` bound a numeric field. `--include` is directory
    discovery (OR of patterns, then `--exclude`). Do not post-filter the
    `results` array after a search — that under-fills `top_k` and makes rank lie.
    Convert stamps caller tags with `--metadata KEY=VALUE` onto the archive and

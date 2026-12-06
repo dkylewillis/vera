@@ -366,6 +366,17 @@ are missing, so Convert shows the install hint instead of a plugin load error.
   defaults.
 - `fields` (`PipelineField` tuple) drives generated forms: type, default,
   bounds, and enum choices.
+- `extraction_supported`, `extraction_regions_supported`, and
+  `extraction_preview_supported` on `PipelineCapabilities` tell Convert to show
+  the shared extraction editor for any plugin that accepts
+  `pipeline_options["extraction_manifest"]`. `extraction_templates`
+  (`ExtractionTemplate` tuple on `PipelineDescriptor`) is the shipped form and
+  its starting values. Desktop keeps one saved template per reader and loads
+  it when that reader is selected. **Load template** and **Save template**
+  read and write that JSON file. The shipped template is not modified.
+  To support one-page preview through `vera_ingest.preview_ingest_extraction`,
+  attach a `preview_extraction(source_path, *, page_number=1, manifest=None, pipeline_options=None)`
+  callable on the pipeline returned by `create_pipeline`.
 
 `vera_ingest.descriptors.fields_from_dataclass` builds that `fields` tuple
 directly from your `Options` dataclass instead of a hand-maintained, parallel

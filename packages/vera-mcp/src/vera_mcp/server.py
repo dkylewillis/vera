@@ -24,6 +24,10 @@ import sys
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+# Equality, an IN list, or a numeric bound such as {"gte": 1, "lte": 5}.
+WhereValue = str | int | float | list[str] | dict[str, int | float]
+Where = dict[str, WhereValue]
+
 from pydantic import Field
 
 from vera_doc.corpus import VeraCorpus
@@ -199,7 +203,7 @@ def build_server(policy: AccessPolicy | None = None):
             include_figures: bool = False,
             include_regions: bool = False,
             context_chunks: int = 0,
-            where: dict[str, str | list[str]] | None = None,
+            where: Where | None = None,
             pretty: bool = False,
             output: Literal["compact", "full"] = "full",
             library: LibraryName = None,
@@ -258,7 +262,7 @@ def build_server(policy: AccessPolicy | None = None):
             recursive: bool | None = None,
             excludes: list[str] | None = None,
             includes: list[str] | None = None,
-            where: dict[str, str | list[str]] | None = None,
+            where: Where | None = None,
             pretty: bool = False,
             output: Literal["compact", "full"] = "full",
             library: LibraryName = None,
@@ -446,14 +450,15 @@ def build_server(policy: AccessPolicy | None = None):
         @_published
         def vera_filter(
             file: str = "",
-            where: dict[str, str | list[str]] | None = None,
+            where: Where | None = None,
             recursive: bool | None = None,
             library: LibraryName = None,
         ) -> dict[str, Any]:
             """List every chunk matching metadata, with its file, page, and highlight box.
 
             ``where`` uses the same predicate as search: keys are AND, a value is
-            exact equality, and a list is IN. Omit ``where`` to read ``facets``:
+            exact equality, a list is IN, and ``{"gte": n, "lte": n}`` bounds a
+            number. Omit ``where`` to read ``facets``:
             filterable fields and, when few distinct values exist, those values.
             Locator fields are omitted. This is a complete unranked list. It does
             not search, and it does not read the archive header or attachments.

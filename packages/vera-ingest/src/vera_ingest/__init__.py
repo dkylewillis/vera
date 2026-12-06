@@ -8,6 +8,7 @@ from .chunking import (
 )
 from .convert import ReservedMetadataKeyError, batch_convert, convert
 from .descriptors import (
+    ExtractionTemplate,
     PipelineCapabilities,
     PipelineDescriptor,
     PipelineField,
@@ -28,6 +29,7 @@ from .library import (
     library_status,
     list_trash,
     restore_from_trash,
+    save_extraction_config,
     set_folder_pipeline,
     sync_library,
 )
@@ -49,6 +51,7 @@ from .pipeline import (
     prefer_external_pipelines,
     preflight_ingest_pipeline,
     prepare_pipeline_options,
+    preview_ingest_extraction,
     register_ingest_pipeline,
     register_ingest_pipeline_descriptor,
     reset_ingest_pipeline_registry,
@@ -83,6 +86,7 @@ from .viewer import (
 __all__ = [
     "Chunk",
     "ExternalPipelineError",
+    "ExtractionTemplate",
     "IngestAttachment",
     "IngestBlock",
     "IngestChunk",
@@ -109,6 +113,7 @@ __all__ = [
     "init_library",
     "library_pipelines",
     "library_status",
+    "save_extraction_config",
     "set_folder_pipeline",
     "list_trash",
     "restore_from_trash",
@@ -140,6 +145,7 @@ __all__ = [
     "prefer_external_pipelines",
     "preflight_ingest_pipeline",
     "prepare_pipeline_options",
+    "preview_ingest_extraction",
     "regions_for",
     "result_payload",
     "register_ingest_pipeline",

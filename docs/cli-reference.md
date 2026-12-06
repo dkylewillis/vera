@@ -68,7 +68,8 @@ Options:
   `--ocr-language` Tesseract data from a curated, checksum-verified registry
   into a local cache instead of failing — see `vera ocr-languages`)
 - `--pipeline-option KEY=VALUE` (repeatable; provider-owned options that
-  override compatibility aliases for the same key)
+  override compatibility aliases for the same key). For plansheet,
+  `extraction_manifest` may be a path to a saved JSON config.
 - `--embedder-option KEY=VALUE` (repeatable; provider-owned embedding options
   forwarded to the selected embedding provider)
 - `--metadata KEY=VALUE` (repeatable; stamps the same keys onto archive
@@ -138,7 +139,7 @@ archive header or attachments. Locator fields such as `page_start` and
 
 Options:
 
-- `--where KEY=VALUE` exact metadata match (repeatable). Distinct keys are AND; comma-separated values are IN.
+- `--where KEY=VALUE` exact metadata match (repeatable). Distinct keys are AND; comma-separated values are IN. `KEY.gte=N` and `KEY.lte=N` bound a numeric field, for example `--where lot_acres.gte=1 --where lot_acres.lte=5`.
 - `--recursive` include nested folders. A managed library already includes its archives.
 - `--json`
 

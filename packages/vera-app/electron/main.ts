@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type {
   AgentServiceSettings,
   AppSettings,
+  JsonValue,
   PipelineOptions,
   CredentialResult,
   ProviderProfile,
@@ -189,18 +190,36 @@ function isJsonPrimitive(value: unknown): value is string | number | boolean | n
     || typeof value === 'boolean';
 }
 
+function sanitizeJsonValue(value: unknown, depth = 0): JsonValue | undefined {
+  if (depth > 8) return undefined;
+  if (isJsonPrimitive(value)) return value;
+  if (Array.isArray(value)) {
+    const items: JsonValue[] = [];
+    for (const item of value) {
+      const clean = sanitizeJsonValue(item, depth + 1);
+      if (clean !== undefined) items.push(clean);
+    }
+    return items;
+  }
+  if (value && typeof value === 'object') {
+    const obj: { [key: string]: JsonValue } = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      if (!key.trim()) continue;
+      const clean = sanitizeJsonValue(item, depth + 1);
+      if (clean !== undefined) obj[key] = clean;
+    }
+    return obj;
+  }
+  return undefined;
+}
+
 function normalizePipelineOptions(raw: unknown): PipelineOptions {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const options: PipelineOptions = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (!key.trim()) continue;
-    if (isJsonPrimitive(value)) {
-      options[key] = value;
-      continue;
-    }
-    if (Array.isArray(value) && value.every(isJsonPrimitive)) {
-      options[key] = value as Array<string | number | boolean | null>;
-    }
+    const clean = sanitizeJsonValue(value);
+    if (clean !== undefined) options[key] = clean;
   }
   return options;
 }
@@ -2487,6 +2506,29 @@ if (singleInstanceLock) app.whenReady().then(() => {
   ipcMain.handle(IPC_CHANNELS.saveAny, async () => {
     const result = await dialog.showSaveDialog({ title: 'Save file' });
     return result.canceled ? null : result.filePath;
+  });
+  ipcMain.handle(IPC_CHANNELS.saveTextFile, async (_event, suggestedName: string, contents: string) => {
+    const name = typeof suggestedName === 'string' && suggestedName.trim()
+      ? suggestedName.trim()
+      : 'extraction.json';
+    const result = await dialog.showSaveDialog({
+      title: 'Save template',
+      defaultPath: name.endsWith('.json') ? name : `${name}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (result.canceled || !result.filePath) return null;
+    writeFileSync(result.filePath, typeof contents === 'string' ? contents : '', 'utf8');
+    return result.filePath;
+  });
+  ipcMain.handle(IPC_CHANNELS.openTextFile, async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Open template',
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    const filePath = result.canceled ? '' : result.filePaths[0];
+    if (!filePath) return null;
+    return readFileSync(filePath, 'utf8');
   });
   ipcMain.handle(IPC_CHANNELS.openTargetReady, (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);

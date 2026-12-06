@@ -1,5 +1,5 @@
 import { useRef, type Dispatch, type SetStateAction } from 'react';
-import { mergePipelineFieldValues } from '../components/PipelineConfigForm';
+import { mergePipelineFieldValues } from '../components/InputsForm';
 import type { SideView } from '../components/AppShell';
 import { DEFAULT_ACTION_TIMEOUT_MS, type SidecarCall } from './useSidecarCall';
 import type { BackgroundTask, BackgroundTaskAction } from '../lib/backgroundTasks';

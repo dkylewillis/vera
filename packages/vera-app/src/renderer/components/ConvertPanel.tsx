@@ -9,8 +9,16 @@ import {
   Square,
   X,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { EmbedderConfigForm } from './EmbedderConfigForm';
-import { PipelineConfigForm } from './PipelineConfigForm';
+import {
+  InputsForm,
+  optionsForPlugin,
+  parsePluginTemplate,
+  pluginInputsSchema,
+  serializePluginTemplate,
+  templateToSave,
+} from './InputsForm';
 import { OcrLanguagePackManager } from './OcrLanguagePackManager';
 import {
   CUSTOM_EMBEDDING_VALUE,
@@ -122,6 +130,12 @@ export function ConvertPanel({
   const activePipelineDescriptor = ingestPipelineDescriptors.find(
     (item) => item.spec === ingestPipeline || item.provider === ingestPipeline,
   ) ?? null;
+  const [templateNotice, setTemplateNotice] = useState('');
+  const [templateNoticeError, setTemplateNoticeError] = useState(false);
+  useEffect(() => {
+    setTemplateNotice('');
+    setTemplateNoticeError(false);
+  }, [ingestPipeline]);
   const activeEmbedderProvider = embeddingProviderFromSpec(embeddingModel);
   const activeEmbedderDescriptor = embeddingDescriptors.find(
     (item) => item.provider === activeEmbedderProvider,
@@ -137,12 +151,36 @@ export function ConvertPanel({
   );
   // A non-default model is otherwise hidden inside the collapsed Advanced section.
   const customizedModel = !embeddingModelsMatch(embeddingModel, DEFAULT_EMBEDDING_MODEL);
-  const visionModel = ingestPipeline === 'plansheet'
+  const visionModel = activePipelineDescriptor?.fields.some((field) => field.key === 'vlm_model')
     ? String(pipelineOptions.vlm_model || '').split('/').pop()
     : '';
   const hasTarget = convertMode === 'selected' ? selectedPdfs.length > 0 : Boolean(batchDirectory.trim());
   const listedFiles = selectedPdfs.slice(0, MAX_LISTED_FILES);
   const unlistedFiles = selectedPdfs.length - listedFiles.length;
+
+  async function loadTemplate() {
+    const text = await window.vera.openTextFile();
+    if (!text) return;
+    const parsed = parsePluginTemplate(text);
+    if (!parsed.ok) {
+      setTemplateNotice(parsed.error);
+      setTemplateNoticeError(true);
+      return;
+    }
+    onSavePipelineOptions(optionsForPlugin(activePipelineDescriptor, parsed.options));
+    setTemplateNotice('Loaded template.');
+    setTemplateNoticeError(false);
+  }
+
+  async function saveTemplate() {
+    const options = templateToSave(activePipelineDescriptor, pipelineOptions);
+    const name = `${activePipelineDescriptor?.spec || ingestPipeline || 'pipeline'}-template.json`;
+    const savedPath = await window.vera.saveTextFile(name, serializePluginTemplate(options));
+    if (!savedPath) return;
+    onSavePipelineOptions(options);
+    setTemplateNotice('Saved template.');
+    setTemplateNoticeError(false);
+  }
 
   const convertLabel = conversionInProgress
     ? 'Converting…'
@@ -288,30 +326,39 @@ export function ConvertPanel({
 
       <details className="convertAdvanced">
         <summary>
-          Advanced
+          Options
           {customizedModel ? <span className="convertAdvancedHint"> · {embeddingModelLabel(embeddingModel) || 'custom model'}</span> : null}
-          {visionModel ? <span className="convertAdvancedHint"> · {visionModel}</span> : null}
+          {visionModel ? <span className="convertAdvancedHint"> · vision {visionModel}</span> : null}
         </summary>
-        <label className="miniCheck">
-          <input type="checkbox" checked={batchOverwrite} onChange={(event) => onBatchOverwriteChange(event.target.checked)} />
-          <span>Replace existing .vera files</span>
-        </label>
-        {convertMode === 'batch' ? (
+        <section className="convertOptionGroup">
+          <span className="fieldLabel">Saving</span>
           <label className="miniCheck">
-            <input type="checkbox" checked={batchRecursive} onChange={(event) => onBatchRecursiveChange(event.target.checked)} />
-            <span>Include subfolders</span>
+            <input type="checkbox" checked={batchOverwrite} onChange={(event) => onBatchOverwriteChange(event.target.checked)} />
+            <span>Replace existing .vera files</span>
           </label>
-        ) : null}
-        <label
-          className="miniCheck"
-          title="Makes each .vera self-contained, so you can share it or preview it without the source file."
-        >
-          <input type="checkbox" checked={storeOriginal} onChange={(event) => onStoreOriginalChange(event.target.checked)} />
-          <span>Include a copy of the original file</span>
-        </label>
-        <p className="sideMuted">Each archive is saved next to its source, named after the full file (Report.pdf becomes Report.pdf.vera). Files that are already converted are skipped unless you replace them.</p>
+          {convertMode === 'batch' ? (
+            <label className="miniCheck">
+              <input type="checkbox" checked={batchRecursive} onChange={(event) => onBatchRecursiveChange(event.target.checked)} />
+              <span>Include subfolders</span>
+            </label>
+          ) : null}
+          <label
+            className="miniCheck"
+            title="Makes each .vera self-contained, so you can share it or preview it without the source file."
+          >
+            <input type="checkbox" checked={storeOriginal} onChange={(event) => onStoreOriginalChange(event.target.checked)} />
+            <span>Keep a copy of the original file inside the .vera</span>
+          </label>
+          <p className="sideMuted">Each .vera is saved next to its source (Report.pdf becomes Report.pdf.vera). Files that are already converted are skipped unless you replace them.</p>
+        </section>
+        <section className="convertOptionGroup">
         <label className="field">
-          <span>Search model</span>
+          <span>Embedding model</span>
+          <p className="sideMuted">
+            Stored with each file so Search can match similar wording later.
+            It does not read the page, and it is not the model that answers in Chat.
+            Use the same one for every file in a library.
+          </p>
           <select
             value={embeddingSelectValue(embeddingModel)}
             onChange={(event) => {
@@ -376,14 +423,27 @@ export function ConvertPanel({
           </label>
         ) : null}
         {activeEmbedderProvider === 'openai' ? (
-          <p className="sideMuted">Needs an OpenAI API key (File &gt; Settings → Embeddings) and bills per conversion. Others need their own key to search these archives semantically.</p>
+          <p className="sideMuted">Needs an OpenAI API key (File &gt; Settings → Embeddings) and bills per conversion. Someone else needs that same key to search these files by meaning.</p>
         ) : !embeddingProviders.includes('sentence-transformers') && activeEmbedderProvider === 'sentence-transformers' ? (
           <p className="sideMuted">MiniLM is not available in this sidecar. Run <code>uv sync --extra app</code> and restart the app, or choose another model.</p>
         ) : null}
+        <EmbedderConfigForm
+          descriptor={activeEmbedderDescriptor}
+          values={embedderOptions}
+          disabled={convertLocked}
+          onChange={(next) => { void onSaveEmbedderOptions(next); }}
+        />
+        </section>
+        <section className="convertOptionGroup">
+          <span className="fieldLabel">Reading the file</span>
+          <p className="sideMuted">
+            How each page is split into searchable pieces. Reports use the PDF reader.
+            Construction drawings use a vision model, which sends sheet images to that provider.
+          </p>
         {showPipelineSelect ? (
           <>
             <label className="field">
-              <span>Ingest pipeline</span>
+              <span>Reader</span>
               <select
                 value={
                   pipelineOptionsForSelect.some((option) => option.value === ingestPipeline)
@@ -412,24 +472,42 @@ export function ConvertPanel({
             ) : null}
           </>
         ) : null}
-        <PipelineConfigForm
+        <InputsForm
           descriptor={activePipelineDescriptor}
           values={pipelineOptions}
           disabled={convertLocked}
           onChange={(next) => { void onSavePipelineOptions(next); }}
         />
-        <EmbedderConfigForm
-          descriptor={activeEmbedderDescriptor}
-          values={embedderOptions}
-          disabled={convertLocked}
-          onChange={(next) => { void onSaveEmbedderOptions(next); }}
-        />
+        {pluginInputsSchema(activePipelineDescriptor) ? (
+          <div className="inputsTemplateActions">
+            <button
+              type="button"
+              className="sideLink"
+              disabled={convertLocked}
+              onClick={() => { void loadTemplate(); }}
+            >
+              Load template
+            </button>
+            <button
+              type="button"
+              className="sideLink"
+              disabled={convertLocked}
+              onClick={() => { void saveTemplate(); }}
+            >
+              Save template
+            </button>
+            {templateNotice ? (
+              <p className={templateNoticeError ? 'inputsTemplateNotice is-error' : 'inputsTemplateNotice'}>{templateNotice}</p>
+            ) : null}
+          </div>
+        ) : null}
         {activePipelineDescriptor?.capabilities?.ocr_engine === 'tesseract' ? (
           <OcrLanguagePackManager
             language={String(pipelineOptions.ocr_language ?? 'eng')}
             disabled={convertLocked}
           />
         ) : null}
+        </section>
         <button
           type="button"
           className="sideLink"

@@ -217,6 +217,9 @@ def test_where_from_args_comma_in_repeat_union_and_coercion() -> None:
         "page_start": 12,
     }
     assert _where_from_args([("version", "3.10")]) == {"version": "3.10"}
+    assert _where_from_args([("lot_acres.gte", "1"), ("lot_acres.lte", "5")]) == {
+        "lot_acres": {"gte": 1, "lte": 5}
+    }
     with pytest.raises(ValueError, match="must not be empty"):
         _where_from_args([("company", "")])
     with pytest.raises(ValueError, match="must not be empty"):
@@ -344,6 +347,49 @@ def test_include_exclude_discovery_matrix(tmp_path: Path) -> None:
 
     no_includes = discover_vera_files(root, recursive=True, excludes=["archive"])
     assert {path.name for path in no_includes} == {"water.vera", "roadway.vera"}
+
+
+def test_numeric_range_where_on_archive_and_chunk(tmp_path: Path) -> None:
+    library = tmp_path / "lots"
+    library.mkdir()
+    small = library / "small.md"
+    large = library / "large.md"
+    small.write_text("# Site\n\nPeachtree City industrial lot acreage.\n", encoding="utf-8")
+    large.write_text("# Site\n\nPeachtree City industrial lot acreage.\n", encoding="utf-8")
+    convert(str(small), str(library / "small.md.vera"), model="hashing", metadata={"lot_acres": 2})
+    convert(str(large), str(library / "large.md.vera"), model="hashing", metadata={"lot_acres": 12})
+    build_library_index(str(library))
+    with VeraCorpus.open(str(library)) as corpus:
+        results = corpus.search(
+            "acreage",
+            mode="keyword",
+            top_k=5,
+            where={"lot_acres": {"gte": 1, "lte": 5}},
+        )
+        assert corpus.uses_index is True
+        assert [Path(hit.file).name for hit in results] == ["small.md.vera"]
+
+    only = tmp_path / "chunk.vera"
+    with VeraDocument.create(only) as document:
+        document.add(
+            [
+                ChunkRecord(
+                    id="chunk_0001",
+                    text="Peachtree City industrial lot acreage.",
+                    metadata={
+                        "document_id": "document_0001",
+                        "source_filename": only.name,
+                        "page_start": 1,
+                        "page_end": 1,
+                        "heading_path": "Site",
+                        "lot_acres": 2,
+                    },
+                )
+            ]
+        )
+    with VeraDocument.open(only) as document:
+        assert document.search("acreage", mode="keyword", where={"lot_acres": {"gte": 1, "lte": 5}})
+        assert document.search("acreage", mode="keyword", where={"lot_acres": {"gte": 10}}) == []
 
 
 def test_indexed_archive_where_and_chunk_fallback(tmp_path: Path) -> None:

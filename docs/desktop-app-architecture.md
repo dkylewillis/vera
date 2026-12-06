@@ -314,15 +314,14 @@ view opens only when the run needs attention (preflight failure, error, or a
 failed or malformed file). A successful single-file convert opens Document Info
 for the new archive, including warnings stored as `ingest_warnings`. The footer conversion item has a Stop button.
 **Convert with options…** opens the Convert view prefilled with the target
-instead. The Convert view shows the target and the Convert button;
-overwrite, nested folders, embedding the original, the **Search model**
-dropdown (the summary shows the model label when it differs from
-`DEFAULT_EMBEDDING_MODEL`), the PDF ingest pipeline (only when more than one installed pipeline
-accepts PDFs; `pipelineSelectOptions` drops non-PDF pipelines such as
-`markdown`, and `pipelineForRun` falls back to a PDF pipeline and its saved
-options if a Markdown reconvert left `markdown` selected), descriptor
-options, OCR languages, and the convert log sit under a collapsed
-**Advanced** section. When the target's library uses a different model than
+instead. The Convert view shows the target and the Convert button.
+Saving checkboxes, the **Embedding model** dropdown (the summary shows the model
+label when it differs from `DEFAULT_EMBEDDING_MODEL`), the **Reader** dropdown
+(only when more than one installed pipeline accepts PDFs; `pipelineSelectOptions`
+drops non-PDF pipelines such as `markdown`, and `pipelineForRun` falls back to a
+PDF pipeline and its saved options if a Markdown reconvert left `markdown`
+selected), descriptor options, OCR languages, and the convert log sit under a
+collapsed **Options** section. When the target's library uses a different model than
 the one selected (`embeddingModelsMatch` compares convert specs with stored
 model names), Convert shows a warning with a one-click switch. The desktop
 default model is `DEFAULT_EMBEDDING_MODEL`
@@ -490,8 +489,12 @@ engine determine which legacy ingest aliases are forwarded (Tesseract
 `ocr_language`/`ocr_dpi`/`ocr_download` are not sent to Docling); explicit
 `pipeline_options` win.
 The Convert UI loads ingest descriptors through `describe_ingest_pipelines`
-and renders them with `PipelineConfigForm` inside the collapsed
-**Advanced** section. Embedding providers are listed via
+and renders them with React JSON Schema Form (`InputsForm`) inside the collapsed
+**Options** section. A plugin inputs schema replaces the generated field list.
+Choosing a reader loads the one template saved for that reader in app settings.
+With none saved, the form uses the plugin template. **Load template** and
+**Save template** read and write that JSON file and do not modify the plugin template.
+Embedding providers are listed via
 `list_embedding_providers`; `describe_embedding_providers` returns the same
 Options-derived field metadata for schema-driven embedder controls.
 `list_embedding_models` returns provider-advertised model presets, and

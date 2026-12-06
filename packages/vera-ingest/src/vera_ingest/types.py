@@ -195,3 +195,5 @@ class IngestResult:
     warnings: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     attachments: list[IngestAttachment] = field(default_factory=list)
+    # Scalar facts the pipeline wants on the archive header (set-level filters).
+    archive_metadata: dict[str, Any] = field(default_factory=dict)

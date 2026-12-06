@@ -32,6 +32,11 @@ from vera_doc.validation import validate_document
 
 from .cancellation import clear_user_skip, is_user_skip_error, raise_if_cancelled
 from .external import run_external_convert
+from .extraction import (
+    EXTRACTION_OPTION_KEY,
+    leaves_extraction_to_pipeline,
+    validate_extraction_manifest,
+)
 from .formats import (
     installed_source_formats,
     is_office_owner_file,
@@ -112,6 +117,20 @@ def _is_reserved_metadata_key(key: str) -> bool:
         or key.startswith("_vera_")
         or key.startswith("default_embedding_")
     )
+
+
+def _pipeline_archive_metadata(metadata: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Keep scalar pipeline facts that do not collide with convert-owned keys."""
+    kept: dict[str, Any] = {}
+    for key, value in (metadata or {}).items():
+        if not isinstance(key, str) or _is_reserved_metadata_key(key):
+            continue
+        try:
+            _assert_scalar_metadata_value(key, value)
+        except ValueError:
+            continue
+        kept[key] = value
+    return kept
 
 
 def _assert_scalar_metadata_value(key: str, value: Any) -> None:
@@ -506,6 +525,10 @@ def convert(
     )
     resolved_parser = resolve_ingest_parser(source, settings.parser)
     settings = replace(settings, parser=resolved_parser)
+    if EXTRACTION_OPTION_KEY in (settings.pipeline_options or {}):
+        payload = settings.pipeline_options[EXTRACTION_OPTION_KEY]
+        if not leaves_extraction_to_pipeline(payload):
+            validate_extraction_manifest(payload)
     external_python = external_pipeline_python(settings.parser)
     if external_python is not None:
         return _convert_in_external_environment(external_python, source, target, settings)
@@ -630,6 +653,7 @@ def convert(
             )
 
         caller_metadata = settings.metadata or {}
+        pipeline_metadata = _pipeline_archive_metadata(ingest_result.archive_metadata)
         archive_metadata = {
             "title": source.stem,
             "source_file_name": source.name,
@@ -643,6 +667,7 @@ def convert(
             "viewer_pages_attachment_id": "viewer_pages",
             "viewer_blocks_attachment_id": "viewer_blocks",
             "source_attachment_id": source_attachment_id,
+            **pipeline_metadata,
             **caller_metadata,
         }
         preview = ingest_result.viewer_preview

@@ -235,6 +235,13 @@ export interface PipelineFieldDescriptor {
   allow_custom?: boolean;
 }
 
+export interface ExtractionTemplate {
+  id: string;
+  label: string;
+  description?: string;
+  manifest: Record<string, JsonValue>;
+}
+
 export interface PipelineCapabilities {
   chunk_unit?: 'characters' | 'tokens' | 'words';
   overlap_supported?: boolean;
@@ -245,6 +252,9 @@ export interface PipelineCapabilities {
   source_formats?: string[];
   requires_api_key?: boolean;
   credential_env?: string;
+  extraction_supported?: boolean;
+  extraction_regions_supported?: boolean;
+  extraction_preview_supported?: boolean;
 }
 
 export type PipelineRuntimeSource = 'bundled' | 'external';
@@ -281,6 +291,7 @@ export interface PipelineDescriptor {
   capabilities: PipelineCapabilities;
   fields: PipelineFieldDescriptor[];
   notes?: string[];
+  extraction_templates?: ExtractionTemplate[];
   source?: PipelineRuntimeSource;
 }
 

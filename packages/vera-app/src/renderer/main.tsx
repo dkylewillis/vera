@@ -36,7 +36,7 @@ import { SettingsModal, type SettingsSectionId } from './components/SettingsModa
 import { AskSetupDialog } from './components/AskSetupDialog';
 import { PRO_PRESET_KEY } from '../shared/pro';
 import { embedderAsPipelineDescriptor } from './components/EmbedderConfigForm';
-import { mergePipelineFieldValues } from './components/PipelineConfigForm';
+import { mergePipelineFieldValues, optionsForPlugin } from './components/InputsForm';
 import { VeraIcon } from './components/VeraIcon';
 import { loadIngestPipelineDescriptors, useAppBootstrap } from './hooks/useAppBootstrap';
 import { useConversion } from './hooks/useConversion';
@@ -1968,7 +1968,7 @@ function App() {
     const nextDescriptor = ingestPipelineDescriptors.find(
       (item) => item.spec === nextPipeline || item.provider === nextPipeline,
     ) ?? null;
-    const nextOptions = mergePipelineFieldValues(nextDescriptor, nextConfigs[nextPipeline]);
+    const nextOptions = optionsForPlugin(nextDescriptor, nextConfigs[nextPipeline]);
     setIngestPipeline(nextPipeline);
     setIngestPipelineConfigs(nextConfigs);
     setPipelineOptions(nextOptions);
@@ -2238,7 +2238,7 @@ function App() {
     const descriptor = ingestPipelineDescriptors.find(
       (item) => item.spec === ingestPipeline || item.provider === ingestPipeline,
     ) ?? null;
-    setPipelineOptions(mergePipelineFieldValues(
+    setPipelineOptions(optionsForPlugin(
       descriptor,
       ingestPipelineConfigs[ingestPipeline],
     ));

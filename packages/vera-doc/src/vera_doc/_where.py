@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any  # noqa: F401 — used by metadata mappings
 
 from .models import (
     METADATA_DOCUMENT_ID,
@@ -26,10 +26,30 @@ INDEX_CITATION_COLUMNS = frozenset(
 CHUNK_METADATA_FILTER_REASON = "chunk metadata filter not in collection index"
 
 
+_RANGE_OPS = frozenset({"gte", "lte"})
+
+
+def _as_number(value: Any) -> int | float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
 def metadata_value_matches(actual: Any, expected: Any) -> bool:
-    """Return whether ``actual`` satisfies a scalar equality or list IN clause."""
+    """Return whether ``actual`` satisfies equality, IN, or a ``gte``/``lte`` range."""
     if isinstance(expected, (list, tuple, set)):
         return any(actual == item for item in expected)
+    if isinstance(expected, Mapping) and expected and set(expected).issubset(_RANGE_OPS):
+        number = _as_number(actual)
+        if number is None:
+            return False
+        lower = expected.get("gte")
+        upper = expected.get("lte")
+        if lower is not None and number < lower:
+            return False
+        if upper is not None and number > upper:
+            return False
+        return True
     return actual == expected
 
 

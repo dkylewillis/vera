@@ -13,8 +13,14 @@ export function plansheetRulesToUpdate(
   rules: LibraryPipelineRule[],
   config: Record<string, unknown> | null | undefined,
 ): Array<{ folder: string; pipeline_options: Record<string, unknown> }> {
-  if (!config || !Object.keys(config).length) return [];
-  const wanted = stableOptions(config);
+  if (!config) return [];
+  const scalarConfig: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(config)) {
+    if (key === 'extraction_manifest') continue;
+    scalarConfig[key] = value;
+  }
+  if (!Object.keys(scalarConfig).length) return [];
+  const wanted = stableOptions(scalarConfig);
   const updates: Array<{ folder: string; pipeline_options: Record<string, unknown> }> = [];
   for (const rule of rules) {
     if ((rule.parser || '').trim() !== 'plansheet') continue;
@@ -24,7 +30,7 @@ export function plansheetRulesToUpdate(
     if (stableOptions(current) === wanted) continue;
     updates.push({
       folder: (rule.folder || '').replace(/\\/g, '/'),
-      pipeline_options: config,
+      pipeline_options: scalarConfig,
     });
   }
   return updates;

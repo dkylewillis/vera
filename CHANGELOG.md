@@ -10,6 +10,20 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ### Added
 
+- Desktop Convert renders plugin inputs with React JSON Schema Form. A
+  plugin that publishes an inputs schema, including plansheet settings and
+  extract field cards, is drawn from that schema.
+  advertise `extraction_supported`, `extraction_regions_supported`,
+  `extraction_preview_supported`, and optional `extraction_templates` on
+  `PipelineDescriptor`, plus a `preview_extraction` hook for
+  `preview_ingest_extraction`. Plansheet uses this path with no automatic
+  default and advertises its `construction` template (`project_type`, `city`,
+  `  lot_acres`, `building_sqft`, all `embed` false). Choosing a reader loads
+  that reader's saved template when one exists, and otherwise the plugin
+  template. **Load template** and **Save template** read and write that one
+  JSON file. The plugin template is left unchanged. `--where` accepts
+  `field.gte` and `field.lte` for numeric
+  metadata.
 - Chat modes and slash commands can pre-fill tool arguments. A mode file
   line such as `search.where: {"record_type": "detail"}` is applied before
   the tool runs, and the model cannot remove it. `search` and `filter`

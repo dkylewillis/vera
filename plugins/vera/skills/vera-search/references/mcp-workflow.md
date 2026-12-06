@@ -75,8 +75,9 @@ chunk text. Use `vera_get_chunk_regions(file, chunk_id)` or
 Refinement is another search, not an archive mutation or a `vera_refine` tool.
 Use a more specific query, `keyword` for identifiers (verify literal matches),
 or `semantic` for paraphrases. Add context to resolve definitions or exceptions.
-Apply `where` before ranking, for example `{"company": "GRID"}` or
-`{"company": ["GRID", "OTHER"]}`. Do not post-filter a top-k result list.
+Apply `where` before ranking, for example `{"company": "GRID"}`,
+`{"company": ["GRID", "OTHER"]}`, or `{"lot_acres": {"gte": 1, "lte": 5}}`.
+Do not post-filter a top-k result list.
 For corpus discovery use `includes`, `excludes`, and `recursive`; these
 parameters do not exist on single-file search. To search one subfolder of an
 indexed library, pass `includes: ["sub/folder/**"]`; an index built without

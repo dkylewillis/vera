@@ -86,6 +86,19 @@ def _embedder_options_from_args(args) -> dict[str, object]:
     return _key_value_options_from_args(getattr(args, "embedder_options", []) or [])
 
 
+def _coerce_range_value(raw: str) -> int | float:
+    text = str(raw).strip().replace(",", "")
+    if not text or text.lower() in {"true", "false", "yes", "no", "on", "off"}:
+        raise ValueError("where range bounds must be numbers")
+    if text.isdigit() or (text.startswith("-") and text[1:].isdigit()):
+        return int(text)
+    try:
+        number = float(text)
+    except ValueError as exc:
+        raise ValueError("where range bounds must be numbers") from exc
+    return number
+
+
 def _coerce_option_value(raw: str) -> object:
     """Coerce a KEY=VALUE token without ``float()``.
 
@@ -122,6 +135,19 @@ def _where_from_args(pairs) -> dict[str, object] | None:
         return None
     where: dict[str, object] = {}
     for key, raw in pairs:
+        if "." in key:
+            field, operator = key.rsplit(".", 1)
+            if operator in {"gte", "lte"}:
+                if not field.strip():
+                    raise ValueError("where values must not be empty")
+                bucket = where.get(field)
+                if bucket is None:
+                    bucket = {}
+                    where[field] = bucket
+                if not isinstance(bucket, dict):
+                    raise ValueError(f"where key {field!r} cannot mix a range with an exact value")
+                bucket[operator] = _coerce_range_value(str(raw))
+                continue
         parts = str(raw).split(",")
         if any(not part.strip() for part in parts):
             raise ValueError("where values must not be empty")

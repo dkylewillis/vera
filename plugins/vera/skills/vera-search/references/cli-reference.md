@@ -124,7 +124,8 @@ Options:
   strings (they are not passed through `float()`). Typed `from_mapping`
   validation then checks each key, so `ocr_download=1` is usable.
   Explicit `--pipeline-option` values always override compatibility aliases
-  for the same key.
+  for the same key. For plansheet, `extraction_manifest` may be a path to a
+  saved JSON config.
 - `--embedder-option KEY=VALUE` is repeatable. Sets provider-owned
   `embedder_options` entries (for example `--embedder-option batch_size=64`
   or `--embedder-option dimension=256`). Values coerce the same way as
@@ -452,7 +453,10 @@ Options:
   use `--include "sub/folder/**"` to search one subfolder of a library.
 - `--where KEY=VALUE` is applied before `top_k` and is repeatable. Distinct
   keys are AND. Comma-separated values are IN. Repeated flags for the same
-  key union the IN set. Values coerce like `--pipeline-option`. A missing key fails the predicate.
+  key union the IN set. `KEY.gte=N` and `KEY.lte=N` bound a numeric field
+  (`--where lot_acres.gte=1 --where lot_acres.lte=5`) and apply before `top_k`
+  on both the collection index and the per-file fallback. Values coerce like
+  `--pipeline-option`. A missing key fails the predicate.
   List-valued *stored* metadata is not an IN clause. Empty comma tokens
   are an error (exit 2). Convert `--metadata` tags match on single-file
   and corpus search. Convert-owned archive headers such as

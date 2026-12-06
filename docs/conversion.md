@@ -82,10 +82,21 @@ pipeline in this repository. Install it beside `vera` (or in the desktop
 chosen from the file extension.
 
 Convert sends each sheet to a vision model (OpenRouter by default,
-`qwen/qwen3-vl-8b-instruct`). The model proposes regions; searchable text is
-the PDF text inside each box. Detail and view crops, descriptions, tags, and
-callouts such as `SEE DET 4/C-501` are stored on the archive. Drawings leave
-the machine when the default backend is used. There is no offline fallback.
+`google/gemini-3-flash-preview`). One response per page proposes regions and
+set attributes. Searchable text is the PDF text inside each box. Detail and
+view crops, descriptions, tags, and callouts such as `SEE DET 4/C-501` are
+stored on the archive. Plansheet does not apply a field list on its own.
+Pass `extraction_manifest` as a JSON object or as a path to one
+(`--pipeline-option extraction_manifest=construction.json`). A JSON Schema
+inputs document is handed to the pipeline unchanged. Plansheet's construction
+template is that schema: settings and extract fields in one document. Desktop
+Convert uses it as the form and the starting values. A template saved for that
+reader replaces those values until you load another file. **Load template**
+and **Save template** read and write that one JSON file. The shipped template
+is not changed. Desktop
+Convert previews one page and shows which fields stay metadata-only versus
+which text would be embedded. Drawings leave the machine when the default
+backend is used. There is no offline fallback.
 
 The pipeline advertises `capabilities.requires_api_key` and
 `credential_env` `OPENROUTER_API_KEY`. Desktop Convert calls
@@ -476,11 +487,9 @@ sidecar Hub progress appears as tqdm on stderr. After the cache is ready the
 converter initializes. The Convert UI is
 schema-driven: the sidecar
 `describe_ingest_pipelines` action supplies descriptors, and
-`PipelineConfigForm` renders only the fields each pipeline advertises under a
-collapsed **Advanced** section. For PyMuPDF, **OCR language**
-is a dropdown of bundled and downloadable Tesseract codes (for example
-`Spanish (spa)`), with a **Custom…** option for combinations such as
-`eng+spa` or a manually installed `TESSDATA_PREFIX` code.
+`InputsForm` renders them with React JSON Schema Form under
+**Reading the file**. For PyMuPDF, **OCR language**
+is a text field when the pipeline allows a custom code such as `eng+spa`.
 
 ## Storing the original source
 

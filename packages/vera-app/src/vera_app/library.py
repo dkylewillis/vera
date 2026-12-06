@@ -81,6 +81,40 @@ def library_pipelines(request: Request) -> dict[str, Any]:
     return _library_pipelines(str(request["path"]))
 
 
+def extraction_save(request: Request) -> dict[str, Any]:
+    from vera_ingest.library import save_extraction_config
+
+    config = request.get("config")
+    if not isinstance(config, dict):
+        raise ValueError("config must be an object")
+    folder = request.get("folder")
+    parser = request.get("parser")
+    return save_extraction_config(
+        str(request["path"]),
+        config,
+        folder=str(folder) if isinstance(folder, str) else None,
+        parser=str(parser) if isinstance(parser, str) and parser.strip() else None,
+        assign=bool(request.get("assign", True)),
+    )
+
+
+def extraction_preview(request: Request) -> dict[str, Any]:
+    from vera_ingest import preview_ingest_extraction
+
+    parser = str(request.get("parser") or "").strip()
+    if not parser:
+        raise ValueError("parser is required for extraction preview")
+    manifest = request.get("manifest")
+    options = request.get("pipeline_options")
+    return preview_ingest_extraction(
+        parser,
+        str(request["path"]),
+        page_number=int(request.get("page_number") or 1),
+        manifest=manifest if isinstance(manifest, dict) else None,
+        pipeline_options=dict(options) if isinstance(options, dict) else {},
+    )
+
+
 def library_set_pipeline(request: Request) -> dict[str, Any]:
     """Set or clear one folder's pipeline. ``path`` is that folder.
 

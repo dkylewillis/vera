@@ -53,6 +53,13 @@ drawing sets and the regular `pymupdf` pipeline for reports and specs. Folder
 rules live in `.vera/library.json` under `convert.pipeline_rules`, so every
 sync uses them. A rule must name an installed pipeline:
 
+A folder rule can also name an extraction config stored on the same
+manifest under `extraction.configs`. Each config has an id, a version, and
+the attribute and region lists. Changing the config bumps the version, and
+the next sync reconverts only archives whose stored extraction id or version
+differs. With no config selected, no field list is applied automatically,
+and existing archives are not reconverted for that reason alone.
+
 ```bash
 vera library pipeline ./library --folder "Projects/*/Plans" --parser plansheet
 vera library pipeline ./library --folder Projects/Tower/Plans/Details --parser pymupdf

@@ -1,4 +1,4 @@
-import { PipelineConfigForm } from './PipelineConfigForm';
+import { InputsForm, pluginInputsSchema } from './InputsForm';
 import type { EmbedderDescriptor, PipelineDescriptor, PipelineOptions } from '../../shared/contracts';
 
 export function embedderAsPipelineDescriptor(
@@ -31,8 +31,8 @@ export function EmbedderConfigForm({
   onChange: (next: PipelineOptions) => void;
 }) {
   return (
-    <PipelineConfigForm
-      descriptor={embedderAsPipelineDescriptor(descriptor)}
+    <InputsForm
+      schema={pluginInputsSchema(embedderAsPipelineDescriptor(descriptor))}
       values={values}
       disabled={disabled}
       onChange={onChange}

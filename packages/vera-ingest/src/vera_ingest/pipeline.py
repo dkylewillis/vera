@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from importlib.metadata import entry_points
 from typing import Any
@@ -14,6 +14,7 @@ from .external import (
     configured_python,
     list_external_descriptors,
     resolve_python,
+    run_external_extraction_preview,
 )
 from .plugins import activate_plugin_dirs
 from .types import IngestRequest, IngestResult
@@ -643,3 +644,37 @@ def prepare_pipeline_options(
     if pipeline_options:
         merged.update(pipeline_options)
     return merged
+
+
+def preview_ingest_extraction(
+    spec: str,
+    source_path: str,
+    *,
+    page_number: int = 1,
+    manifest: Mapping[str, Any] | None = None,
+    pipeline_options: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run one-page extraction preview on ``spec`` (in-process or external Python)."""
+    external_python = external_pipeline_python(spec)
+    if external_python is not None:
+        return run_external_extraction_preview(
+            external_python,
+            spec,
+            source_path,
+            page_number=page_number,
+            manifest=manifest,
+            pipeline_options=pipeline_options,
+        )
+    pipeline = get_ingest_pipeline(spec)
+    preview = getattr(pipeline, "preview_extraction", None)
+    if not callable(preview):
+        raise ValueError(f"Ingest pipeline {spec!r} does not support extraction preview.")
+    result = preview(
+        source_path,
+        page_number=page_number,
+        manifest=dict(manifest) if isinstance(manifest, Mapping) else None,
+        pipeline_options=dict(pipeline_options) if isinstance(pipeline_options, Mapping) else {},
+    )
+    if not isinstance(result, dict):
+        raise ValueError(f"Ingest pipeline {spec!r} preview did not return an object.")
+    return result

@@ -82,8 +82,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   {
     id: 'embeddings',
     label: 'Embeddings',
-    hint: 'Search models for Convert',
-    description: 'The search model Convert uses, and keys for online search models.',
+    hint: 'Vectors Search uses',
+    description: 'The embedding model Convert stores so Search can find similar wording, and keys for online models.',
     group: 'ai',
     icon: Sparkles,
     keywords: 'embedding search model convert conversion openai api key OPENAI_API_KEY semantic vectors minilm',
@@ -590,8 +590,8 @@ export function SettingsModal({
         >
           <p className="settingsValue">{convertLabel}</p>
           <p className="providerHint">
-            Change it in Convert under Advanced → Search model. The built-in Standard (MiniLM) model runs on this
-            computer, works offline, and needs no key.
+            Change it in Convert under Options → Embedding model. The built-in Standard (MiniLM) model runs on this
+            computer, works offline, and needs no key. It is not the Chat model and it does not read the page.
           </p>
         </SettingsCard>
         {convertNeedsKey ? (

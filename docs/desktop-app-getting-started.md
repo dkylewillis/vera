@@ -300,26 +300,29 @@ Notes are not counted as warnings. Document Info lists the same
 `ingest_warnings` and `ingest_notes`. If the target library already uses a different model,
 Convert warns that mixing models leaves some documents out of semantic search
 and offers to switch back. Everything else lives under a collapsed
-**Advanced** section: **Replace existing .vera files**, **Include
-subfolders**, **Include a copy of the original file** (embeds the source PDF
-or Markdown file so the `.vera` is self-contained), the **Search model**
-dropdown (the section header names the model when it isn't the default), the ingest pipeline
-dropdown for PDFs (shown only when more than one PDF pipeline is installed;
-Markdown always uses the `markdown` pipeline), pipeline and
-embedder settings, OCR languages, and **Open convert log**.
+**Options** section, in three groups. **Saving** has **Replace existing .vera files**,
+**Include subfolders**, and **Keep a copy of the original file inside the .vera**.
+**Embedding model** is the dropdown (the section header names the model when it
+isn't the default). That model builds the vectors Search uses;
+it does not read the page and it is not the Chat model. **Reading the file**
+has the **Reader** dropdown for PDFs (shown only when more than one PDF pipeline
+is installed; Markdown always uses the `markdown` pipeline), pipeline settings,
+OCR languages, and **Open convert log**. Reader settings and extract fields are one form. When the plugin publishes a JSON Schema inputs document, React JSON Schema Form renders that document, including Settings and the extract field cards. Other readers get a JSON Schema built from the fields they advertise, rendered by the same form.
 
 Desktop conversions default to the PyMuPDF ingest pipeline (Markdown uses the
 bundled `markdown` pipeline) and the bundled, offline
 Local semantic (MiniLM) model (`sentence-transformers:all-MiniLM-L6-v2`), labeled **Standard** in the
-**Advanced → Search model** dropdown. **Fast** (`hashing`) converts faster but only matches
+**Options → Embedding model** dropdown. **Fast** (`hashing`) converts faster but only matches
 shared words; OpenAI presets need an API key. Settings saved before MiniLM
 became the default keep their model. The CLI `vera convert` default is still hashing.
-The dropdown also accepts a custom `provider:model-id`. Chunking and OCR controls are schema-driven:
+The dropdown also accepts a custom `provider:model-id`. Chunking, OCR, and plansheet inputs are schema-driven:
 the sidecar `describe_ingest_pipelines` action supplies descriptors, and
-`PipelineConfigForm` renders only advertised fields under the collapsed
-**Advanced** section (PyMuPDF includes overlap, OCR DPI, and
-a Tesseract OCR language dropdown of bundled/downloadable codes plus Custom
-for combinations such as `eng+spa`). These settings are independent of the Chat
+`InputsForm` renders them with React JSON Schema Form under **Reading the file**.
+A plugin that publishes an inputs schema, such as plansheet, is rendered from that schema.
+Choosing a reader loads the one template saved for it on this computer. With
+none saved, the form uses the plugin's own template. **Load template** and
+**Save template** open that JSON file. Saving does not change the plugin template.
+These settings are independent of the Chat
 model and are persisted in app settings. `npm run app:dev` installs the `app`
 extra into the workspace environment. The source-run
 sidecar matches packaged releases: one Python process with PyMuPDF,

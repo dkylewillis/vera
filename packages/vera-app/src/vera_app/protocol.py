@@ -38,6 +38,8 @@ SIDECAR_ACTIONS = (
     "library_restore",
     "library_pipelines",
     "library_set_pipeline",
+    "extraction_save",
+    "extraction_preview",
     "plugins_list",
     "plugin_install",
     "plugin_remove",
