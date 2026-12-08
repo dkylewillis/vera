@@ -1,4 +1,4 @@
-import type { InspectResult } from '../types';
+import type { InspectResult, MetadataMapField } from '../types';
 
 export function formatChunkingStrategy(value?: string): string {
   if (!value) return '-';
@@ -19,4 +19,34 @@ export function formatOcrSummary(ocr?: InspectResult['ocr']): string {
     `${pages.length} page${pages.length === 1 ? '' : 's'} OCR’d`,
   ].filter(Boolean);
   return details.join(' · ');
+}
+
+/** Field cards stored on the archive header, or an empty list when the file has none.
+
+Accepts the raw archive JSON, including cards that omit ``name``, so a bad
+stored card is dropped instead of failing the renderer typecheck.
+*/
+export function metadataMapFields(value: unknown): MetadataMapField[] {
+  if (!value || typeof value !== 'object') return [];
+  const fields = (value as { fields?: unknown }).fields;
+  if (!Array.isArray(fields)) return [];
+  return fields.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const card = item as Record<string, unknown>;
+    const name = typeof card.name === 'string' ? card.name.trim() : '';
+    if (!name) return [];
+    const values = Array.isArray(card.values)
+      ? card.values.map((entry) => String(entry).trim()).filter(Boolean)
+      : undefined;
+    const title = typeof card.title === 'string' ? card.title.trim() : '';
+    return [{
+      name,
+      kind: String(card.kind || card.type || 'string'),
+      scope: String(card.scope || 'document'),
+      embed: card.embed === true,
+      hint: typeof card.hint === 'string' ? card.hint : '',
+      title: title || undefined,
+      values: values?.length ? values : undefined,
+    }];
+  });
 }

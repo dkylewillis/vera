@@ -686,6 +686,8 @@ def convert(
             archive_metadata["ingest_warnings"] = list(ingest_result.warnings)
         if ingest_result.notes:
             archive_metadata["ingest_notes"] = list(ingest_result.notes)
+        if ingest_result.metadata_map:
+            archive_metadata["metadata_map"] = dict(ingest_result.metadata_map)
         for extra in ingest_result.attachments:
             attachments.append(
                 AttachmentRecord(

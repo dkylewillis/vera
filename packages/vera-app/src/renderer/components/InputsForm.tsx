@@ -107,9 +107,13 @@ function cloneJson(value: JsonValue): JsonValue {
   return JSON.parse(JSON.stringify(value)) as JsonValue;
 }
 
-function defaultExtract(schema: RJSFSchema): { fields: JsonValue; regions: JsonValue } {
+function defaultExtract(schema: RJSFSchema): JsonValue {
   const extract = schema.$defs?.extract;
   const properties = extract && typeof extract === 'object' ? extract.properties : undefined;
+  const documentLevel = properties && typeof properties.document === 'object' ? properties.document : undefined;
+  if (documentLevel && 'default' in documentLevel) {
+    return { document: cloneJson((documentLevel.default ?? { fields: [], sheets: [] }) as JsonValue) };
+  }
   const fields = properties && typeof properties.fields === 'object' ? properties.fields.default : [];
   const regions = properties && typeof properties.regions === 'object' ? properties.regions.default : [];
   return {
@@ -118,16 +122,72 @@ function defaultExtract(schema: RJSFSchema): { fields: JsonValue; regions: JsonV
   };
 }
 
-function savedExtract(value: JsonValue | undefined, schema: RJSFSchema): { fields: JsonValue; regions: JsonValue } {
+function schemaWantsDocument(schema: RJSFSchema): boolean {
+  const extract = schema.$defs?.extract;
+  const properties = extract && typeof extract === 'object' ? extract.properties : undefined;
+  return Boolean(properties && typeof properties.document === 'object');
+}
+
+function documentLevel(scope: JsonValue): 'document' | 'sheet' | 'region' {
+  if (scope === 'sheet' || scope === 'region') return scope;
+  return 'document';
+}
+
+function retagField(field: JsonValue): JsonValue {
+  if (!isRecord(field)) return field;
+  const scope = documentLevel(field.scope === 'set' || field.scope === 'parent' ? 'document' : field.scope);
+  return { ...field, scope };
+}
+
+/** A saved extract.parent object, rewritten to document with the new level names. */
+function documentFromParent(parent: Record<string, JsonValue>): JsonValue {
+  const sheets = Array.isArray(parent.sheets) ? parent.sheets : [];
+  return {
+    document: {
+      fields: (Array.isArray(parent.fields) ? parent.fields : []).map(retagField),
+      sheets: sheets.map((sheet) => {
+        if (!isRecord(sheet)) return sheet;
+        return {
+          ...sheet,
+          fields: Array.isArray(sheet.fields) ? sheet.fields.map(retagField) : [],
+        };
+      }),
+    },
+  };
+}
+
+/** Older templates stored one field list. Document fields stay on the set; the rest go on one sheet. */
+function documentFromFlat(fields: JsonValue, regions: JsonValue): JsonValue {
+  const documentFields: JsonValue[] = [];
+  const sheetFields: JsonValue[] = [];
+  for (const field of Array.isArray(fields) ? fields : []) {
+    if (!isRecord(field)) {
+      sheetFields.push(field);
+      continue;
+    }
+    const tagged = retagField(field);
+    if (isRecord(tagged) && tagged.scope === 'document') documentFields.push(tagged);
+    else sheetFields.push(tagged);
+  }
+  return {
+    document: {
+      fields: documentFields,
+      sheets: [{ name: 'sheet', title: 'Sheet', fields: sheetFields, regions: Array.isArray(regions) ? regions : [] }],
+    },
+  };
+}
+
+function savedExtract(value: JsonValue | undefined, schema: RJSFSchema): JsonValue {
+  const nest = (fields: JsonValue, regions: JsonValue): JsonValue =>
+    schemaWantsDocument(schema) ? documentFromFlat(fields, regions) : { fields, regions };
   if (isRecord(value) && isRecord(value.extract)) {
-    return {
-      fields: value.extract.fields ?? [],
-      regions: value.extract.regions ?? [],
-    };
+    if (isRecord(value.extract.document)) return { document: value.extract.document };
+    if (isRecord(value.extract.parent)) return documentFromParent(value.extract.parent);
+    return nest(value.extract.fields ?? [], value.extract.regions ?? []);
   }
   if (isRecord(value) && Array.isArray(value.attributes)) {
-    return {
-      fields: value.attributes.map((item) => {
+    return nest(
+      value.attributes.map((item) => {
         if (!isRecord(item)) return item;
         return {
           name: item.name,
@@ -139,8 +199,8 @@ function savedExtract(value: JsonValue | undefined, schema: RJSFSchema): { field
           ...(Array.isArray(item.values) ? { values: item.values } : {}),
         };
       }) as JsonValue,
-      regions: Array.isArray(value.regions) ? value.regions : [],
-    };
+      Array.isArray(value.regions) ? value.regions : [],
+    );
   }
   return defaultExtract(schema);
 }

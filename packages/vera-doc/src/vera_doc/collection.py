@@ -75,6 +75,16 @@ class IndexHit:
     source_path: str | None = None
 
 
+def _metadata_key_paths(payload: Mapping[str, Any]) -> set[str]:
+    """Top-level archive keys plus dotted ``document.*`` and ``sheet.*`` paths."""
+    keys = {str(key) for key in payload}
+    for nest in ("document", "sheet"):
+        nested = payload.get(nest)
+        if isinstance(nested, Mapping):
+            keys.update(f"{nest}.{key}" for key in nested)
+    return keys
+
+
 class VeraCollectionIndex:
     """Opened local collection index used by VeraCorpus when it is fresh."""
 
@@ -201,7 +211,7 @@ class VeraCollectionIndex:
             except (TypeError, json.JSONDecodeError):
                 continue
             if isinstance(payload, dict):
-                keys.update(payload)
+                keys.update(_metadata_key_paths(payload))
         return keys
 
     def _partition_where(

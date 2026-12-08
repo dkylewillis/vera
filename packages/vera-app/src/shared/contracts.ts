@@ -101,6 +101,11 @@ export interface SearchResult {
   before_chunks?: ContextChunkResult[];
   after_chunks?: ContextChunkResult[];
   file?: string;
+  /**
+   * Optional group key from chunk metadata. Search hits flatten it here.
+   * Filter rows nest it under `metadata` instead.
+   */
+  parent?: string;
   /** Present when the chunk was listed by filter. Search hits flatten these keys instead. */
   metadata?: Record<string, unknown>;
 }

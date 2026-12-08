@@ -264,6 +264,17 @@ export interface LibraryIndexBuildReport {
   moved: number;
 }
 
+export interface MetadataMapField {
+  name: string;
+  kind?: string;
+  type?: string;
+  scope?: string;
+  embed?: boolean;
+  hint?: string;
+  title?: string;
+  values?: string[];
+}
+
 export interface InspectResult {
   /** Single-document inspections use `path`; `file` is retained for older sidecars. */
   path?: string;
@@ -305,6 +316,8 @@ export interface InspectResult {
   ocr_pages?: string;
   ingest_warnings?: string[];
   ingest_notes?: string[];
+  /** Field cards stored on this archive as ``archive_metadata.metadata_map``. */
+  metadata_map?: { fields?: MetadataMapField[] };
   directory?: string;
   file_count?: number;
   discovered_file_count?: number;

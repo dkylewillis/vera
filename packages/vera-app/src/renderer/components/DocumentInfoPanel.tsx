@@ -1,7 +1,7 @@
 import { SIDECAR_ACTIONS } from '../../shared/protocol';
-import { CheckCircle2, Download, Info, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Download, Info, ShieldCheck } from 'lucide-react';
 import type { SidecarCall } from '../lib/sidecarCall';
-import { formatChunkingStrategy, formatOcrSummary } from '../lib/documentInfo';
+import { formatChunkingStrategy, formatOcrSummary, metadataMapFields } from '../lib/documentInfo';
 import { formatBytes, formatTimestamp } from '../lib/formatting';
 import type {
   ExportResult,
@@ -55,6 +55,7 @@ export function DocumentInfoPanel({
 }) {
   const ingestWarnings = ingestLines(viewerInspect?.ingest_warnings);
   const ingestNotes = ingestLines(viewerInspect?.ingest_notes);
+  const metadataFields = metadataMapFields(viewerInspect?.metadata_map);
 
   async function handleValidate() {
     const result = await call<ValidateResult>({ action: SIDECAR_ACTIONS.validate, path: viewerInfoPath }, 'Validating');
@@ -196,6 +197,58 @@ export function DocumentInfoPanel({
               <div><dt>Export</dt><dd>{exportResult?.output || '-'}</dd></div>
             </dl>
           )}
+          {!viewerInfoIsCorpus && metadataFields.length ? (
+            <section className="infoSection metadataMap">
+              <h3>Metadata map</h3>
+              {metadataMapGroups(metadataFields).map((group) => (
+                <details className="metadataMapGroup" key={group.scope} open>
+                  <summary className="metadataMapHead">
+                    <span className="metadataMapTitle">
+                      <ChevronRight size={14} />
+                      {group.title}
+                    </span>
+                    <span className="metadataMapCount">{group.fields.length}</span>
+                  </summary>
+                  <div className="metadataMapList">
+                    {group.fields.map((field) => (
+                      <details className="metadataMapCard" key={field.name} open>
+                        <summary className="metadataMapCardHead">
+                          <ChevronRight size={14} />
+                          <strong>{field.title || field.name}</strong>
+                          {field.kind ? <span className="metadataMapCardMeta">{field.kind}</span> : null}
+                          <span className="metadataMapCardMeta">{field.embed ? 'Embedded' : 'Not embedded'}</span>
+                        </summary>
+                        <div className="metadataMapCardBody">
+                          <div className="metadataMapField">
+                            <span className="metadataMapLabel">Scope</span>
+                            <span className="metadataMapValue">{field.scope}</span>
+                          </div>
+                          <div className="metadataMapField">
+                            <span className="metadataMapLabel">Kind</span>
+                            <span className="metadataMapValue">{field.kind}</span>
+                          </div>
+                          <div className="metadataMapField">
+                            <span className="metadataMapLabel">Embedded</span>
+                            <span className="metadataMapValue">{field.embed ? 'Embedded' : 'Not embedded'}</span>
+                          </div>
+                          {field.title && field.title !== field.name ? <span className="metadataMapHint">{field.name}</span> : null}
+                          {field.hint ? <p className="metadataMapHint">{field.hint}</p> : null}
+                          {field.values?.length ? (
+                            <div className="metadataMapField">
+                              <span className="metadataMapLabel">Values</span>
+                              <ul>
+                                {field.values.map((value) => <li key={value}>{value}</li>)}
+                              </ul>
+                            </div>
+                          ) : null}
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                </details>
+              ))}
+            </section>
+          ) : null}
           {sourceDocument ? (
             <section className="infoSection">
               <h3>Source Document</h3>
@@ -230,6 +283,32 @@ export function DocumentInfoPanel({
       )}
     </article>
   );
+}
+
+const SCOPE_GROUPS = [
+  { scope: 'document', title: 'Document' },
+  { scope: 'sheet', title: 'Sheet' },
+  { scope: 'region', title: 'Regions' },
+] as const;
+
+function metadataMapGroups(fields: ReturnType<typeof metadataMapFields>) {
+  const byScope = new Map<string, typeof fields>();
+  for (const field of fields) {
+    const scope = field.scope || 'document';
+    const current = byScope.get(scope);
+    if (current) current.push(field);
+    else byScope.set(scope, [field]);
+  }
+  const known = new Set<string>(SCOPE_GROUPS.map((group) => group.scope));
+  const groups = SCOPE_GROUPS.flatMap((group) => {
+    const grouped = byScope.get(group.scope);
+    return grouped?.length ? [{ ...group, fields: grouped }] : [];
+  });
+  for (const [scope, grouped] of byScope) {
+    if (known.has(scope) || !grouped.length) continue;
+    groups.push({ scope, title: scope, fields: grouped });
+  }
+  return groups;
 }
 
 function ingestLines(value: unknown): string[] {

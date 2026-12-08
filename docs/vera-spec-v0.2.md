@@ -197,6 +197,8 @@ Reference behavior:
 - **hybrid:** min-max normalize semantic and keyword scores independently,
   then combine them with equal weight.
 - **metadata filters:** exact top-level equality is the portable minimum.
+  A dotted key such as `document.lot_acres` also matches that path inside a
+  nested `document` or `sheet` object. Flat keys still match older archives.
 
 Results MUST include the chunk ID, text, score, and metadata. Implementations
 MAY include component scores.

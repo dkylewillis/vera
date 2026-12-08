@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatChunkingStrategy, formatOcrSummary } from './documentInfo';
+import { formatChunkingStrategy, formatOcrSummary, metadataMapFields } from './documentInfo';
 
 describe('formatChunkingStrategy', () => {
   it('formats heading-aware sliding windows', () => {
@@ -31,5 +31,37 @@ describe('formatOcrSummary', () => {
 
   it('singularizes a single OCR page', () => {
     expect(formatOcrSummary({ ocr_mode: 'force', ocr_pages: [2] })).toBe('Force · 1 page OCR’d');
+  });
+});
+
+describe('metadataMapFields', () => {
+  it('returns the stored field cards and drops cards with no name', () => {
+    expect(metadataMapFields({
+      fields: [
+        {
+          name: 'city',
+          kind: 'string',
+          scope: 'document',
+          embed: false,
+          hint: 'City on the cover sheet.',
+        },
+        { hint: 'missing name' },
+      ],
+    })).toEqual([
+      {
+        name: 'city',
+        kind: 'string',
+        scope: 'document',
+        embed: false,
+        hint: 'City on the cover sheet.',
+        title: undefined,
+        values: undefined,
+      },
+    ]);
+  });
+
+  it('returns nothing when the archive has no map', () => {
+    expect(metadataMapFields(undefined)).toEqual([]);
+    expect(metadataMapFields({})).toEqual([]);
   });
 });

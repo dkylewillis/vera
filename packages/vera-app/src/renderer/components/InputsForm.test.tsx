@@ -1,3 +1,4 @@
+import type { RJSFSchema } from '@rjsf/utils';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PipelineDescriptor } from '../../shared/contracts';
@@ -328,5 +329,41 @@ describe('InputsForm', () => {
     const sections = inputSections(schema);
     expect(sections.map((section) => section.title)).toEqual(['Reader', 'Records']);
     expect(defaultInputSection(sections)).toBe('records');
+  });
+
+  it('wraps a flat saved extract under document when the schema is hierarchical', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        settings: { $ref: '#/$defs/settings' },
+        extract: { $ref: '#/$defs/extract' },
+      },
+      $defs: {
+        settings: { type: 'object', properties: {} },
+        extract: {
+          type: 'object',
+          properties: {
+            document: { type: 'object', default: { fields: [], sheets: [] } },
+          },
+        },
+      },
+    } as RJSFSchema;
+    const form = formDataForSchema(schema, {
+      extraction_manifest: {
+        settings: {},
+        extract: {
+          fields: [
+            { name: 'city', scope: 'set' },
+            { name: 'scale', scope: 'region' },
+          ],
+          regions: [{ name: 'detail' }],
+        },
+      },
+    });
+    const document = (form.extract as { document: { fields: { name: string; scope: string }[]; sheets: { fields: { name: string }[]; regions: { name: string }[] }[] } }).document;
+    expect(document.fields.map((field) => field.name)).toEqual(['city']);
+    expect(document.fields[0]?.scope).toBe('document');
+    expect(document.sheets[0]?.fields.map((field) => field.name)).toEqual(['scale']);
+    expect(document.sheets[0]?.regions.map((region) => region.name)).toEqual(['detail']);
   });
 });

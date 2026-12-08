@@ -39,6 +39,57 @@ def test_file_scoped_prior_citation_does_not_match_a_different_file() -> None:
     assert other == "C2"
 
 
+def test_parent_survives_search_filter_and_a_later_turn() -> None:
+    """Chat stores the parent string and a later turn still has it."""
+    registry = CitationRegistry()
+    search_id = registry.label(
+        {
+            "chunk_id": "chunk_0001",
+            "page_start": 2,
+            "text": "grouped sheet",
+            "heading_path": "C-501",
+            "parent": "set-a",
+        }
+    )
+    filter_id = registry.label(
+        {
+            "chunk_id": "chunk_0002",
+            "page_start": 3,
+            "text": "other sheet",
+            "metadata": {"parent": "set-b", "record_type": "detail"},
+        }
+    )
+    assert registry.lookup(search_id)["result"]["parent"] == "set-a"
+    assert registry.lookup(filter_id)["result"]["metadata"]["parent"] == "set-b"
+
+    later = CitationRegistry()
+    later.seed_request(
+        {
+            "prior_evidence": [
+                {
+                    "id": search_id,
+                    "chunk_id": "chunk_0001",
+                    "text": "grouped sheet",
+                    "page_start": 2,
+                    "heading_path": "C-501",
+                    "metadata": {"parent": "set-a"},
+                },
+                {
+                    "id": filter_id,
+                    "chunk_id": "chunk_0002",
+                    "text": "other sheet",
+                    "page_start": 3,
+                    "metadata": {"parent": "set-b", "record_type": "detail"},
+                },
+            ]
+        }
+    )
+    assert later.resolve_answer("See [C1] and [C2].") == []
+    by_id = {item["id"]: item["result"] for item in later.recorded}
+    assert by_id[search_id]["metadata"]["parent"] == "set-a"
+    assert by_id[filter_id]["metadata"]["parent"] == "set-b"
+
+
 def test_resolve_answer_records_seeded_evidence_only_when_cited() -> None:
     registry = CitationRegistry()
     registry.seed_request(

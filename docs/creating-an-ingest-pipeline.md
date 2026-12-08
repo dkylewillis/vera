@@ -67,6 +67,14 @@ Parsers often emit `ParsedBlock` (the same layout fields without a stable
 returning `IngestResult.blocks`. Pipelines that mint IDs while parsing can
 construct `IngestBlock` directly.
 
+## Chunk parent
+
+This section defines the optional chunk metadata key `parent`. The name and the meaning below belong to this spec. `PARENT_METADATA_KEY` in `vera_ingest.types` is `"parent"` and implements this section. It does not define the key. A rename or a change in meaning is an edit to this section in the same change as the code.
+
+Set `metadata["parent"]` on `IngestChunk` to a string when this chunk belongs with others under one heading. The app groups citations that share the same non-empty string and uses that string as the heading. Omit the key, or set it to null or a blank string, and the citation stays a single row with no group. A different string is a different group.
+
+Convert copies chunk metadata onto the archive record. Search flattens it onto the hit, so a search result may include top-level `parent`. This key is not a citation column and not part of the `.vera` format spec.
+
 ## Reusable chunking helpers
 
 `vera_ingest.chunking` counts whitespace-split words, not characters.

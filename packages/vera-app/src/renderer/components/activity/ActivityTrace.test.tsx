@@ -1,7 +1,32 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import type { ChatCitationResult } from '../../types';
 import { ActivityTrace } from './ActivityTrace';
+
+function citation(
+  id: string,
+  heading: string,
+  parent?: string | null,
+  nested = false,
+): ChatCitationResult {
+  return {
+    id,
+    label: `[${id}]`,
+    result: {
+      chunk_id: id,
+      score: 1,
+      text: heading,
+      page_start: 1,
+      page_end: 1,
+      heading_path: heading,
+      source_filename: 'sheet.pdf',
+      document_id: 'document_0001',
+      ...(parent && !nested ? { parent } : {}),
+      ...(parent && nested ? { metadata: { parent } } : {}),
+    },
+  };
+}
 
 describe('ActivityTrace', () => {
   it('shows a facet listing as fields, not a search with no hits', () => {
@@ -33,5 +58,39 @@ describe('ActivityTrace', () => {
     expect(html).toContain('Checking filters');
     expect(html).not.toContain('hits');
     expect(html).not.toContain('fields');
+  });
+
+  it('folds citations that share a parent and leaves the rest as rows', () => {
+    const html = renderToStaticMarkup(
+      <ActivityTrace
+        citations={[
+          citation('C1', 'First sheet', 'set-a'),
+          citation('C2', 'Loose note'),
+          citation('C3', 'Second sheet', 'set-a', true),
+          citation('C4', 'Other set', 'set-b'),
+          citation('C5', 'Blank parent', '  '),
+        ]}
+      />,
+    );
+
+    const setA = html.indexOf('activityGroupHeading');
+    const first = html.indexOf('First sheet');
+    const second = html.indexOf('Second sheet');
+    const loose = html.indexOf('Loose note');
+    const setB = html.indexOf('>set-b<');
+    const other = html.indexOf('Other set');
+    expect(setA).toBeGreaterThan(-1);
+    expect(html.match(/activityGroupHeading/g)).toHaveLength(2);
+    expect(html).toContain('>set-a<');
+    expect(first).toBeGreaterThan(setA);
+    expect(second).toBeGreaterThan(first);
+    expect(loose).toBeGreaterThan(second);
+    expect(setB).toBeGreaterThan(loose);
+    expect(other).toBeGreaterThan(setB);
+    expect(html).toContain('Blank parent');
+    expect(html.indexOf('Blank parent')).toBeGreaterThan(other);
+    const heading = html.slice(html.indexOf('activityGroupHeading'), html.indexOf('activityGroupList'));
+    expect(heading).not.toContain('<button');
+    expect(html).toContain('activityRowButton');
   });
 });

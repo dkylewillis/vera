@@ -10,6 +10,14 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ### Added
 
+- Plansheet extract inputs nest under a document. Document-level fields are
+  copied onto every chunk in the set. Sheet entries under that document carry
+  their own fields and regions, and sheet-level fields are copied onto the
+  chunks from that sheet. A region-level field stays on its region.
+- Ingest plugins may set chunk metadata `parent` to group citations. The
+  pipeline guide defines that key. Chat keeps the string on the citation,
+  and the activity list folds citations that share it under one heading.
+  Citations without it stay single rows.
 - Desktop Convert renders plugin inputs with React JSON Schema Form. A
   plugin that publishes an inputs schema, including plansheet settings and
   extract field cards, is drawn from that schema.

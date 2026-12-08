@@ -263,18 +263,34 @@ def _metadata_text(metadata: Mapping[str, Any], key: str) -> str:
 
 
 def _scalar_metadata(metadata: Mapping[str, Any]) -> dict[str, Any]:
-    """Top-level scalar metadata, under the keys stored on the chunk."""
+    """Scalar metadata, including nested ``document`` and ``sheet`` fields.
+
+    Nested fields are exposed as ``document.lot_acres`` so facet listing and
+    filters see them. Other nested objects, including ``regions``, stay out.
+    """
     scalars: dict[str, Any] = {}
-    for key, value in metadata.items():
-        if key == "regions" or isinstance(value, (Mapping, list, tuple)):
-            continue
+
+    def add(key: str, value: Any) -> None:
         if isinstance(value, str):
             if not value.strip():
-                continue
+                return
             scalars[key] = value
-            continue
+            return
         if isinstance(value, (bool, int, float)):
             scalars[key] = value
+
+    for key, value in metadata.items():
+        if key == "regions":
+            continue
+        if key in {"document", "sheet"} and isinstance(value, Mapping):
+            for inner_key, inner_value in value.items():
+                if isinstance(inner_value, (Mapping, list, tuple)):
+                    continue
+                add(f"{key}.{inner_key}", inner_value)
+            continue
+        if isinstance(value, (Mapping, list, tuple)):
+            continue
+        add(key, value)
     return scalars
 
 

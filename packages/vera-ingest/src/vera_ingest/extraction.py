@@ -19,7 +19,7 @@ from typing import Any
 EXTRACTION_OPTION_KEY = "extraction_manifest"
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _TYPES = frozenset({"string", "number", "enum"})
-_SCOPES = frozenset({"set", "region"})
+_SCOPES = frozenset({"document", "sheet", "region", "set", "parent"})
 _UNIT = re.compile(
     r"(?i)\b(square\s*feet|sq\.?\s*ft\.?|sqft|s\.f\.|sf|acres?|ac)\b\.?"
 )
@@ -107,7 +107,9 @@ def _attribute(raw: Any, seen: set[str]) -> ExtractionAttribute:
         raise ExtractionManifestError(f"attribute {name!r} type must be string, number, or enum")
     scope = str(raw.get("scope") or "set").strip().lower()
     if scope not in _SCOPES:
-        raise ExtractionManifestError(f"attribute {name!r} scope must be set or region")
+        raise ExtractionManifestError(
+            f"attribute {name!r} scope must be document, sheet, region, or set"
+        )
     hint = str(raw.get("hint") or "").strip()
     if not hint:
         raise ExtractionManifestError(f"attribute {name!r} needs a hint")
@@ -322,3 +324,59 @@ def embedding_preview(
         "region_phrase": region.hint if region else "",
         "embedding_text": "\n".join(pieces),
     }
+
+
+def _card_scope(scope: str) -> str:
+    if scope in {"set", "parent"}:
+        return "document"
+    return scope
+
+
+def field_cards_document(manifest: ExtractionManifest | Mapping[str, Any]) -> dict[str, Any]:
+    """Field cards stored on each archive as ``archive_metadata["metadata_map"]``.
+
+    The shape matches a plansheet field card: name, kind, scope, embed, and hint.
+    ``set`` and ``parent`` scopes are stored as ``document``.
+    """
+    if isinstance(manifest, ExtractionManifest):
+        attributes: list[Any] = list(manifest.attributes)
+    else:
+        raw = manifest.get("attributes") or manifest.get("fields") or []
+        attributes = list(raw) if isinstance(raw, list) else []
+    fields: list[dict[str, Any]] = []
+    for item in attributes:
+        if isinstance(item, ExtractionAttribute):
+            name, kind, scope, embed, hint = (
+                item.name,
+                item.type,
+                item.scope,
+                item.embed,
+                item.hint,
+            )
+            values: Any = list(item.values)
+            title = ""
+        elif isinstance(item, Mapping):
+            name = str(item.get("name") or "").strip()
+            kind = str(item.get("kind") or item.get("type") or "string").strip()
+            scope = str(item.get("scope") or "document").strip()
+            embed = bool(item.get("embed", False))
+            hint = str(item.get("hint") or "")
+            values = item.get("values") or []
+            title = str(item.get("title") or "")
+        else:
+            continue
+        if not name:
+            continue
+        card: dict[str, Any] = {
+            "name": name,
+            "kind": kind,
+            "scope": _card_scope(scope),
+            "embed": embed,
+            "hint": hint,
+        }
+        if title:
+            card["title"] = title
+        if values:
+            card["values"] = list(values)
+        fields.append(card)
+    return {"fields": fields}

@@ -1507,6 +1507,15 @@ def test_desktop_pro_and_minilm_default_are_documented():
     assert "Desktop Convert defaults to local MiniLM" in changelog
 
 
+def test_chunk_parent_is_defined_in_the_ingest_sdk_spec():
+    """The pipeline guide owns the parent key. Dropping it fails this test."""
+    guide = (DOCS / "creating-an-ingest-pipeline.md").read_text(encoding="utf-8")
+    assert "## Chunk parent" in guide
+    assert 'metadata["parent"]' in guide
+    assert "PARENT_METADATA_KEY" in guide
+    assert "blank string" in guide
+
+
 def test_ingest_plugins_and_the_plans_plugin_are_documented():
     """Settings > Plugins, VERA_PLUGIN_DIRS, and plans as an unbundled plugin."""
     desktop = (DOCS / "desktop-app-getting-started.md").read_text(encoding="utf-8")

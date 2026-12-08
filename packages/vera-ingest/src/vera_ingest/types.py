@@ -78,12 +78,20 @@ class IngestBlock:
         )
 
 
+# Implements the chunk parent key defined in docs/creating-an-ingest-pipeline.md
+# ("Chunk parent"). That section owns the name and its meaning.
+PARENT_METADATA_KEY = "parent"
+
+
 @dataclass
 class IngestChunk:
     """Readable chunk text and its normalized provenance.
 
     ``embedding_text`` may provide contextualized text for embedding while
     leaving ``text`` readable and keyword-searchable in the archive.
+    ``metadata`` may include :data:`PARENT_METADATA_KEY` when this chunk
+    belongs with others under one citation heading. The pipeline guide's
+    "Chunk parent" section defines that key.
     """
 
     chunk_id: str
@@ -197,3 +205,6 @@ class IngestResult:
     attachments: list[IngestAttachment] = field(default_factory=list)
     # Scalar facts the pipeline wants on the archive header (set-level filters).
     archive_metadata: dict[str, Any] = field(default_factory=dict)
+    # Per-file field cards (name, kind, scope, embed, hint). Stored as
+    # archive_metadata["metadata_map"] because archive_metadata itself is scalar-only.
+    metadata_map: dict[str, Any] | None = None

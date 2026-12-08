@@ -283,6 +283,16 @@ def test_view_figure_queues_a_session_image_and_hides_when_vision_is_off() -> No
     assert "view_figure" not in [tool.name for tool in table.offered(ctx)]
     writer = next(tool for tool in table.tools if tool.name == "write_markdown")
     assert writer.max_calls == 2
+    assert "Keep the chat reply short." in writer.schema["function"]["description"]
+    assert "Otherwise answer in the chat." in writer.schema["function"]["description"]
+    assert "write_markdown" not in [tool.name for tool in table.offered(ctx)]
+    ctx_with_drafts = ToolContext(
+        request={**request, "drafts_dir": "drafts"},
+        mode=mode,
+        citations=CitationRegistry(),
+        search_tool=search_tool,
+    )
+    assert "write_markdown" in [tool.name for tool in table.offered(ctx_with_drafts)]
     listed = next(tool for tool in table.tools if tool.name == "filter")
     assert listed.max_calls == 2
     assert "filter" in [tool.name for tool in table.offered(ctx)]
@@ -307,6 +317,7 @@ def test_filter_lists_details_and_registers_citations(tmp_path) -> None:
                         "source_filename": "drainage.pdf",
                         "page_start": 18,
                         "heading_path": "C-701 > CONCRETE FLUME",
+                        "parent": "set-a",
                         "regions": [
                             {
                                 "kind": "page_bbox",
@@ -341,6 +352,8 @@ def test_filter_lists_details_and_registers_citations(tmp_path) -> None:
     assert listed["total"] == 1
     assert listed["records"][0]["citation"] == "C1"
     assert listed["records"][0]["metadata"]["record_label"] == "CONCRETE FLUME"
+    assert listed["records"][0]["metadata"]["parent"] == "set-a"
+    assert search_tool.citations[0]["result"]["metadata"]["parent"] == "set-a"
     assert listed["records"][0]["metadata"]["cd_detail_type"] == "flume"
     assert listed["records"][0]["regions"][0]["bbox"] == [1, 2, 3, 4]
     assert search_tool.chunk_count == 1

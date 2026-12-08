@@ -1109,3 +1109,140 @@ def test_entry_point_load_does_not_hold_registry_lock(monkeypatch):
     worker.join(timeout=5)
     assert not worker.is_alive()
     assert "slow" in list_ingest_pipelines()
+
+
+def test_chunk_parent_metadata_survives_convert(tmp_path):
+    """A plugin parent string is stored and flattened onto the search hit."""
+    from vera_ingest import PARENT_METADATA_KEY
+    from vera_ingest.viewer import result_payload
+
+    assert PARENT_METADATA_KEY == "parent"
+    pdf = tmp_path / "source.pdf"
+    pdf.write_bytes(b"%PDF parent")
+
+    class Pipeline:
+        def ingest(self, source_path, options):
+            return IngestResult(
+                pages=[ParsedPage(1, 1.0, 1.0, "grouped plain")],
+                blocks=[
+                    IngestBlock(
+                        block_id="b1",
+                        page_number=1,
+                        block_type="paragraph",
+                        text="grouped plain",
+                    )
+                ],
+                chunks=[
+                    IngestChunk(
+                        chunk_id="grouped",
+                        text="grouped alpha passage",
+                        page_start=1,
+                        page_end=1,
+                        heading_path="Sheet",
+                        token_count=3,
+                        block_ids=["b1"],
+                        metadata={PARENT_METADATA_KEY: "set-a"},
+                    ),
+                    IngestChunk(
+                        chunk_id="plain",
+                        text="plain beta passage",
+                        page_start=1,
+                        page_end=1,
+                        heading_path="Sheet",
+                        token_count=3,
+                        block_ids=["b1"],
+                    ),
+                ],
+                parser_name="parent",
+                parser_version="1",
+                chunking_strategy="parent",
+            )
+
+    register_ingest_pipeline("parent-meta", lambda _variant: Pipeline())
+
+    class Embedder:
+        model_name = "parent-test"
+        dimension = 2
+        normalization = "l2"
+
+        def embed(self, texts):
+            return np.asarray([[1.0, 0.0] for _ in texts], dtype=np.float32)
+
+    out = tmp_path / "parent.vera"
+    convert(str(pdf), str(out), parser="parent-meta", embedding_function=Embedder(), store_original=False)
+    doc = VeraDocument.open(str(out))
+    try:
+        stored = {row["chunk_id"]: row["metadata"] for row in doc.iter_chunk_metadata()}
+        assert stored["grouped"]["parent"] == "set-a"
+        assert "parent" not in stored["plain"]
+        grouped = doc.search("grouped alpha", mode="keyword", top_k=1)[0]
+        plain = doc.search("plain beta", mode="keyword", top_k=1)[0]
+        grouped_payload = result_payload(grouped)
+        plain_payload = result_payload(plain)
+        assert grouped_payload["parent"] == "set-a"
+        assert "parent" not in plain_payload
+    finally:
+        doc.close()
+
+
+def test_convert_stores_pipeline_metadata_map(tmp_path):
+    pdf = tmp_path / "source.pdf"
+    out = tmp_path / "source.vera"
+    pdf.write_bytes(b"%PDF body")
+    cards = {
+        "fields": [
+            {
+                "name": "lot_acres",
+                "kind": "number",
+                "scope": "document",
+                "embed": False,
+                "hint": "Lot area in acres from the cover sheet.",
+            }
+        ]
+    }
+
+    class Pipeline:
+        def ingest(self, source_path: str, options: IngestOptions) -> IngestResult:
+            del source_path, options
+            return IngestResult(
+                pages=[ParsedPage(1, 612.0, 792.0, "Lot is 2 acres")],
+                blocks=[],
+                chunks=[
+                    IngestChunk(
+                        chunk_id="chunk-1",
+                        text="Lot is 2 acres",
+                        page_start=1,
+                        page_end=1,
+                        heading_path="",
+                        token_count=4,
+                    )
+                ],
+                parser_name="example",
+                parser_version="1",
+                chunking_strategy="example",
+                metadata_map=cards,
+            )
+
+    class Embedder:
+        model_name = "map-test"
+        dimension = 2
+        normalization = "l2"
+
+        def embed(self, texts):
+            return np.asarray([[1.0, 0.0] for _ in texts], dtype=np.float32)
+
+    register_ingest_pipeline("map-example", lambda _variant: Pipeline())
+    try:
+        convert(str(pdf), str(out), parser="map-example", embedding_function=Embedder())
+        document = VeraDocument.open(out)
+        try:
+            stored = document.metadata["metadata_map"]["fields"][0]
+        finally:
+            document.close()
+    finally:
+        reset_ingest_pipeline_registry()
+    assert stored["name"] == "lot_acres"
+    assert stored["kind"] == "number"
+    assert stored["scope"] == "document"
+    assert stored["embed"] is False
+    assert stored["hint"] == "Lot area in acres from the cover sheet."

@@ -80,4 +80,17 @@ describe('prior evidence', () => {
     ];
     expect(priorEvidence(turns)[0]?.metadata).toEqual({ record_type: 'detail', record_label: 'FLUME' });
   });
+
+  it('keeps a parent string from a search hit and a filter row', () => {
+    const searchHit = citation('C1', 'chunk_0001');
+    searchHit.result = { ...searchHit.result, parent: 'set-a' };
+    const filterRow = citation('C2', 'chunk_0002');
+    filterRow.result = { ...filterRow.result, metadata: { parent: 'set-b' } };
+    const turns: SessionTurn[] = [
+      { role: 'assistant', content: 'a', timestamp: 1, citations: [searchHit, filterRow] },
+    ];
+    const evidence = priorEvidence(turns);
+    expect(evidence.find((item) => item.id === 'C1')?.metadata?.parent).toBe('set-a');
+    expect(evidence.find((item) => item.id === 'C2')?.metadata?.parent).toBe('set-b');
+  });
 });

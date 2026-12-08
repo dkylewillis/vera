@@ -58,6 +58,7 @@ from .pipeline import (
 )
 from .pipeline_options import PipelineOptions
 from .types import (
+    PARENT_METADATA_KEY,
     IngestAttachment,
     IngestBlock,
     IngestChunk,
@@ -96,6 +97,7 @@ __all__ = [
     "IngestResult",
     "ParsedBlock",
     "ParsedPage",
+    "PARENT_METADATA_KEY",
     "PLUGIN_API_VERSION",
     "PipelineCapabilities",
     "PipelineDescriptor",

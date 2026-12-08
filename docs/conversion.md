@@ -89,7 +89,15 @@ stored on the archive. Plansheet does not apply a field list on its own.
 Pass `extraction_manifest` as a JSON object or as a path to one
 (`--pipeline-option extraction_manifest=construction.json`). A JSON Schema
 inputs document is handed to the pipeline unchanged. Plansheet's construction
-template is that schema: settings and extract fields in one document. Desktop
+template is that schema: settings, plus an extract document. Document-level
+fields (development type, lot size, and the other set-wide values) are resolved
+once for the set after every page is read: a cover or index sheet wins, a quote
+found in the page text beats a visual guess, and otherwise the earliest page
+wins. That value is copied onto every chunk. When pages disagree, the
+disagreement is kept in the archive diagnostics (`document_discrepancies`) and
+in the convert warnings, and the resolved value is still searchable. Each sheet nested under that document carries its
+own fields and regions; sheet-level fields are copied onto the chunks from that
+sheet. A field tagged region stays on the one region that produced it. Desktop
 Convert uses it as the form and the starting values. A template saved for that
 reader replaces those values until you load another file. **Load template**
 and **Save template** read and write that one JSON file. The shipped template
@@ -505,6 +513,21 @@ An archive created this way remains searchable, but:
 - `vera export` cannot restore the source;
 - validation reports the missing original document as a warning;
 - viewers cannot obtain the original source from the archive.
+
+## Per-file metadata map
+
+An ingest plugin can emit a metadata map on `IngestResult.metadata_map`. Convert
+stores that JSON object on the archive header as `archive_metadata.metadata_map`.
+Plansheet writes one field card per declared field: `name`, `kind`, `scope`
+(`document`, `sheet`, or `region`), `embed`, and `hint`. Chat reads this map
+from the archive when it builds the system message. Archives converted before
+the map existed can be filled later with `backfill_metadata_map` without
+rewriting chunks or embeddings.
+
+Plansheet also nests extracted document fields under `document` and sheet fields
+under `sheet` on each chunk. Region geometry stays on `regions`. Filters accept
+both the older flat keys and dotted paths such as `document.lot_acres` and
+`document.lot_acres.gte`.
 
 ## Verify conversion
 

@@ -2018,11 +2018,6 @@ div.convertTargetItem {
   gap: 8px;
 }
 
-.inputsForm .inputsArrayHead legend {
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-
 .inputsForm .inputsCount {
   color: var(--text-faint);
   font-size: 11px;
@@ -2392,6 +2387,166 @@ div.convertTargetItem {
   font-weight: 600;
   line-height: 1.35;
   white-space: normal;
+}
+
+.metadataMap {
+  gap: 12px;
+}
+
+.metadataMapGroup {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.metadataMapHead,
+.metadataMapCardHead {
+  cursor: pointer;
+  list-style: none;
+}
+
+.metadataMapHead::-webkit-details-marker,
+.metadataMapCardHead::-webkit-details-marker {
+  display: none;
+}
+
+.metadataMapHead::marker,
+.metadataMapCardHead::marker {
+  content: '';
+}
+
+.metadataMapHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.metadataMapTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.metadataMapCount {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.metadataMapList {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.metadataMapCard {
+  min-width: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.metadataMapCard[open] {
+  border-color: var(--border-strong);
+}
+
+.metadataMapCardHead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 8px 6px 6px;
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.metadataMapTitle svg,
+.metadataMapCardHead svg {
+  flex: none;
+  color: var(--text-faint);
+  transition: transform 0.12s ease;
+}
+
+.metadataMapGroup[open] > .metadataMapHead .metadataMapTitle svg,
+.metadataMapCard[open] > .metadataMapCardHead svg {
+  transform: rotate(90deg);
+}
+
+.metadataMapCard strong {
+  min-width: 0;
+  margin-right: 2px;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metadataMapCardMeta {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.metadataMapCardMeta + .metadataMapCardMeta {
+  margin-left: 4px;
+}
+
+.metadataMapCardBody {
+  display: grid;
+  gap: 8px;
+  padding: 2px 8px 8px;
+}
+
+.metadataMapField {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.metadataMapLabel {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.metadataMapValue {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.metadataMapHint {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.metadataMapCard ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.metadataMapCard li {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
 }
 
 .modelGroupList {
@@ -3287,6 +3442,27 @@ div.convertTargetItem {
   color: var(--text-muted);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.activityItem--group {
+  flex-direction: column;
+  gap: 0;
+}
+
+.activityGroupHeading {
+  padding: 2px 0 0 18px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.activityGroupList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 12px;
+  list-style: none;
 }
 
 .activityIcon {

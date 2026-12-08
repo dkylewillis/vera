@@ -32,6 +32,7 @@ from vera_app.chat_attachments import (
 )
 from vera_app.citations import CitationRegistry, evidence_block, evidence_token_budget
 from vera_app.documents import scoped_single_file
+from vera_app.metadata_context import metadata_map_block
 from vera_app.llm import (
     ChatResponse,
     LlmConfig,
@@ -228,14 +229,6 @@ def _add_missing_regions(citations: list[dict[str, Any]], fallback_file: str = "
                     continue
         finally:
             document.close()
-
-
-def _instructions(request: Request, mode: Mode) -> str:
-    base = mode.instructions.strip() or DEFAULT_RAG_INSTRUCTIONS
-    custom = str(request.get("instructions", "") or "").strip()
-    if not custom or custom == base:
-        return base
-    return f"{base}\n\nAdditional response instructions:\n{custom}"
 
 
 SEARCH_TOOL = {
@@ -665,7 +658,8 @@ WRITE_MARKDOWN_TOOL = {
         "name": "write_markdown",
         "description": (
             "Write a Markdown report when the user asks for a report, document, or file. "
-            "Cite claims with [C#] or [A#] ids from the evidence. Keep the chat reply short."
+            "Cite claims with [C#] or [A#] ids from the evidence. Keep the chat reply short. "
+            "Otherwise answer in the chat."
         ),
         "parameters": {
             "type": "object",
@@ -739,6 +733,7 @@ def _builtin_tools(search_tool: SearchTool) -> list[AgentTool]:
             schema=WRITE_MARKDOWN_TOOL,
             run=_run_write_markdown,
             max_calls=2,
+            available=lambda ctx: bool(str(ctx.request.get("drafts_dir") or "").strip()),
         ),
     ]
 
@@ -1148,7 +1143,7 @@ def answer(
             raise ValueError("prompt is required")
 
     mode = resolve_answer_mode(mode_request)
-    instructions = _instructions(request, mode)
+    instructions = mode.instructions.strip() or DEFAULT_RAG_INSTRUCTIONS
     config = LlmConfig.from_request(request.get("llm"))
     if not config.enabled:
         raise ValueError("An LLM model must be selected to answer.")
@@ -1202,6 +1197,7 @@ def answer(
     kept_evidence, dropped_prior = _split_prior_evidence(request.get("prior_evidence"), table, ctx)
     request["prior_evidence"] = kept_evidence
     registry.seed_request(request)
+    # Attachments instructions: a short note only. File bodies stay in the user message.
     if attachment_rows(request):
         instructions += (
             "\n\nThe user attached files. Use the attached text when it is included in full. "
@@ -1209,13 +1205,13 @@ def answer(
             "Call view_figure when you need to see a listed figure or an attached image. "
             "Attached-file passages carry [A#] ids; cite them exactly like [C#] ids."
         )
-    instructions += (
-        "\n\nWhen the user asks for a report, document, or file, call write_markdown "
-        "and keep the chat reply to a short summary. Otherwise answer in the chat."
-    )
     note = binding_note(ctx.bindings)
     if note:
         instructions += f"\n\n{note}"
+    # Re-read each archive header here so a retried answer does not reuse an in-memory map.
+    metadata_note = metadata_map_block(request)
+    if metadata_note:
+        instructions += f"\n\n{metadata_note}"
     attachment_preamble, _delivery = build_attachment_prompt(request, registry)
     if searchable_paths(request, _delivery):
         tool.run(

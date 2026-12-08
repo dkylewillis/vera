@@ -20,7 +20,7 @@ from vera_app.llm import (
     VisionUnsupportedError,
 )
 from vera_app.sidecar import handle
-from vera_doc import VeraDocument
+from vera_doc import ChunkRecord, VeraDocument
 from vera_ingest import convert
 
 
@@ -370,6 +370,31 @@ def test_search_defers_figure_bytes_until_requested(tmp_path):
     assert loaded["ok"] is True
     assert [figure["asset_id"] for figure in loaded["result"]] == [figures[0]["asset_id"]]
     assert loaded["result"][0]["data_url"].startswith("data:image/")
+
+
+def test_inspect_returns_the_stored_metadata_map(tmp_path):
+    archive = tmp_path / "plans.vera"
+    with VeraDocument.create(archive, model="hashing") as document:
+        document.add(
+            [ChunkRecord(id="chunk_0001", text="Cover", metadata={"page_start": 1})]
+        )
+        header = document.metadata
+        header["metadata_map"] = {
+            "fields": [
+                {
+                    "name": "city",
+                    "kind": "string",
+                    "scope": "document",
+                    "embed": False,
+                    "hint": "City on the cover sheet.",
+                }
+            ]
+        }
+        document.set_metadata(header)
+
+    response = handle({"id": "inspect-map", "action": "inspect", "path": str(archive)})
+    assert response["ok"] is True
+    assert response["result"]["metadata_map"]["fields"][0]["hint"] == "City on the cover sheet."
 
 
 def test_library_inspect_streams_request_scoped_progress(monkeypatch, nested_app_library):
@@ -1750,20 +1775,23 @@ def test_answer_action_runs_agentic_search(tmp_path, monkeypatch):
     assert all("<tool_call>" not in str(event.get("text", "")) for event in emitted)
 
 
-def test_answer_action_merges_custom_instructions(tmp_path, monkeypatch):
+def test_answer_system_message_attachments_instructions_and_write_markdown_tool(
+    tmp_path, monkeypatch
+):
     pdf = tmp_path / "manual.pdf"
     out = tmp_path / "manual.vera"
     make_pdf(pdf)
     convert(str(pdf), str(out), model="hashing", store_original=True)
 
-    seen = {}
+    captured: dict = {}
 
     def fake_chat(messages, config, tools=None, tool_choice="auto", on_delta=None):
-        seen["system"] = messages[0]["content"]
+        captured["messages"] = messages
+        captured["tools"] = tools or []
         return ChatResponse(
-            content="Answer.",
+            content="Answered from attached text. [A1]",
             tool_calls=[],
-            message={"role": "assistant", "content": "Answer."},
+            message={"role": "assistant", "content": "Answered from attached text. [A1]"},
             model="test-model",
             usage=None,
         )
@@ -1772,20 +1800,208 @@ def test_answer_action_merges_custom_instructions(tmp_path, monkeypatch):
 
     response = handle(
         {
-            "id": "1",
+            "id": "att-1",
             "action": "answer",
-            "path": str(out),
-            "prompt": "restaurant parking",
-            "instructions": "Respond as a compliance checklist.",
+            "prompt": "Summarize the attached file",
+            "drafts_dir": str(tmp_path / "drafts"),
+            "file_attachments": [
+                {
+                    "id": "att_1",
+                    "name": "manual.pdf",
+                    "vera_path": str(out),
+                    "chunk_count": 1,
+                    "label_start": 1,
+                    "token_estimate": 50,
+                }
+            ],
             "llm": _llm_payload(),
         }
     )
 
     assert response["ok"] is True
-    result = response["result"]
-    assert "Additional response instructions" in result["instructions"]
-    assert "Respond as a compliance checklist" in result["instructions"]
-    assert "Additional response instructions" in seen["system"]
+    system_text = captured["messages"][0]["content"]
+    assert "The user attached files." in system_text
+    assert "<attached_file" not in system_text
+    assert "<attached_file" in captured["messages"][-1]["content"]
+    assert "call write_markdown" not in system_text
+    writer_schema = next(
+        tool["function"]
+        for tool in captured["tools"]
+        if tool["function"]["name"] == "write_markdown"
+    )
+    assert "Otherwise answer in the chat." in writer_schema["description"]
+    assert "Keep the chat reply short." in writer_schema["description"]
+
+
+def test_answer_rereads_metadata_map_from_the_archive(tmp_path, monkeypatch):
+    pdf = tmp_path / "manual.pdf"
+    out = tmp_path / "manual.vera"
+    make_pdf(pdf)
+    convert(str(pdf), str(out), model="hashing", store_original=True)
+    document = VeraDocument.open(out, mode="write")
+    try:
+        header = document.metadata
+        header["title"] = "Pond Manual"
+        header["metadata_map"] = {
+            "fields": [
+                {
+                    "name": "city",
+                    "kind": "string",
+                    "scope": "document",
+                    "embed": False,
+                    "hint": "City on the cover sheet.",
+                }
+            ]
+        }
+        document.set_metadata(header)
+    finally:
+        document.close()
+
+    seen: list[str] = []
+
+    def fake_chat(messages, config, tools=None, tool_choice="auto", on_delta=None):
+        seen.append(messages[0]["content"])
+        return ChatResponse(
+            content="The city is on the cover.",
+            tool_calls=[],
+            message={"role": "assistant", "content": "The city is on the cover."},
+            model="test-model",
+            usage=None,
+        )
+
+    monkeypatch.setattr("vera_app.chat.chat", fake_chat)
+    payload = {
+        "id": "map-1",
+        "action": "answer",
+        "path": str(out),
+        "prompt": "What city is the site in?",
+        "llm": _llm_payload(),
+    }
+    assert handle(payload)["ok"] is True
+    assert "manual.vera" in seen[0]
+    assert "city" in seen[0]
+    assert "City on the cover sheet." in seen[0]
+    assert "In this mode" not in seen[0]
+
+    document = VeraDocument.open(out, mode="write")
+    try:
+        header = document.metadata
+        header["metadata_map"]["fields"][0]["hint"] = "Municipality printed on the cover."
+        document.set_metadata(header)
+    finally:
+        document.close()
+
+    payload["id"] = "map-2"
+    assert handle(payload)["ok"] is True
+    assert "Municipality printed on the cover." in seen[1]
+    assert "City on the cover sheet." not in seen[1]
+
+
+def test_answer_prints_each_distinct_metadata_map_once(tmp_path, monkeypatch):
+    from vera_doc import ChunkRecord
+
+    folder = tmp_path / "library"
+    folder.mkdir()
+    shared = [
+        {
+            "name": "city",
+            "kind": "string",
+            "scope": "document",
+            "embed": False,
+            "hint": "City on the cover sheet.",
+        },
+        {
+            "name": "lot_acres",
+            "kind": "number",
+            "scope": "document",
+            "embed": False,
+            "hint": "Lot area in acres.",
+        },
+    ]
+    reversed_cards = list(reversed(shared))
+    other = [
+        {
+            "name": "city",
+            "kind": "string",
+            "scope": "document",
+            "embed": False,
+            "hint": "A different hint.",
+        }
+    ]
+
+    def write_archive(name: str, title: str, fields: list[dict] | None) -> None:
+        path = folder / name
+        with VeraDocument.create(path, model="hashing") as document:
+            document.add(
+                [
+                    ChunkRecord(
+                        id="chunk_0001",
+                        text="Cover sheet",
+                        metadata={"page_start": 1},
+                    )
+                ]
+            )
+            header = document.metadata
+            header["title"] = title
+            if fields is not None:
+                header["metadata_map"] = {"fields": fields}
+            document.set_metadata(header)
+
+    write_archive("alpha.vera", "Alpha Set", shared)
+    write_archive("beta.vera", "Beta Set", reversed_cards)
+    write_archive("gamma.vera", "Gamma Set", other)
+    write_archive("notes.vera", "Plain Notes", None)
+
+    seen: list[str] = []
+
+    def fake_chat(messages, config, tools=None, tool_choice="auto", on_delta=None):
+        seen.append(messages[0]["content"])
+        return ChatResponse(
+            content="Mapped.",
+            tool_calls=[],
+            message={"role": "assistant", "content": "Mapped."},
+            model="test-model",
+            usage=None,
+        )
+
+    monkeypatch.setattr("vera_app.chat.chat", fake_chat)
+    response = handle(
+        {
+            "id": "dedup-1",
+            "action": "answer",
+            "path": str(folder),
+            "prompt": "What fields are on these sets?",
+            "llm": _llm_payload(),
+        }
+    )
+    assert response["ok"] is True
+    system = seen[0]
+    assert system.count("Fields for ") == 2
+    shared_line = next(line for line in system.splitlines() if line.startswith("Fields for ") and "alpha.vera" in line)
+    assert "beta.vera" in shared_line
+    assert "gamma.vera" not in shared_line
+    assert any(line.startswith("Fields for ") and "gamma.vera" in line for line in system.splitlines())
+    assert not any(line.startswith("Fields for ") and "notes.vera" in line for line in system.splitlines())
+    assert "title=Alpha Set" in system
+    assert "title=Beta Set" in system
+    assert "City on the cover sheet." in system
+    assert "A different hint." in system
+
+    for name, fields in (
+        ("alpha.vera", shared),
+        ("beta.vera", reversed_cards),
+        ("gamma.vera", other),
+    ):
+        document = VeraDocument.open(folder / name)
+        try:
+            assert document.metadata["metadata_map"]["fields"] == fields
+        finally:
+            document.close()
+    plain = VeraDocument.open(folder / "notes.vera")
+    try:
+        assert "metadata_map" not in plain.metadata
+    finally:
+        plain.close()
 
 
 def test_answer_action_falls_back_when_tools_unsupported(tmp_path, monkeypatch):

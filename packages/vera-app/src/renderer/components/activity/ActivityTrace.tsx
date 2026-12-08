@@ -1,4 +1,5 @@
 import { FileText, Filter, Image as ImageIcon, ListChecks, ListFilter, Search } from 'lucide-react';
+import { groupCitations } from '../../lib/citations';
 import type { ChatCitationResult, FigureResult } from '../../types';
 
 export type ActivitySearchItem = { query: string; mode?: string; hits?: number; pending?: boolean };
@@ -12,16 +13,50 @@ type ActivityStep =
   | { kind: 'scope'; paths: string[] }
   | { kind: 'search'; item: ActivitySearchItem }
   | { kind: 'source'; citation: ChatCitationResult }
+  | { kind: 'group'; parent: string; citations: ChatCitationResult[] }
   | { kind: 'image'; citation: ChatCitationResult; figure: FigureResult };
+
+function SourceRow({
+  citation,
+  onSelectCitation,
+  selected,
+}: {
+  citation: ChatCitationResult;
+  onSelectCitation?: (citation: ChatCitationResult) => void;
+  selected?: boolean;
+}) {
+  const label = citation.result.heading_path || citation.result.source_filename || citation.result.chunk_id;
+  const pages =
+    citation.result.page_start != null
+      ? citation.result.page_end != null && citation.result.page_end !== citation.result.page_start
+        ? `p. ${citation.result.page_start}\u2013${citation.result.page_end}`
+        : `p. ${citation.result.page_start}`
+      : null;
+  return (
+    <li className="activityItem">
+      <button
+        type="button"
+        className={selected ? 'activityRowButton activityRowButton--selected' : 'activityRowButton'}
+        onClick={() => onSelectCitation?.(citation)}
+      >
+        <FileText size={12} className="activityIcon" />
+        <span className="activityText">
+          Read <code className="activityPill">{label}</code>
+          {pages ? <span className="activityMeta"> · {pages}</span> : null}
+        </span>
+      </button>
+    </li>
+  );
+}
 
 function ActivityStepRow({
   step,
   onSelectCitation,
-  selected,
+  selectedChunkId,
 }: {
   step: ActivityStep;
   onSelectCitation?: (citation: ChatCitationResult) => void;
-  selected?: boolean;
+  selectedChunkId?: string;
 }) {
   if (step.kind === 'scope') {
     return (
@@ -83,7 +118,7 @@ function ActivityStepRow({
       <li className="activityItem">
         <button
           type="button"
-          className={selected ? 'activityRowButton activityRowButton--selected' : 'activityRowButton'}
+          className={citation.result.chunk_id === selectedChunkId ? 'activityRowButton activityRowButton--selected' : 'activityRowButton'}
           onClick={() => onSelectCitation?.(citation)}
         >
           <ImageIcon size={12} className="activityIcon" />
@@ -95,28 +130,29 @@ function ActivityStepRow({
       </li>
     );
   }
-  const { citation } = step;
-  const label = citation.result.heading_path || citation.result.source_filename || citation.result.chunk_id;
-  const pages =
-    citation.result.page_start != null
-      ? citation.result.page_end != null && citation.result.page_end !== citation.result.page_start
-        ? `p. ${citation.result.page_start}\u2013${citation.result.page_end}`
-        : `p. ${citation.result.page_start}`
-      : null;
+  if (step.kind === 'group') {
+    return (
+      <li className="activityItem activityItem--group">
+        <div className="activityGroupHeading">{step.parent}</div>
+        <ul className="activityGroupList">
+          {step.citations.map((citation) => (
+            <SourceRow
+              key={citation.id}
+              citation={citation}
+              onSelectCitation={onSelectCitation}
+              selected={citation.result.chunk_id === selectedChunkId}
+            />
+          ))}
+        </ul>
+      </li>
+    );
+  }
   return (
-    <li className="activityItem">
-      <button
-        type="button"
-        className={selected ? 'activityRowButton activityRowButton--selected' : 'activityRowButton'}
-        onClick={() => onSelectCitation?.(citation)}
-      >
-        <FileText size={12} className="activityIcon" />
-        <span className="activityText">
-          Read <code className="activityPill">{label}</code>
-          {pages ? <span className="activityMeta"> · {pages}</span> : null}
-        </span>
-      </button>
-    </li>
+    <SourceRow
+      citation={step.citation}
+      onSelectCitation={onSelectCitation}
+      selected={step.citation.result.chunk_id === selectedChunkId}
+    />
   );
 }
 
@@ -141,7 +177,11 @@ export function ActivityTrace({
   const steps: ActivityStep[] = [
     ...(selectedPaths?.length ? [{ kind: 'scope' as const, paths: selectedPaths }] : []),
     ...(searches || []).map((item): ActivityStep => ({ kind: 'search', item })),
-    ...(citations || []).map((citation): ActivityStep => ({ kind: 'source', citation })),
+    ...groupCitations(citations || []).map((entry): ActivityStep =>
+      entry.kind === 'group'
+        ? { kind: 'group', parent: entry.parent, citations: entry.citations }
+        : { kind: 'source', citation: entry.citation },
+    ),
     ...(citations || []).flatMap((citation): ActivityStep[] =>
       (citation.result.figures || [])
         .filter((figure) => figure.included_in_context)
@@ -158,7 +198,7 @@ export function ActivityTrace({
           key={i}
           step={step}
           onSelectCitation={selectCitation}
-          selected={(step.kind === 'source' || step.kind === 'image') && step.citation.result.chunk_id === selectedChunkId}
+          selectedChunkId={selectedChunkId}
         />
       ))}
       {statusLabel ? (

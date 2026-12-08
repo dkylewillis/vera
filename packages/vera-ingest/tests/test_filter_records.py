@@ -135,3 +135,31 @@ def test_filter_omits_values_when_a_facet_is_large(tmp_path):
     assert facets["record_type"]["values"] == [{"value": "detail", "count": _FACET_VALUE_LIMIT + 1}]
     assert facets["record_label"]["distinct"] == _FACET_VALUE_LIMIT + 1
     assert "values" not in facets["record_label"]
+
+
+def test_filter_sees_nested_document_and_sheet_fields(tmp_path):
+    path = tmp_path / "nested.vera"
+    _archive(
+        path,
+        [
+            ChunkRecord(
+                id="chunk_0001",
+                text="cover",
+                metadata={
+                    "record_type": "sheet",
+                    "document": {"city": "Peachtree City", "lot_acres": 2.5},
+                    "sheet": {"scale": "1=20"},
+                    "regions": [{"kind": "page_bbox", "page_number": 1}],
+                },
+            )
+        ],
+    )
+    facets = {item["key"]: item for item in filter_records(str(path))["facets"]}
+    assert facets["document.city"]["values"][0]["value"] == "Peachtree City"
+    assert facets["document.lot_acres"]["values"][0]["value"] == 2.5
+    assert facets["sheet.scale"]["values"][0]["value"] == "1=20"
+    assert "regions" not in facets
+    matched = filter_records(str(path), {"document.lot_acres": {"gte": 1, "lte": 5}})
+    assert matched["total"] == 1
+    flat = filter_records(str(path), {"city": "Peachtree City"})
+    assert flat["total"] == 0

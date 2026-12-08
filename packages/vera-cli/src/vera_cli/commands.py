@@ -135,6 +135,7 @@ def _where_from_args(pairs) -> dict[str, object] | None:
         return None
     where: dict[str, object] = {}
     for key, raw in pairs:
+        # Split the range operator from the right so document.lot_acres.gte stays intact.
         if "." in key:
             field, operator = key.rsplit(".", 1)
             if operator in {"gte", "lte"}:
