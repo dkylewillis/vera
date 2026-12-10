@@ -167,12 +167,10 @@ the desktop process loads it again when it is not packaged. Values already
 set in the shell win. `npm run app:dist` and `npm run app:release` copy
 them into `pro-cloud.json` before electron-builder runs. The Windows release
 workflow writes that same file from the repository secrets and fails the build
-when `VERA_PRO_SITE_URL`, `VERA_PRO_SUPABASE_URL`, or
-`VERA_PRO_SUPABASE_ANON_KEY` is missing. An empty `VERA_PRO_RELAY_URL` does
-not fail the release: Account sign-in is included, and cloud agents stay
-disconnected until that secret is set. Packaging uses the file already
+when `VERA_PRO_SITE_URL`, `VERA_PRO_SUPABASE_URL`,
+`VERA_PRO_SUPABASE_ANON_KEY`, or `VERA_PRO_RELAY_URL` is missing. Packaging uses the file already
 written and does not write it again, so the installer keeps the account
-connection. A packaged build with an empty `pro-cloud.json` shows Account as
+connection and the cloud relay. A packaged build with an empty `pro-cloud.json` shows Account as
 not connected. Another checkout needs its own repo-root `.env`; that file is
 not committed.
 

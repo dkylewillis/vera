@@ -300,7 +300,7 @@ function metadataMapGroups(fields: ReturnType<typeof metadataMapFields>) {
     else byScope.set(scope, [field]);
   }
   const known = new Set<string>(SCOPE_GROUPS.map((group) => group.scope));
-  const groups = SCOPE_GROUPS.flatMap((group) => {
+  const groups: { scope: string; title: string; fields: typeof fields }[] = SCOPE_GROUPS.flatMap((group) => {
     const grouped = byScope.get(group.scope);
     return grouped?.length ? [{ ...group, fields: grouped }] : [];
   });

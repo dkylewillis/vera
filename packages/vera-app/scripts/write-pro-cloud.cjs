@@ -45,16 +45,18 @@ function writeProCloud(options = {}) {
   const config = proCloudConfigFromEnv(env);
   const missingAccount = missingRequiredProCloudKeys(config);
   const missingRelay = !String(config.relayUrl || '').trim();
-  if (missingAccount.length) {
-    console.warn(
-      `VERA Pro account is not configured for this build (missing ${missingAccount.join(', ')}). `
-      + 'Copy the repo-root .env onto this machine, or set those variables, before packaging.',
-    );
-  } else if (missingRelay) {
-    console.warn(
-      'VERA_PRO_RELAY_URL is not set. This build can sign in to the account. '
-      + 'Cloud agents stay disconnected until that variable is set.',
-    );
+  if (!options.strict) {
+    if (missingAccount.length) {
+      console.warn(
+        `VERA Pro account is not configured for this build (missing ${missingAccount.join(', ')}). `
+        + 'Copy the repo-root .env onto this machine, or set those variables, before packaging.',
+      );
+    } else if (missingRelay) {
+      console.warn(
+        'VERA_PRO_RELAY_URL is not set. This build can sign in to the account. '
+        + 'Cloud agents stay disconnected until that variable is set.',
+      );
+    }
   }
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, `${JSON.stringify(config, null, 2)}\n`);
@@ -62,9 +64,10 @@ function writeProCloud(options = {}) {
 }
 
 if (require.main === module) {
-  const out = writeProCloud();
-  if (process.argv.includes('--require')) {
-    const missing = missingRequiredProCloudKeys(JSON.parse(fs.readFileSync(out, 'utf8')));
+  const strict = process.argv.includes('--require');
+  const out = writeProCloud({ strict });
+  if (strict) {
+    const missing = missingProCloudKeys(JSON.parse(fs.readFileSync(out, 'utf8')));
     if (missing.length) {
       console.error(`pro-cloud.json is missing ${missing.join(', ')}.`);
       process.exit(1);
