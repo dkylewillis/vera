@@ -57,6 +57,7 @@ export function ConvertPanel({
   ingestPipelineDescriptors,
   pipelineOptions,
   libraryModel,
+  libraryPolicyNote = null,
   busy,
   convertLocked,
   librarySyncing = false,
@@ -99,6 +100,8 @@ export function ConvertPanel({
   pipelineOptions: PipelineOptions;
   /** Model already used by the library the target belongs to. */
   libraryModel: { library: string; model: string } | null;
+  /** Shown when Convert will sync a library instead of using the options below. */
+  libraryPolicyNote?: string | null;
   busy: boolean;
   convertLocked: boolean;
   /** This Convert target's library is already syncing. */
@@ -262,7 +265,13 @@ export function ConvertPanel({
         </div>
       </section>
 
-      {modelMismatch && libraryModel ? (
+      {libraryPolicyNote ? (
+        <div className="convertWarning" role="note">
+          <AlertTriangle size={14} aria-hidden="true" />
+          <span>{libraryPolicyNote}</span>
+        </div>
+      ) : null}
+      {modelMismatch && libraryModel && !libraryPolicyNote ? (
         <div className="convertWarning" role="note">
           <AlertTriangle size={14} aria-hidden="true" />
           <span>

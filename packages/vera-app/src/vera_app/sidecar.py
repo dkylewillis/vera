@@ -143,6 +143,7 @@ HANDLERS: dict[str, Handler] = {
     "library_restore": library_handlers.library_restore,
     "library_pipelines": library_handlers.library_pipelines,
     "library_set_pipeline": library_handlers.library_set_pipeline,
+    "library_set_embedding": library_handlers.library_set_embedding,
     "extraction_save": library_handlers.extraction_save,
     "extraction_preview": library_handlers.extraction_preview,
     "plugins_list": plugin_handlers.handle_plugins_list,

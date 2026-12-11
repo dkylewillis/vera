@@ -16,6 +16,7 @@ from vera_ingest.library import (
 )
 from vera_ingest.library import (
     library_pipelines as _library_pipelines,
+    set_library_embedding,
 )
 
 
@@ -131,6 +132,18 @@ def library_set_pipeline(request: Request) -> dict[str, Any]:
         pipeline_options=_mapping(request.get("pipeline_options")),
         clear=not parser,
         source_format=str(source_format) if source_format else "pdf",
+    )
+
+
+def library_set_embedding(request: Request) -> dict[str, Any]:
+    """Store the embedding model sync uses for this library."""
+    model = request.get("model")
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("model is required")
+    return set_library_embedding(
+        str(request["path"]),
+        model=model.strip(),
+        embedder_options=_mapping(request.get("embedder_options")) or {},
     )
 
 

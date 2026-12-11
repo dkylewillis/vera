@@ -23,6 +23,7 @@ import { CenterSearchView } from './components/CenterSearchView';
 import { ChatsSidebar } from './components/ChatsSidebar';
 import { ConvertPanel } from './components/ConvertPanel';
 import { DocumentInfoPanel } from './components/DocumentInfoPanel';
+import { LibraryFolderPanel } from './components/LibraryFolderPanel';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { LibraryIndexModal, type IndexPrompt } from './components/LibraryIndexModal';
 import { AdoptLibraryModal, LibraryTrashModal } from './components/ManagedLibraryModal';
@@ -77,19 +78,19 @@ import {
   syncCollapsedFolders,
   type OpenTargetKind,
 } from './lib/explorer';
-import { DEFAULT_EMBEDDING_MODEL, embeddingProviderFromSpec } from './lib/convertPresets';
+import { DEFAULT_EMBEDDING_MODEL, embeddingModelLabel, embeddingProviderFromSpec } from './lib/convertPresets';
 import { libraryActivityLabel, nextSyncReport } from './lib/libraryHealth';
 import { prepareManagedLibrary } from './lib/managedLibrary';
 import {
   DEFAULT_PDF_PIPELINE,
-  folderPipelineState,
   libraryRelativeFolder,
   type LibraryPdfSetup,
   loadLibraryPipelines,
   pdfPipelineChoices,
+  pdfPipelineFor,
   pipelineDisplayName,
-  pipelineSourceLabel,
   saveFolderPipeline,
+  saveLibraryEmbedding,
   shouldAskPdfPipeline,
   type LibraryPipelines,
 } from './lib/libraryPipelines';
@@ -210,6 +211,7 @@ function App() {
   const [sourceDocumentPath, setSourceDocumentPath] = useState('');
   const [pendingSourcePath, setPendingSourcePath] = useState('');
   const [libraryInfoPath, setLibraryInfoPath] = useState('');
+  const [inspectorDismissed, setInspectorDismissed] = useState(false);
   const inspectGenerationRef = useRef(0);
   const sourceLoading = Boolean(pendingSourcePath);
   const [pageNumber, setPageNumber] = useState(1);
@@ -224,9 +226,7 @@ function App() {
   const [nestedLibraryPrompt, setNestedLibraryPrompt] = useState<NestedLibraryConflict | null>(null);
   const [adoptPrompt, setAdoptPrompt] = useState<{ path: string; count: number; resolve: (adopt: boolean) => void } | null>(null);
   const [folderPipelineDialog, setFolderPipelineDialog] = useState<
-    | { kind: 'setup'; path: string; resolve: (setup: LibraryPdfSetup | null) => void }
-    | { kind: 'folder'; rootPath: string; folderPath: string }
-    | null
+    { kind: 'setup'; path: string; resolve: (setup: LibraryPdfSetup | null) => void } | null
   >(null);
   const [folderPipelineSaving, setFolderPipelineSaving] = useState(false);
   const [libraryPipelines, setLibraryPipelines] = useState<Record<string, LibraryPipelines>>({});
@@ -412,8 +412,28 @@ function App() {
     || (path && !path.toLowerCase().endsWith('.vera'))
     || selectedFiles.length > 1,
   );
+  const documentInViewer = Boolean(sourceDocument || sourceDocumentPath || pendingSourcePath);
+  const selectedFolderPath = explorerSelection?.kind === 'folder' ? explorerSelection.path : '';
+  const autoInspectorPath = !documentInViewer && !inspectorDismissed
+    && libraryPaths.some((root) => selectedFolderPath && isPathInsideFolder(selectedFolderPath, root))
+    ? selectedFolderPath
+    : '';
+  const folderInspectorPath = !documentInViewer && libraryInfoPath ? libraryInfoPath : autoInspectorPath;
+  const folderInspectorRoot = libraryPaths.find((root) => folderInspectorPath && isPathInsideFolder(folderInspectorPath, root))
+    || folderInspectorPath;
+  const librarySettingsTarget = (() => {
+    if (folderInspectorPath || !documentInViewer) return '';
+    const root = libraryPaths.find((item) => (
+      (selectedFolderPath && isPathInsideFolder(selectedFolderPath, item))
+      || (sourceDocumentPath && isPathInsideFolder(sourceDocumentPath, item))
+    ));
+    if (!root) return '';
+    if (selectedFolderPath && isPathInsideFolder(selectedFolderPath, root)) return selectedFolderPath;
+    const parent = sourceDocumentPath.replace(/[/\\][^/\\]+$/, '');
+    return parent && isPathInsideFolder(parent, root) ? parent : root;
+  })();
   const viewerInfoPath = sourceDocumentPath || libraryInfoPath;
-  const viewerInfoIsCorpus = Boolean(libraryInfoPath && viewerInfoPath === libraryInfoPath);
+  const viewerInfoIsCorpus = Boolean(libraryInfoPath && viewerInfoPath === libraryInfoPath && !folderInspectorPath);
   const viewerInfoIsArchive = Boolean(
     viewerInfoPath && viewerInfoPath.toLowerCase().endsWith('.vera'),
   );
@@ -446,6 +466,15 @@ function App() {
     return `${source} · p. ${formatPages(selected.page_start, selected.page_end)}`;
   }, [selected]);
   const viewerTitle = useMemo(() => {
+    if (folderInspectorPath) {
+      const root = libraryPaths.find((item) => isPathInsideFolder(folderInspectorPath, item)) ?? '';
+      const atRoot = Boolean(root) && sameFsPath(folderInspectorPath, root);
+      return {
+        primary: fileName(folderInspectorPath),
+        secondary: atRoot ? 'Library' : 'Folder',
+        title: folderInspectorPath,
+      };
+    }
     if (viewerMode === 'info') {
       if (viewerInfoIsCorpus) {
         return {
@@ -484,6 +513,8 @@ function App() {
     };
   }, [
     citation,
+    folderInspectorPath,
+    libraryPaths,
     pendingSourcePath,
     selected,
     sourceDocument,
@@ -702,6 +733,35 @@ function App() {
       .catch(() => { if (!canceled) setConvertLibraryModel(null); });
     return () => { canceled = true; };
   }, [sideView, convertTarget, libraryArchiveKey, libraryEmbeddingModel]);
+  const libraryPolicyNote = useMemo(() => {
+    if (!convertTarget || reconvertNotice || reconvertBusy) return null;
+    const root = libraryPaths.find((item) => isPathInsideFolder(convertTarget, item));
+    if (!root) return null;
+    const folder = convertMode === 'batch' ? convertTarget : convertTarget.replace(/[/\\][^/\\]+$/, '');
+    const relative = libraryRelativeFolder(root, folder);
+    const stored = libraryPipelines[root];
+    const pipeline = stored && relative !== null
+      ? pipelineDisplayName(
+        pdfPipelineFor(stored, relative, { descriptors: ingestPipelineDescriptors }).parser,
+        ingestPipelineDescriptors,
+      )
+      : '';
+    const model = stored?.model || convertLibraryModel?.model || '';
+    const where = fileName(folder || root);
+    if (pipeline && model) {
+      return `${where} syncs with ${pipeline} and ${embeddingModelLabel(model)}. Convert uses those saved settings. Change them in the library panel.`;
+    }
+    return `${where} syncs with the pipeline and embedding saved on the library. Change them in the library panel.`;
+  }, [
+    convertLibraryModel,
+    convertMode,
+    convertTarget,
+    ingestPipelineDescriptors,
+    libraryPaths,
+    libraryPipelines,
+    reconvertBusy,
+    reconvertNotice,
+  ]);
   const { loadSourceDocument, closeSourceDocument, previewSourceDocument } = source;
   showConvertedDocumentRef.current = (archivePath) => {
     const name = fileName(archivePath);
@@ -767,6 +827,7 @@ function App() {
     setExtraLibraryPaths([]);
     setFolderScopeRequest('');
     setLibraryInfoPath('');
+    setInspectorDismissed(false);
     setSelected(null);
     setViewerMode('document');
     setExplorerSelection({ kind: 'folder', path: folderPath });
@@ -776,6 +837,7 @@ function App() {
   function searchExplorerFolder(libraryPath: string, folderPath: string) {
     if (activeLibraryPath !== libraryPath) selectExplorerFolder(libraryPath);
     setExtraLibraryPaths([]);
+    setInspectorDismissed(false);
     setSelectedFiles([]);
     setSelectedPdfs([]);
     setSelectionAnchorPath(null);
@@ -783,20 +845,18 @@ function App() {
     setFolderScopeRequest(folderPath);
   }
 
-  async function openLibraryInfo(folderPath: string) {
-    selectExplorerFolder(folderPath);
-    cancelActionScope('source');
-    source.invalidateLoad();
+  function openLibraryInfo(folderPath: string) {
+    showFolderInspector(folderPath);
+  }
+
+  function libraryRootInspect(folderPath: string): InspectResult | null {
+    const current = inspect?.directory || inspect?.path || inspect?.file || '';
+    if (current && sameFsPath(current, folderPath)) return inspect;
+    return libraryInspectCache.current.get(folderPath) ?? null;
+  }
+
+  async function inspectLibrary(folderPath: string) {
     const generation = ++inspectGenerationRef.current;
-    setSourceDocument(null);
-    setSourceDocumentPath('');
-    setPendingSourcePath('');
-    setLibraryInfoPath(folderPath);
-    setSelected(null);
-    setErrorMessage(null);
-    setViewerMode('info');
-    setViewerCollapsed(false);
-    setViewerExpanded(false);
     const response = await window.vera.request<InspectResult>({
       action: SIDECAR_ACTIONS.inspect,
       path: folderPath,
@@ -994,7 +1054,8 @@ function App() {
     })
       .then(() => reloadLibraryPipelines(folderPath))
       .then(() => window.vera.syncLibrary(folderPath))
-      .then(() => refreshFolder(folderPath));
+      .then(() => refreshFolder(folderPath))
+      .then(() => showFolderInspector(folderPath));
   }
 
   function askPdfPipeline(folderPath: string): Promise<LibraryPdfSetup | null> {
@@ -1018,79 +1079,89 @@ function App() {
   }
 
   function closeFolderPipelineDialog() {
-    if (folderPipelineDialog?.kind === 'setup') folderPipelineDialog.resolve(null);
+    folderPipelineDialog?.resolve(null);
     setFolderPipelineDialog(null);
   }
 
-  async function saveFolderPipelineDialog(parser: string | null, folderRules?: { folder: string; parser: string }[]) {
+  function saveFolderPipelineDialog(parser: string | null) {
     const dialog = folderPipelineDialog;
     if (!dialog) return;
-    if (dialog.kind === 'setup') {
-      setFolderPipelineDialog(null);
-      dialog.resolve({
-        parser: parser && parser !== DEFAULT_PDF_PIPELINE ? parser : null,
-        rules: folderRules ?? [],
-      });
-      return;
-    }
-    const current = libraryPipelines[dialog.rootPath];
-    const relative = libraryRelativeFolder(dialog.rootPath, dialog.folderPath);
-    if (!current || relative === null) {
-      setFolderPipelineDialog(null);
-      return;
-    }
-    if (folderPipelineState(current, relative, ingestPipelineDescriptors).own === parser) {
-      setFolderPipelineDialog(null);
-      return;
-    }
+    setFolderPipelineDialog(null);
+    dialog.resolve({
+      parser: parser && parser !== DEFAULT_PDF_PIPELINE ? parser : null,
+      rules: [],
+    });
+  }
+
+  const folderPipelinePrompt = useMemo<FolderPipelinePrompt | null>(() => {
+    if (!folderPipelineDialog) return null;
+    return {
+      title: 'How should this library convert PDFs?',
+      subtitle: folderPipelineDialog.path,
+      choices: pdfPipelineChoices(ingestPipelineDescriptors),
+      selected: DEFAULT_PDF_PIPELINE,
+      saveLabel: 'Continue',
+      cancelLabel: 'Use default',
+      note: 'You can set this pipeline\'s inputs, or choose another pipeline for one folder, in the library panel.',
+    };
+  }, [folderPipelineDialog, ingestPipelineDescriptors]);
+
+  function libraryRootFor(folderPath: string): string {
+    return libraryPaths.find((root) => isPathInsideFolder(folderPath, root)) ?? '';
+  }
+
+  function showFolderInspector(folderPath: string) {
+    const root = libraryRootFor(folderPath) || folderPath;
+    setInspectorDismissed(false);
+    if (sameFsPath(folderPath, root)) selectExplorerFolder(root);
+    else searchExplorerFolder(root, folderPath);
+    cancelActionScope('source');
+    source.invalidateLoad();
+    setSourceDocument(null);
+    setSourceDocumentPath('');
+    setPendingSourcePath('');
+    setLibraryInfoPath(folderPath);
+    setSelected(null);
+    setErrorMessage(null);
+    setViewerCollapsed(false);
+    setViewerExpanded(false);
+    if (sameFsPath(folderPath, root)) void inspectLibrary(folderPath);
+  }
+
+  function dismissFolderInspector() {
+    setLibraryInfoPath('');
+    setInspectorDismissed(true);
+  }
+
+  async function saveInspectorPipeline(folderPath: string, parser: string | null, pipelineOptions?: Record<string, unknown>) {
+    const root = libraryRootFor(folderPath);
+    if (!root) return;
     setFolderPipelineSaving(true);
     try {
-      const next = await saveFolderPipeline(dialog.folderPath, parser, (payload) => window.vera.request(payload));
-      setLibraryPipelines((prev) => ({ ...prev, [dialog.rootPath]: next }));
-      setFolderPipelineDialog(null);
+      const next = await saveFolderPipeline(folderPath, parser, (payload) => window.vera.request(payload), pipelineOptions);
+      setLibraryPipelines((prev) => ({ ...prev, [root]: next }));
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Unable to change the folder pipeline');
       return;
     } finally {
       setFolderPipelineSaving(false);
     }
-    // Sync reconverts only the PDFs whose archive came from another pipeline.
-    await syncLibraryNow(dialog.rootPath);
+    await syncLibraryNow(root);
   }
 
-  const folderPipelinePrompt = useMemo<FolderPipelinePrompt | null>(() => {
-    if (!folderPipelineDialog) return null;
-    const choices = pdfPipelineChoices(ingestPipelineDescriptors);
-    if (folderPipelineDialog.kind === 'setup') {
-      return {
-        title: 'How should this library convert PDFs?',
-        subtitle: folderPipelineDialog.path,
-        choices,
-        selected: DEFAULT_PDF_PIPELINE,
-        saveLabel: 'Continue',
-        cancelLabel: 'Use default',
-        collectFolderRules: true,
-        rootPath: folderPipelineDialog.path,
-        note: 'Folders you leave out keep this choice. You can change a folder later from its right-click menu.',
-      };
+  async function saveInspectorEmbedding(rootPath: string, model: string, embedderOptions: Record<string, unknown>) {
+    setFolderPipelineSaving(true);
+    try {
+      const next = await saveLibraryEmbedding(rootPath, model, embedderOptions, (payload) => window.vera.request(payload));
+      setLibraryPipelines((prev) => ({ ...prev, [rootPath]: next }));
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to change the library embedding');
+      return;
+    } finally {
+      setFolderPipelineSaving(false);
     }
-    const pipelines = libraryPipelines[folderPipelineDialog.rootPath];
-    const relative = libraryRelativeFolder(folderPipelineDialog.rootPath, folderPipelineDialog.folderPath);
-    if (!pipelines || relative === null) return null;
-    const state = folderPipelineState(pipelines, relative, ingestPipelineDescriptors);
-    const inheritedName = pipelineDisplayName(state.inherited.parser, ingestPipelineDescriptors);
-    return {
-      title: relative ? 'PDF pipeline for this folder' : 'PDF pipeline for this library',
-      subtitle: folderPipelineDialog.folderPath,
-      choices,
-      selected: state.own ?? '',
-      inheritTitle: relative ? 'Same as parent folder' : 'Library default',
-      inheritLabel: state.inherited.ruleFolder === null
-        ? `Uses ${inheritedName}.`
-        : `Uses ${inheritedName}, set by ${pipelineSourceLabel(state.inherited.ruleFolder)}.`,
-      saveLabel: 'Save and sync',
-    };
-  }, [folderPipelineDialog, ingestPipelineDescriptors, libraryPipelines]);
+    await syncLibraryNow(rootPath);
+  }
 
   function addNestedLibraryAnyway(folderPath: string) {
     setNestedLibraryPrompt(null);
@@ -2400,7 +2471,7 @@ function App() {
                   escapeBlocked={Boolean(settingsOpen || indexPrompt || indexReport || nestedLibraryPrompt || adoptPrompt || folderPipelineDialog || trashFolderPath)}
                   libraryPipelines={libraryPipelines}
                   pipelineDescriptors={ingestPipelineDescriptors}
-                  onEditFolderPipeline={(rootPath, folderPath) => setFolderPipelineDialog({ kind: 'folder', rootPath, folderPath })}
+                  onEditFolderPipeline={(_rootPath, folderPath) => showFolderInspector(folderPath)}
                   lastSyncReports={lastSyncReports}
                   libraryWorkMessages={libraryWorkMessages}
                   onSyncLibraryNow={(folderPath) => { void syncLibraryNow(folderPath); }}
@@ -2471,6 +2542,7 @@ function App() {
                   ingestPipelineDescriptors={ingestPipelineDescriptors}
                   pipelineOptions={pipelineOptions}
                   libraryModel={convertLibraryModel}
+                  libraryPolicyNote={libraryPolicyNote}
                   busy={busy}
                   convertLocked={convertLocked || targetLibrarySyncing}
                   librarySyncing={targetLibrarySyncing}
@@ -2674,7 +2746,7 @@ function App() {
               </div>
             ) : null}
             <div className="viewerHeaderActions">
-              {!viewerCollapsed && (selected || viewerInfoPath) ? (
+              {!viewerCollapsed && !folderInspectorPath && (selected || viewerInfoPath) ? (
                 <div className="viewerModeToggle">
                   {!viewerInfoIsCorpus ? (
                     <button className={viewerMode === 'document' ? 'active' : ''} onClick={() => { setViewerMode('document'); if (!sourceDocument && selectedSourcePath && !pendingSourcePath) void loadSourceDocument(selectedSourcePath, false); }} title="Show document viewer">
@@ -2712,15 +2784,24 @@ function App() {
                       </>
                     )}
                   </button>
+                  {librarySettingsTarget ? (
+                    <button type="button" onClick={() => showFolderInspector(librarySettingsTarget)} title="Show this folder's pipeline and inputs">
+                      <span className="viewerModeLabel viewerModeLabel--full">Library</span>
+                      <span className="viewerModeLabel viewerModeLabel--short">Lib</span>
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
-              {!viewerCollapsed && (sourceDocument || libraryInfoPath || pendingSourcePath) ? (
+              {!viewerCollapsed && (sourceDocument || folderInspectorPath || pendingSourcePath) ? (
                 <button
                   type="button"
                   className="ghostIcon"
-                  onClick={closeSourceDocument}
-                  title={libraryInfoPath ? 'Close library info' : pendingSourcePath ? 'Cancel loading' : 'Close document'}
-                  aria-label={libraryInfoPath ? 'Close library info' : pendingSourcePath ? 'Cancel loading' : 'Close document'}
+                  onClick={() => {
+                    if (folderInspectorPath && !sourceDocument && !pendingSourcePath) dismissFolderInspector();
+                    else closeSourceDocument();
+                  }}
+                  title={folderInspectorPath && !sourceDocument ? 'Close library settings' : pendingSourcePath ? 'Cancel loading' : 'Close document'}
+                  aria-label={folderInspectorPath && !sourceDocument ? 'Close library settings' : pendingSourcePath ? 'Cancel loading' : 'Close document'}
                 >
                   <X size={15} />
                 </button>
@@ -2756,7 +2837,44 @@ function App() {
             </div>
           </div>
           {!viewerCollapsed ? (
-            viewerMode === 'info' ? (
+            folderInspectorPath && folderInspectorRoot ? (
+              <LibraryFolderPanel
+                key={folderInspectorPath}
+                rootPath={folderInspectorRoot}
+                folderPath={folderInspectorPath}
+                pipelines={libraryPipelines[folderInspectorRoot] ?? null}
+                descriptors={ingestPipelineDescriptors}
+                pipelineConfigs={ingestPipelineConfigs}
+                embeddingProviders={embeddingProviders}
+                embeddingDescriptors={embeddingDescriptors}
+                saving={folderPipelineSaving}
+                indexDetails={sameFsPath(folderInspectorPath, folderInspectorRoot) ? (
+                  <DocumentInfoPanel
+                    viewerInfoPath={folderInspectorRoot}
+                    viewerInfoIsCorpus
+                    viewerInfoIsArchive={false}
+                    viewerInfoInspectable
+                    viewerInspect={libraryRootInspect(folderInspectorRoot)}
+                    viewerIndexStatus={indexStatuses[folderInspectorRoot]}
+                    activeLibraryIsEmpty={activeLibraryIsEmpty}
+                    busy={busy}
+                    validation={validation}
+                    exportResult={exportResult}
+                    sourceDocument={null}
+                    pageNumber={pageNumber}
+                    pageResult={pageResult}
+                    call={call}
+                    onInspect={(target) => { void inspectLibrary(target); }}
+                    onValidation={setValidation}
+                    onExportResult={setExportResult}
+                    onPageNumberChange={setPageNumber}
+                    onPageResult={setPageResult}
+                  />
+                ) : null}
+                onSavePipeline={(folder, parser, options) => { void saveInspectorPipeline(folder, parser, options); }}
+                onSaveEmbedding={(root, model, options) => { void saveInspectorEmbedding(root, model, options); }}
+              />
+            ) : viewerMode === 'info' ? (
               <DocumentInfoPanel
                 viewerInfoPath={viewerInfoPath}
                 viewerInfoIsCorpus={viewerInfoIsCorpus}
@@ -3018,12 +3136,8 @@ function App() {
       <FolderPipelineModal
         prompt={folderPipelinePrompt}
         busy={folderPipelineSaving}
-        onSave={(parser, folderRules) => { void saveFolderPipelineDialog(parser, folderRules); }}
+        onSave={saveFolderPipelineDialog}
         onCancel={closeFolderPipelineDialog}
-        onBrowseFolder={folderPipelineDialog?.kind === 'setup' ? async () => {
-          const picked = await window.vera.pickFolder('pipeline-folder', folderPipelineDialog.path);
-          return picked;
-        } : undefined}
       />
       <AdoptLibraryModal
         prompt={adoptPrompt}

@@ -86,11 +86,15 @@ Rules follow these rules:
 - `--pipeline-option` values on a rule are merged over the library's options.
 
 Changing a rule does not convert anything by itself. The next `vera library
-sync` reconverts only the files whose pipeline changed; those actions have
-`"reason": "pipeline"`. Moving a PDF into a folder with a different pipeline
-converts it again instead of moving the old archive. Sync records each file's
-pipeline in the library state. In a library synced before this was recorded,
-sync reads the stored `parser_name` from each archive once.
+sync` reconverts files whose pipeline changed; those actions have
+`"reason": "pipeline"`. Saving `--pipeline-option` values on a rule records
+a fingerprint, and that sync also reconverts the files the rule covers. A
+rule that already stored options and was synced before fingerprints existed
+is left as it is until the rule is saved again. Moving a PDF into a folder
+with a different pipeline converts it again instead of moving the old
+archive. Sync records each file's pipeline in the library state. In a
+library synced before this was recorded, sync reads the stored
+`parser_name` from each archive once.
 
 `vera library init --parser` still limits which formats the library picks up.
 To set the PDF pipeline for a whole library without limiting it to PDFs, add a
@@ -266,7 +270,7 @@ coverage, discovery settings, skipped files, and a `model_groups` array with
 dimensions and document/chunk counts. CLI status hashes archives and sets
 `verified_at`. Directory search and the desktop badge compare size/mtime only
 (`verified_at` is null) unless **Inspect** refreshes with hashes. These fields
-power the desktop app's Library Info view. On current builds the two chunk
+power the desktop library panel's Index section. On current builds the two chunk
 counters match; older indexes may report indexed chunks as the source total
 until rebuilt.
 

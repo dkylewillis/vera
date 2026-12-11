@@ -85,11 +85,17 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
   `vera_ingest` exports: `external_pipeline_status`, `external_pipeline_python`,
   `is_external_pipeline`, `prefer_external_pipelines`, `ExternalPipelineError`.
 - Per-folder pipelines in managed libraries. `vera library pipeline` stores
-  folder rules in `.vera/library.json`. Sync reconverts only the files whose
-  pipeline changed, with `"reason": "pipeline"`. When a plugin adds a second
+  folder rules in `.vera/library.json`. Sync reconverts files whose pipeline
+  changed, with `"reason": "pipeline"`. Saving a rule's pipeline options
+  records a fingerprint, and the next sync reconverts the files that rule
+  covers. A rule that already had options and was synced before fingerprints
+  is left alone until the rule is saved again. When a plugin adds a second
   PDF pipeline, Desktop asks which one to use as a folder becomes a library.
-  **PDF pipeline…** in a library folder's menu picks any installed PDF
-  pipeline, or the parent folder's.
+  The right pane then shows that library or folder: the pipeline PDFs use,
+  its inputs, and, on the library itself, the embedding model. Changing the
+  embedding model reconverts the library. **Conversion settings…** opens
+  that pane. A document that is already open stays up; **Library** in the
+  viewer switches to the pane.
 
 ### Changed
 

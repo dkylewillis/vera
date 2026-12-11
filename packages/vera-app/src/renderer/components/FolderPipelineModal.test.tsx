@@ -15,44 +15,20 @@ function prompt(extra: Partial<FolderPipelinePrompt> = {}): FolderPipelinePrompt
     selected: 'pymupdf',
     saveLabel: 'Continue',
     cancelLabel: 'Use default',
+    note: 'You can set inputs in the library panel.',
     ...extra,
   };
 }
 
 describe('FolderPipelineModal', () => {
-  it('keeps folder rules collapsed on a new library', () => {
+  it('asks for the library pipeline and points inputs at the library panel', () => {
     const html = renderToStaticMarkup(
-      <FolderPipelineModal
-        prompt={prompt({
-          collectFolderRules: true,
-          rootPath: 'C:\\Jobs',
-          note: 'Folders you leave out keep this choice.',
-        })}
-        onSave={() => undefined}
-        onCancel={() => undefined}
-      />,
+      <FolderPipelineModal prompt={prompt()} onSave={() => undefined} onCancel={() => undefined} />,
     );
-    expect(html).toContain('Different folders use a different pipeline');
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toContain('Projects/*/Plans');
-    expect(html).toContain('Folders you leave out keep this choice.');
-  });
-
-  it('leaves the folder list off the dialog that edits one existing folder', () => {
-    const html = renderToStaticMarkup(
-      <FolderPipelineModal
-        prompt={prompt({
-          title: 'PDF pipeline for this folder',
-          inheritLabel: 'Uses PyMuPDF.',
-          inheritTitle: 'Same as parent folder',
-          selected: '',
-          saveLabel: 'Save and sync',
-        })}
-        onSave={() => undefined}
-        onCancel={() => undefined}
-      />,
-    );
+    expect(html).toContain('How should this library convert PDFs?');
+    expect(html).toContain('PyMuPDF');
+    expect(html).toContain('Plans');
+    expect(html).toContain('You can set inputs in the library panel.');
     expect(html).not.toContain('Different folders use a different pipeline');
-    expect(html).toContain('Same as parent folder');
   });
 });

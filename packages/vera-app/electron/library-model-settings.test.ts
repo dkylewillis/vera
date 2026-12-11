@@ -8,12 +8,12 @@ const config = {
 };
 
 describe('visionRulesToUpdate', () => {
-  it('updates vision rules and rewrites plansheet rules', () => {
+  it('rewrites plansheet rules and leaves vision rules saved on the library', () => {
     expect(visionRulesToUpdate([
       { folder: '', parser: 'plansheet', pipeline_options: {} },
       { folder: 'Specs', parser: 'pymupdf', pipeline_options: {} },
       { folder: 'Old', parser: 'plansheet', pipeline_options: { ...config } },
-      { folder: 'Current', parser: 'vision', pipeline_options: { ...config } },
+      { folder: 'Current', parser: 'vision', pipeline_options: { vlm_model: 'library-choice' } },
     ], config)).toEqual([
       { folder: '', pipeline_options: config },
       { folder: 'Old', pipeline_options: config },
@@ -34,9 +34,9 @@ describe('visionRulesToUpdate', () => {
     )).toEqual([]);
   });
 
-  it('omits extraction_manifest when syncing scalar model settings', () => {
+  it('omits extraction_manifest when renaming a plansheet rule', () => {
     expect(visionRulesToUpdate(
-      [{ folder: '', parser: 'vision', pipeline_options: {} }],
+      [{ folder: '', parser: 'plansheet', pipeline_options: {} }],
       { ...config, extraction_manifest: { id: 'construction', version: 1 } },
     )).toEqual([
       { folder: '', pipeline_options: config },

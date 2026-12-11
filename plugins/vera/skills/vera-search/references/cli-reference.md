@@ -765,6 +765,10 @@ extension. Rule options merge over the library `pipeline_options`.
 
 The command writes only `library.json`. The next `vera library sync`
 reconverts the files whose pipeline changed (`"reason": "pipeline"`).
+Saving `--pipeline-option` values records `options_token` on the rule, and
+that sync also reconverts the files the rule covers. A rule that already
+had options and was synced before fingerprints existed is left alone until
+the rule is saved again.
 Exit 1 for an unknown pipeline, a folder outside the library or inside
 `.vera/`, `--clear` combined with `--parser`, or an unmanaged folder.
 

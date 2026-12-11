@@ -243,17 +243,18 @@ A fresh persistent index is used automatically for Search and Chat. The document
 viewer's **Info** tab keeps **Inspect** available for an explicit validation
 scan of a library and shows document inspection, validation, export, and page
 text details beside the source they describe. Individual archive metadata is
-inspected automatically when Document Info opens, so only Library Info exposes
-the explicit **Inspect** action. Double-clicking a library opens a dedicated
-**Library Info** state; single-clicking only changes the active Search/Chat
-scope and leaves the viewer on its document view, empty when no document is
-loaded. Library Info does not expose a Document tab or pass the directory to
-the source-document loader, and its **Models**
-field lists every embedding-model group represented in the library index. It
-also shows document and chunk coverage, index freshness and reasons,
-recursive/exclusion settings, skipped archives, storage usage,
-generation/build/check timestamps, and per-model dimensions and counts. Its
-close action clears the viewer in the same way as closing a document preview.
+inspected automatically when Document Info opens. The library panel's
+**Index** section exposes the explicit **Inspect** action. Selecting a
+library or one of its folders while no document is open shows that folder in
+the right pane: the PDF pipeline in effect, where it was set, each installed
+pipeline or **Same as parent folder** (**Library default** on the library),
+and that pipeline's inputs. The library root also shows the embedding model
+sync will use and, under **Index**, the counts, freshness, storage, and model
+groups that Library Info used to show on their own. A document that is already
+open stays in the viewer; **Library** in the viewer header opens the pane and
+clears the preview. Closing the pane leaves the viewer empty until another
+folder is selected. The pane does not pass the directory to the
+source-document loader.
 Libraries with at least 100
 discovered archives prompt to build or update an unavailable index on Search or
 Chat. Library context menus expose **Convert**, **Convert with options…**,
@@ -278,20 +279,21 @@ quick convert, and its icon spins when the running conversion's
 folder. Shift+click ranges use the visible rows in tree order
 (`visibleExplorerDocuments`). Subfolder context menus offer the same
 two convert actions and show-in-system-folder. Library and library-subfolder
-menus also offer **PDF pipeline…**, which opens `FolderPipelineModal`.
-`main.tsx` loads each library's rules with the `library_pipelines` sidecar
-action. `lib/libraryPipelines.ts` mirrors the engine's rule matching
-(`pdfPipelineFor`). `folderPipelineState` separates the folder's own PDF
-rule from what it inherits. `pdfPipelineChoices` lists installed pipelines
-whose descriptors read PDFs, and any other formats each one takes over.
-Saving sends `library_set_pipeline` with `source_format: "pdf"`; a `null`
-parser removes only the folder's PDF rule. The renderer then syncs the
-library. `prepareManagedLibrary` shows the same dialog before
-`library_init`. Choosing anything but `pymupdf` there becomes a whole-library
-rule (`pipeline_rules: [{folder: "", parser: ...}]`). The dialog can also
-collect extra folder rules, including a pattern such as `Projects/*/Plans`,
-and `library_init` receives them before the first sync. **Use default**
-passes no rules. Inside a library, selecting
+menus also offer **Conversion settings…**, which opens `LibraryFolderPanel`
+for that folder. `main.tsx` loads each library's rules with the
+`library_pipelines` sidecar action. `lib/libraryPipelines.ts` mirrors the
+engine's rule matching (`pdfPipelineFor`). `folderPipelineState` separates
+the folder's own PDF rule from what it inherits. `pdfPipelineChoices` lists
+installed pipelines whose descriptors read PDFs, and any other formats each
+one takes over. Saving sends `library_set_pipeline` with `source_format:
+"pdf"` and the folder's `pipeline_options`; a `null` parser removes only the
+folder's PDF rule. Saving the library embedding sends `library_set_embedding`.
+The renderer then syncs the library. `prepareManagedLibrary` still shows
+`FolderPipelineModal` before `library_init` when more than one PDF pipeline
+is installed. Choosing anything but `pymupdf` there becomes a whole-library
+rule (`pipeline_rules: [{folder: "", parser: ...}]`) carrying the saved
+Convert inputs for that pipeline. **Use default** passes no rules. The
+library panel opens when setup finishes. Inside a library, selecting
 a subfolder (`onSearchFolder`) limits Search and Chat to that folder and its
 subfolders; the disclosure arrow only expands or collapses the row. Clicking
 the library name clears that scope. The nested-library prompt still offers
@@ -406,7 +408,7 @@ library root (`LIST_FOLDER_MAX_DEPTH`; the root itself is depth 0) and omits
 deeper `.vera` / `.pdf` / `.md` files from the listing. The folder-listing payload
 sets `truncated: true` when that cap is hit; Explorer currently does not display the flag.
 Double-clicking a library folder activates
-it and opens its Library Info view, clearing any document preview while leaving
+it and opens its library panel, clearing any document preview while leaving
 the library available as the Search/Chat scope.
 
 Any readable folder can remain active even before it contains a `.vera`

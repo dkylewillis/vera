@@ -674,8 +674,15 @@ def test_library_pipeline_actions_store_folder_rules(tmp_path):
             }
         )
         assert updated["ok"] is True, updated
+        from vera_ingest.library import pipeline_options_token
+
         assert updated["result"]["rules"] == [
-            {"folder": "", "parser": "altpdf", "pipeline_options": {"chunk_size": 800}},
+            {
+                "folder": "",
+                "parser": "altpdf",
+                "pipeline_options": {"chunk_size": 800},
+                "options_token": pipeline_options_token({"chunk_size": 800}),
+            },
         ]
 
         set_rule = handle(

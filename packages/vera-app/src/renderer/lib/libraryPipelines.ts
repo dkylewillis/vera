@@ -16,6 +16,11 @@ export type LibraryPipelineRule = {
 export type LibraryPipelines = {
   directory: string;
   parser: string | null;
+  /** Library-wide options merged under each rule. */
+  pipeline_options?: Record<string, unknown>;
+  /** Embedding model sync uses for new archives. */
+  model?: string;
+  embedder_options?: Record<string, unknown>;
   rules: LibraryPipelineRule[];
 };
 
@@ -219,6 +224,51 @@ export type FolderPipelineState = {
   effective: FolderPdfPipeline;
 };
 
+/** The PDF rule stored on exactly this folder, if any. */
+export function ownPdfRule(
+  pipelines: LibraryPipelines,
+  folder: string,
+  descriptors?: PipelineDescriptor[],
+): LibraryPipelineRule | null {
+  const own = pipelines.rules.filter((rule) => sameFolder(rule.folder, folder) && readsPdf(rule.parser, descriptors));
+  return own.length ? own[own.length - 1] : null;
+}
+
+function optionsForRuleFolder(
+  pipelines: LibraryPipelines,
+  ruleFolder: string | null,
+  descriptors?: PipelineDescriptor[],
+): Record<string, unknown> {
+  const base = { ...(pipelines.pipeline_options ?? {}) };
+  if (ruleFolder === null) return base;
+  const rule = [...pipelines.rules].reverse().find((item) => (
+    sameFolder(item.folder, ruleFolder) && readsPdf(item.parser, descriptors)
+  ));
+  return { ...base, ...(rule?.pipeline_options ?? {}) };
+}
+
+/**
+ * Options PDFs in `folder` convert with: library-wide options, then the
+ * winning rule. `folder` is library-relative.
+ */
+export function effectivePipelineOptions(
+  pipelines: LibraryPipelines,
+  folder: string,
+  descriptors?: PipelineDescriptor[],
+): Record<string, unknown> {
+  return optionsForRuleFolder(pipelines, pdfPipelineFor(pipelines, folder, { descriptors }).ruleFolder, descriptors);
+}
+
+/** Options this folder would use if it did not have its own PDF rule. */
+export function inheritedPipelineOptions(
+  pipelines: LibraryPipelines,
+  folder: string,
+  descriptors?: PipelineDescriptor[],
+): Record<string, unknown> {
+  const inherited = pdfPipelineFor(pipelines, folder, { ignoreFolder: folder, descriptors });
+  return optionsForRuleFolder(pipelines, inherited.ruleFolder, descriptors);
+}
+
 export function folderPipelineState(
   pipelines: LibraryPipelines,
   folder: string,
@@ -246,13 +296,32 @@ export async function saveFolderPipeline(
   folderPath: string,
   parser: string | null,
   request: Request,
+  pipelineOptions?: Record<string, unknown>,
 ): Promise<LibraryPipelines> {
   const response = await request<LibraryPipelines>({
     action: SIDECAR_ACTIONS.librarySetPipeline,
     path: folderPath,
     parser,
     source_format: 'pdf',
+    ...(parser && pipelineOptions ? { pipeline_options: pipelineOptions } : {}),
   });
   if (!response.ok || !response.result) throw new Error(response.error || 'Unable to change the folder pipeline');
+  return response.result;
+}
+
+/** Store the embedding model sync uses for every new archive in the library. */
+export async function saveLibraryEmbedding(
+  rootPath: string,
+  model: string,
+  embedderOptions: Record<string, unknown>,
+  request: Request,
+): Promise<LibraryPipelines> {
+  const response = await request<LibraryPipelines>({
+    action: SIDECAR_ACTIONS.librarySetEmbedding,
+    path: rootPath,
+    model,
+    embedder_options: embedderOptions,
+  });
+  if (!response.ok || !response.result) throw new Error(response.error || 'Unable to change the library embedding');
   return response.result;
 }

@@ -117,6 +117,7 @@ export const SIDECAR_ACTIONS = {
   libraryRestore: 'library_restore',
   libraryPipelines: 'library_pipelines',
   librarySetPipeline: 'library_set_pipeline',
+  librarySetEmbedding: 'library_set_embedding',
   extractionSave: 'extraction_save',
   extractionPreview: 'extraction_preview',
   pluginsList: 'plugins_list',

@@ -4,13 +4,11 @@ export type LibraryPipelineRule = {
   pipeline_options?: Record<string, unknown>;
 };
 
-function stableOptions(value: Record<string, unknown>): string {
-  return JSON.stringify(Object.keys(value).sort().map((key) => [key, value[key]]));
-}
+/** Rename leftover `plansheet` rules to `vision`.
 
-/** Vision rules whose stored options differ from the Convert settings.
-
-`plansheet` is the previous parser id. Those rules are rewritten to `vision`.
+Library inputs now belong to the folder rule. A vision rule is left as the
+library saved it. A plansheet rule is rewritten once, taking the saved Convert
+settings when those settings have values.
 */
 export function visionRulesToUpdate(
   rules: LibraryPipelineRule[],
@@ -22,16 +20,13 @@ export function visionRulesToUpdate(
     scalarConfig[key] = value;
   }
   const hasConfig = Object.keys(scalarConfig).length > 0;
-  const wanted = stableOptions(scalarConfig);
   const updates: Array<{ folder: string; pipeline_options: Record<string, unknown> }> = [];
   for (const rule of rules) {
     const parser = (rule.parser || '').trim();
-    if (parser !== 'vision' && parser !== 'plansheet') continue;
+    if (parser !== 'plansheet') continue;
     const current = rule.pipeline_options && typeof rule.pipeline_options === 'object' && !Array.isArray(rule.pipeline_options)
       ? rule.pipeline_options
       : {};
-    const rename = parser === 'plansheet';
-    if (!rename && (!hasConfig || stableOptions(current) === wanted)) continue;
     updates.push({
       folder: (rule.folder || '').replace(/\\/g, '/'),
       pipeline_options: hasConfig ? scalarConfig : current,

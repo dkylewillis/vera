@@ -336,7 +336,11 @@ match within one folder name, and leaving it out means the whole library.
 `--parser` sets the rule. `--clear` removes it and cannot be combined with
 `--parser`. The deepest matching rule wins. A rule only changes formats its
 pipeline reads. Nothing converts until the next `vera library sync`, which
-reconverts the affected files with `"reason": "pipeline"`. Exit 1 for an
+reconverts the affected files with `"reason": "pipeline"`. Saving
+`--pipeline-option` values records a fingerprint on the rule and the next
+sync reconverts the files that rule covers. A rule that already had options
+and was synced before fingerprints existed is left alone until it is saved
+again. Rules may include `options_token`, that fingerprint. Exit 1 for an
 unknown pipeline, a folder outside the library, or an unmanaged folder.
 
 ## `vera library status DIRECTORY`

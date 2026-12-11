@@ -75,22 +75,27 @@ that match their sources can be moved into `.vera/archives/` when the library
 is created.
 PDFs convert with the default `pymupdf` pipeline. When a plugin adds another
 PDF pipeline (see [Plugins](#plugins)), making a folder a library first asks
-which one its PDFs should use, before conversion starts. The same dialog has
-**Different folders use a different pipeline**. Open it to add folders that
-should use another pipeline, as a path or a pattern such as
-`Projects/*/Plans` (`*` matches one folder name). Folders left off that list
-keep the library choice. **Use default** starts with `pymupdf` and no folder
-rules. For example, the optional `plans` plugin reads lettering drawn as
-linework and keeps detail titles searchable in drawing sets. A library can
-mix pipelines. Right-click the library or one of its subfolders and choose
-**PDF pipeline…**. Hover the item to see which pipeline the folder uses now
-and where that was set. The dialog offers **Same as parent folder**
-(**Library default** on the library itself) and each installed pipeline. A
-pipeline that also reads other formats, such as Docling with Word files,
-says so. Subfolders follow the choice unless they set their own. **Save and
-sync** stores the choice in the library's hidden `.vera/library.json` (the same
-rules `vera library pipeline` edits) and reconverts only the PDFs whose
-pipeline changed.
+which one its PDFs should use, before conversion starts. **Use default**
+starts with `pymupdf`. For example, the optional `plans` plugin reads
+lettering drawn as linework and keeps detail titles searchable in drawing
+sets. After that, the right pane shows the library. It names the pipeline
+PDFs use, lists each installed pipeline (and **Library default**), and shows
+that pipeline's inputs. **Save and sync** writes the choice into the
+library's hidden `.vera/library.json` (the same rules `vera library pipeline`
+edits) and reconverts PDFs whose pipeline or inputs changed. The library
+itself also has its embedding model. **Save embedding** reconverts the
+library so every document uses that model. Subfolders follow the library
+until they set their own pipeline. Select a subfolder while no document is
+open and the pane shows that folder, including **Same as parent folder**.
+Right-click the library or a subfolder and choose **Conversion settings…**
+to open it. Hover the item to see which pipeline the folder uses now and
+where that was set. A pipeline that also reads other formats, such as
+Docling with Word files, says so. Double-click a library to open the same
+pane. If a document is already open, it stays open; **Library** in the
+viewer switches to the folder's settings. Index counts, freshness, and
+storage sit under **Index** on the library. Convert, for a folder inside a
+library, syncs those saved settings instead of the options on the Convert
+view.
 
 The library list is stored in `localStorage` (`vera.libraryPaths`).
 
@@ -629,7 +634,7 @@ Convert view lists it only after you choose an environment that has it.
 app, which has no `pip`. Choose **Install from file…** and pick a plugin wheel
 (`.whl`). VERA unpacks it into `plugins/<name>/` under its user data folder,
 restarts the converter, and lists the new pipeline in Convert and in the
-**PDF pipeline…** picker. **Open plugins folder** shows that folder, and
+library panel. **Open plugins folder** shows that folder, and
 **Remove** deletes one plugin. Library folders that use a removed pipeline
 stop converting until you pick another one.
 

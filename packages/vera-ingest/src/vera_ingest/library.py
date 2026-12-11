@@ -8,6 +8,7 @@ and parks deleted archives in ``.vera/trash/`` instead of destroying them.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shutil
 from collections.abc import Callable, Mapping
@@ -234,6 +235,9 @@ def _pipeline_rules(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
         config_id = rule.get("extraction_config")
         if isinstance(config_id, str) and config_id.strip():
             kept_rule["extraction_config"] = config_id.strip()
+        token = rule.get("options_token")
+        if isinstance(token, str) and token.strip():
+            kept_rule["options_token"] = token.strip()
         kept.append(kept_rule)
     return kept
 
@@ -386,7 +390,26 @@ class _PipelineResolver:
         return f"{base}|{chosen}" if base else chosen
 
     def wanted_key(self, source_rel: str) -> str:
-        return self.key(self.resolve(source_rel)[0], source_rel)
+        """Pipeline identity sync compares, including option and model fingerprints.
+
+        Fingerprints are recorded only after a rule or the library embedding is
+        saved with them. Older libraries keep the parser key, so a sync does
+        not reconvert them until that save.
+        """
+        base = self.key(self.resolve(source_rel)[0], source_rel)
+        extras: list[str] = []
+        rule = self._matching_rule(source_rel)
+        if rule is not None:
+            token = rule.get("options_token")
+            if isinstance(token, str) and token:
+                extras.append(f"opt:{token}")
+        model_token = _convert_settings(self._manifest).get("model_token")
+        if isinstance(model_token, str) and model_token:
+            extras.append(f"model:{model_token}")
+        if not extras:
+            return base
+        suffix = "|".join(extras)
+        return f"{base}|{suffix}" if base else suffix
 
     def suffixes(self) -> set[str]:
         suffixes = _source_suffixes(self.parser)
@@ -941,7 +964,7 @@ def _plan(
         source_rel = str(step["source"])
         parser, _options = resolver.resolve(source_rel)
         step["parser"] = parser
-        step["pipeline_key"] = resolver.key(parser, source_rel)
+        step["pipeline_key"] = resolver.wanted_key(source_rel)
     archive_count = len(archives)
     needs_confirmation = bool(
         archive_count
@@ -1372,6 +1395,28 @@ def _library_suffixes(root: Path) -> set[str]:
     return _PipelineResolver(manifest).suffixes()
 
 
+def _stable_json(value: Mapping[str, Any]) -> str:
+    return json.dumps(dict(value), sort_keys=True, separators=(",", ":"), default=str)
+
+
+def pipeline_options_token(options: Mapping[str, Any]) -> str:
+    """Short fingerprint of pipeline inputs, ignoring the extraction manifest.
+
+    Empty options have no fingerprint. Sync leaves archives alone until a save
+    stores one on the rule.
+    """
+    payload = {key: value for key, value in options.items() if key != "extraction_manifest"}
+    if not payload:
+        return ""
+    return hashlib.sha256(_stable_json(payload).encode("utf-8")).hexdigest()[:12]
+
+
+def embedding_settings_token(model: str, options: Mapping[str, Any]) -> str:
+    """Fingerprint of the library embedding model and its options."""
+    raw = _stable_json({"model": model, "embedder_options": dict(options)})
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
+
+
 def _validated_rule(
     root: Path,
     folder: Any,
@@ -1387,20 +1432,31 @@ def _validated_rule(
         raise ValueError(f"Unknown ingest pipeline {spec!r}: {exc}") from exc
     if pipeline_options is not None and not isinstance(pipeline_options, Mapping):
         raise ValueError("pipeline_options must be a mapping")
-    return {
+    options = dict(pipeline_options or {})
+    rule = {
         "folder": normalize_rule_folder(root, folder if isinstance(folder, str) else None),
         "parser": spec,
-        "pipeline_options": dict(pipeline_options or {}),
+        "pipeline_options": options,
     }
+    token = pipeline_options_token(options)
+    if token:
+        rule["options_token"] = token
+    return rule
 
 
 def _pipelines_report(root: Path, manifest: Mapping[str, Any]) -> dict[str, Any]:
     resolver = _PipelineResolver(manifest)
+    settings = _convert_settings(manifest)
+    embedder_options = settings.get("embedder_options")
+    model_token = settings.get("model_token")
     return {
         "ok": True,
         "directory": str(root),
         "parser": resolver.parser,
         "pipeline_options": resolver.options,
+        "model": str(settings.get("model") or "hashing"),
+        "embedder_options": dict(embedder_options) if isinstance(embedder_options, dict) else {},
+        "model_token": model_token if isinstance(model_token, str) and model_token else None,
         "rules": resolver.rules,
         "extraction_configs": _extraction_block(manifest),
     }
@@ -1431,7 +1487,10 @@ def set_folder_pipeline(
     wildcards per folder name (``Projects/*/Plans``). A rule applies to its
     folder and every subfolder, but only to file types its pipeline reads;
     the deepest matching rule wins. The next sync reconverts files whose
-    archive was made by a different pipeline.
+    archive was made by a different pipeline. Saving ``pipeline_options``
+    records a fingerprint, and that sync also reconverts files the rule
+    covers. A rule saved before fingerprints existed is left alone until
+    it is saved again.
 
     A folder can hold one rule per file type: setting a rule replaces the
     folder's rules that read any of the same formats. ``clear`` removes all of
@@ -1473,6 +1532,41 @@ def set_folder_pipeline(
     report = _pipelines_report(root, manifest)
     report["folder"] = target
     return report
+
+
+def set_library_embedding(
+    directory: str,
+    *,
+    model: str,
+    embedder_options: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Store the embedding model the library's sync uses for new archives.
+
+    A change records ``model_token``. The next sync reconverts every file so
+    the library stays on one model. Saving the model the library already uses
+    does not.
+    """
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("A library embedding model is required")
+    if embedder_options is not None and not isinstance(embedder_options, Mapping):
+        raise ValueError("embedder_options must be a mapping")
+    requested, located = _library_root_for(directory)
+    root = located or requested
+    if not is_managed_library(root):
+        raise LibraryNotFoundError(f"No managed library at {root}")
+    manifest = read_manifest(root)
+    settings = manifest.setdefault("convert", {})
+    next_model = model.strip()
+    next_options = dict(embedder_options or {})
+    previous_options = settings.get("embedder_options")
+    previous = previous_options if isinstance(previous_options, dict) else {}
+    changed = str(settings.get("model") or "hashing") != next_model or _stable_json(previous) != _stable_json(next_options)
+    settings["model"] = next_model
+    settings["embedder_options"] = next_options
+    if changed:
+        settings["model_token"] = embedding_settings_token(next_model, next_options)
+    write_manifest(root, manifest)
+    return _pipelines_report(root, manifest)
 
 
 def save_extraction_config(

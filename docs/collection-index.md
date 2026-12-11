@@ -38,7 +38,7 @@ If a query embedder cannot be loaded or has a different dimension,
 `skipped_semantic_model_groups` reports the omitted group and error; keyword
 search remains available.
 
-Index status and the desktop Library Info view report the active generation,
+Index status and the desktop library panel's Index section report the active generation,
 build and verification times, database/vector/total storage, indexed and
 discovered document counts, exclusions, skipped archives, and embedding
 coverage. Model groups are listed separately with model name, vector dimension,

@@ -193,7 +193,7 @@ export function ExplorerPanel({
   libraryPipelines?: Record<string, LibraryPipelines>;
   /** Installed ingest pipelines, for pipeline names in menus. */
   pipelineDescriptors?: PipelineDescriptor[];
-  /** Open the PDF pipeline dialog for `folderPath` inside the library at `rootPath`. */
+  /** Open the library panel for `folderPath` inside the library at `rootPath`. */
   onEditFolderPipeline?: (rootPath: string, folderPath: string) => void;
 }) {
   const [menu, setMenu] = useState<ExplorerMenu | null>(null);
@@ -538,7 +538,7 @@ export function ExplorerPanel({
           : `PDFs here use ${pipelineDisplayName(current.parser, pipelineDescriptors)}, set by ${source}`}
         onClick={() => runMenuAction(() => onEditFolderPipeline(rootPath, folderPath))}
       >
-        PDF pipeline…
+        Conversion settings…
       </button>
     );
   }
@@ -907,7 +907,7 @@ export function ExplorerPanel({
               showMenu({ kind: 'root', path: folder.path, x: bounds.left, y: bounds.bottom });
             }}
             title={isLibrary
-              ? 'Search this library · Ctrl+click to add it to the search · double-click for Library Info'
+              ? 'Search this library · Ctrl+click to add it to the search · double-click for library settings'
               : 'Expand or collapse · check .vera files to search them · right-click to make this a library'}
             aria-haspopup="menu"
             aria-expanded={menu?.kind === 'root' && menu.path === folder.path}

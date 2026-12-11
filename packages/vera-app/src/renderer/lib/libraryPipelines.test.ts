@@ -7,7 +7,9 @@ import {
   normalizeLibraryRuleFolder,
   pdfPipelineChoices,
   pdfPipelineFor,
+  effectivePipelineOptions,
   saveFolderPipeline,
+  saveLibraryEmbedding,
   shouldAskPdfPipeline,
   type LibraryPipelines,
 } from './libraryPipelines';
@@ -131,6 +133,18 @@ describe('librarySetupPipelineRules', () => {
   });
 });
 
+describe('effectivePipelineOptions', () => {
+  it('merges library options under the winning rule', () => {
+    const pipelines = library([
+      { folder: '', parser: 'pymupdf', pipeline_options: { ocr_mode: 'auto' } },
+      { folder: 'Plans', parser: PLANS, pipeline_options: { vlm_model: 'sheet' } },
+    ]);
+    pipelines.pipeline_options = { overlap: 1 };
+    expect(effectivePipelineOptions(pipelines, 'Plans')).toEqual({ overlap: 1, vlm_model: 'sheet' });
+    expect(effectivePipelineOptions(pipelines, 'Specs')).toEqual({ overlap: 1, ocr_mode: 'auto' });
+  });
+});
+
 describe('saveFolderPipeline', () => {
   it('sends the folder path and surfaces sidecar errors', async () => {
     const calls: Record<string, unknown>[] = [];
@@ -145,8 +159,30 @@ describe('saveFolderPipeline', () => {
       source_format: 'pdf',
     }]);
     expect(ok.rules).toHaveLength(1);
+    calls.length = 0;
+    await saveFolderPipeline('C:\\Projects\\Plans', PLANS, async <T>(payload: Record<string, unknown>) => {
+      calls.push(payload);
+      return { ok: true, result: library([]) as T };
+    }, { ocr_mode: 'auto' });
+    expect(calls[0]).toMatchObject({ pipeline_options: { ocr_mode: 'auto' } });
     await expect(
       saveFolderPipeline('C:\\Projects\\Plans', null, async () => ({ ok: false, error: 'No managed library' })),
     ).rejects.toThrow('No managed library');
+  });
+});
+
+describe('saveLibraryEmbedding', () => {
+  it('sends the library root, model, and embedder options', async () => {
+    const calls: Record<string, unknown>[] = [];
+    await saveLibraryEmbedding('C:\\Projects', 'hashing', { dimension: 128 }, async <T>(payload: Record<string, unknown>) => {
+      calls.push(payload);
+      return { ok: true, result: library([]) as T };
+    });
+    expect(calls).toEqual([{
+      action: 'library_set_embedding',
+      path: 'C:\\Projects',
+      model: 'hashing',
+      embedder_options: { dimension: 128 },
+    }]);
   });
 });

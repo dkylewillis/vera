@@ -7405,6 +7405,57 @@ div.settingRow {
   width: min(640px, 100%);
 }
 
+.libraryFolderPanel {
+  align-content: start;
+}
+
+.libraryFolderHead h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.libraryFolderHead p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.libraryFolderSummary {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.libraryFolderActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.libraryEmbedding {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.libraryEmbedding h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.libraryIndexDetails {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.libraryIndexDetails summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.libraryIndexDetails .viewerInfoView {
+  padding: 12px 0 0;
+  overflow: visible;
+}
+
 .folderPipelineExtras {
   display: grid;
   gap: 8px;

@@ -467,6 +467,48 @@ def test_changing_a_rule_reconverts_only_the_files_it_affects(tmp_path: Path):
     assert _parser_name(tmp_path, "Plans/C701.pdf") == "pymupdf"
 
 
+def test_changing_pipeline_options_reconverts_only_that_folder(tmp_path: Path):
+    _mixed_library(tmp_path)
+    init_library(str(tmp_path), model="hashing")
+    set_folder_pipeline(str(tmp_path), folder="Plans", parser="altpdf")
+    sync_library(str(tmp_path))
+    assert sync_library(str(tmp_path))["converted"] == 0
+
+    updated = set_folder_pipeline(
+        str(tmp_path),
+        folder="Plans",
+        parser="altpdf",
+        pipeline_options={"chunk_size": 800},
+    )
+    assert updated["rules"][0]["options_token"]
+    report = sync_library(str(tmp_path))
+    assert report["converted"] == 1
+    assert report["errors"] == []
+    assert "opt:" in read_state(tmp_path)["Plans/C701.pdf"]["pipeline"]
+    assert "opt:" not in read_state(tmp_path)["Docs/Manual.pdf"]["pipeline"]
+    assert sync_library(str(tmp_path))["converted"] == 0
+
+
+def test_changing_the_library_embedding_reconverts_every_file(tmp_path: Path):
+    from vera_ingest.library import set_library_embedding
+
+    _mixed_library(tmp_path)
+    init_library(str(tmp_path), model="hashing")
+    first = sync_library(str(tmp_path))
+    assert first["converted"] == 3
+    unchanged = set_library_embedding(str(tmp_path), model="hashing", embedder_options={})
+    assert unchanged["model_token"] is None
+    assert sync_library(str(tmp_path))["converted"] == 0
+
+    changed = set_library_embedding(str(tmp_path), model="hashing", embedder_options={"dimension": 128})
+    assert changed["model"] == "hashing"
+    assert changed["model_token"]
+    report = sync_library(str(tmp_path))
+    assert report["converted"] == 3
+    assert report["errors"] == []
+    assert sync_library(str(tmp_path))["converted"] == 0
+
+
 def test_moving_a_pdf_into_a_plans_folder_reconverts_it(tmp_path: Path):
     _mixed_library(tmp_path)
     init_library(str(tmp_path), model="hashing")

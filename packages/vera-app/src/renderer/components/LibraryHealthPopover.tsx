@@ -55,7 +55,7 @@ const ACTION_LABELS: Record<LibraryHealthAction, string> = {
   updateIndex: 'Update index',
   buildIndex: 'Build index',
   checkNow: 'Check for changes now',
-  libraryInfo: 'Library info',
+  libraryInfo: 'Library settings',
 };
 
 const LOCKED_WHILE_BUSY = new Set<LibraryHealthAction>([
