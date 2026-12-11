@@ -562,3 +562,83 @@ def test_a_folder_keeps_one_rule_per_file_type(tmp_path: Path):
 
     set_folder_pipeline(str(tmp_path), folder="Plans", clear=True)
     assert rules() == []
+
+
+def test_background_limits_hold_a_large_batch_until_an_explicit_sync(tmp_path: Path):
+    init_library(str(tmp_path), model="hashing")
+    for index in range(3):
+        _write(tmp_path / f"note-{index}.md", NOTE)
+    held = sync_library(str(tmp_path), allow_paid_conversions=False, max_auto_converts=2)
+    assert held["ok"]
+    assert held["converted"] == 0
+    assert held["held_convert_count"] == 3
+    assert held["held_conversion_reason"] == "large_batch"
+    assert len(held["pending_converts"]) == 3
+    assert not (tmp_path / ".vera" / "archives" / "note-0.md.vera").exists()
+
+    ran = sync_library(str(tmp_path))
+    assert ran["converted"] == 3
+    assert ran["held_convert_count"] == 0
+    assert (tmp_path / ".vera" / "archives" / "note-0.md.vera").is_file()
+
+
+def test_background_limits_hold_a_paid_pipeline_and_an_explicit_sync_runs_it(tmp_path: Path):
+    from vera_ingest.descriptors import PipelineCapabilities, PipelineDescriptor
+    from vera_ingest.pipeline import (
+        get_ingest_pipeline,
+        register_ingest_pipeline,
+        register_ingest_pipeline_descriptor,
+    )
+
+    markdown = get_ingest_pipeline("markdown")
+
+    def pipeline(source_path: str, options: object):
+        return markdown(source_path, options)
+
+    def descriptor(variant: str = "default") -> PipelineDescriptor:
+        del variant
+        return PipelineDescriptor(
+            provider="paidmd",
+            variant="",
+            spec="paidmd",
+            label="paidmd",
+            capabilities=PipelineCapabilities(
+                source_formats=("md", "markdown"),
+                requires_api_key=True,
+                credential_env="PAIDMD_API_KEY",
+                ocr_supported=False,
+            ),
+        )
+
+    register_ingest_pipeline("paidmd", lambda variant="default": pipeline, replace=True)
+    register_ingest_pipeline_descriptor("paidmd", descriptor, replace=True)
+    init_library(str(tmp_path), model="hashing")
+    set_folder_pipeline(str(tmp_path), parser="paidmd")
+    _write(tmp_path / "notes.md", NOTE)
+
+    held = sync_library(str(tmp_path), allow_paid_conversions=False)
+    assert held["converted"] == 0
+    assert held["held_conversion_reason"] == "paid_api"
+    assert held["pending_converts"] == ["notes.md"]
+    assert not (tmp_path / ".vera" / "archives" / "notes.md.vera").exists()
+
+    ran = sync_library(str(tmp_path), allow_paid_conversions=True)
+    assert ran["ok"]
+    assert ran["converted"] == 1
+    assert ran["held_convert_count"] == 0
+    assert (tmp_path / ".vera" / "archives" / "notes.md.vera").is_file()
+
+
+def test_background_limits_hold_a_paid_embedder_until_an_explicit_sync(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("vera_ingest.library._model_requires_api_key", lambda _model: True)
+    init_library(str(tmp_path), model="hashing")
+    _write(tmp_path / "notes.md", NOTE)
+
+    held = sync_library(str(tmp_path), allow_paid_conversions=False)
+    assert held["converted"] == 0
+    assert held["held_conversion_reason"] == "paid_api"
+    assert held["held_convert_count"] == 1
+
+    ran = sync_library(str(tmp_path), allow_paid_conversions=True)
+    assert ran["converted"] == 1
+    assert ran["held_convert_count"] == 0

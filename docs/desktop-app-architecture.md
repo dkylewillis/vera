@@ -229,8 +229,14 @@ archive:
 
 A library is a managed folder. Adding one creates `.vera/` and syncs sources
 into `.vera/archives/`. The watcher ignores events under `.vera/` so VERA's
-own writes do not loop. Source changes debounce into `library_sync`, and the
-same sync runs when a watch starts and every 10 minutes. A mass-delete report
+own writes do not loop. Source changes debounce into `library_sync` about a
+second later. Opening the app waits a few seconds, then runs the same sync,
+and it runs again every 10 minutes. Those automatic passes convert small local
+batches. A batch of more than 20 files, or one that would call a paid API,
+is left unconverted and reported as `held_convert_count` with
+`held_conversion_reason` of `large_batch` or `paid_api`. Convert and Check
+for changes run the sync without that limit. A pass that does not change
+archives or the index does not refresh the folder listing. A mass-delete report
 asks in the main process before archives move to `.vera/trash/`.
 
 A fresh persistent index is used automatically for Search and Chat. The document
@@ -316,11 +322,11 @@ for the new archive, including warnings stored as `ingest_warnings`. The footer 
 **Convert with options…** opens the Convert view prefilled with the target
 instead. The Convert view shows the target and the Convert button.
 Saving checkboxes, the **Embedding model** dropdown (the summary shows the model
-label when it differs from `DEFAULT_EMBEDDING_MODEL`), the **Reader** dropdown
+label when it differs from `DEFAULT_EMBEDDING_MODEL`), the **Ingest pipeline** dropdown
 (only when more than one installed pipeline accepts PDFs; `pipelineSelectOptions`
 drops non-PDF pipelines such as `markdown`, and `pipelineForRun` falls back to a
 PDF pipeline and its saved options if a Markdown reconvert left `markdown`
-selected), descriptor options, OCR languages, and the convert log sit under a
+selected), descriptor options (MiniLM **Device** is included only when that runtime has a GPU), OCR languages, and the convert log sit under a
 collapsed **Options** section. When the target's library uses a different model than
 the one selected (`embeddingModelsMatch` compares convert specs with stored
 model names), Convert shows a warning with a one-click switch. The desktop
@@ -476,7 +482,7 @@ overwrite must be selected explicitly. PDF conversion uses selective
 PyMuPDF/Tesseract OCR (via `vera-ingest-pymupdf`) for image-based low-text
 pages, with English language data bundled into
 that package and the packaged sidecar. Pipelines from a separate Python
-environment (for example external `plansheet` for construction drawings)
+environment (for example external `vision` for LLM layout and custom metadata)
 join the list when you name them; see the plugin section below. Markdown uses the bundled `markdown`
 pipeline (no OCR). Docling (`vera[docling]`) is a Convert pipeline only
 through a separate Python environment. Conversion publishes a validated
@@ -491,7 +497,7 @@ engine determine which legacy ingest aliases are forwarded (Tesseract
 The Convert UI loads ingest descriptors through `describe_ingest_pipelines`
 and renders them with React JSON Schema Form (`InputsForm`) inside the collapsed
 **Options** section. A plugin inputs schema replaces the generated field list.
-Choosing a reader loads the one template saved for that reader in app settings.
+Choosing a pipeline loads the one template saved for that pipeline in app settings.
 With none saved, the form uses the plugin template. **Load template** and
 **Save template** read and write that JSON file and do not modify the plugin template.
 Embedding providers are listed via

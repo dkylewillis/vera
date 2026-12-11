@@ -19,6 +19,21 @@ export function embedderAsPipelineDescriptor(
   };
 }
 
+/** Blank device means CPU. A device dropdown should show that choice selected. */
+export function embedderFormValues(
+  descriptor: EmbedderDescriptor | null | undefined,
+  values: PipelineOptions,
+): PipelineOptions {
+  const device = descriptor?.fields.find((field) => field.key === 'device' && field.type === 'enum');
+  if (!device) return values;
+  if (values.device !== undefined && values.device !== '') return values;
+  const fallback = typeof device.default === 'string' && device.default
+    ? device.default
+    : device.choices?.[0]?.value;
+  if (!fallback) return values;
+  return { ...values, device: fallback };
+}
+
 export function EmbedderConfigForm({
   descriptor,
   values,
@@ -33,7 +48,7 @@ export function EmbedderConfigForm({
   return (
     <InputsForm
       schema={pluginInputsSchema(embedderAsPipelineDescriptor(descriptor))}
-      values={values}
+      values={embedderFormValues(descriptor, values)}
       disabled={disabled}
       onChange={onChange}
     />

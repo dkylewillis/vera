@@ -472,7 +472,7 @@ export function ExplorerPanel({
         className={converting ? 'pendingBadge converting' : 'pendingBadge'}
         disabled={convertLocked || syncing}
         title={syncing
-          ? `Syncing · ${files} left`
+          ? `Updating in the background · ${files} left. Search and open documents still work.`
           : converting
             ? `Converting · ${files} left`
             : convertLocked
@@ -494,7 +494,7 @@ export function ExplorerPanel({
     const syncing = pathIsSyncing(folderPath);
     const locked = convertLocked || syncing;
     const lockedTitle = syncing
-      ? 'This library is already syncing'
+      ? 'Updating in the background. Search and open documents still work.'
       : convertLocked
         ? 'Wait for conversion to finish'
         : undefined;
@@ -506,7 +506,7 @@ export function ExplorerPanel({
           title={lockedTitle ?? (pending === 0 ? 'Everything here is converted' : 'Convert new files now with your default settings')}
           onClick={() => runMenuAction(() => onConvertFolder(folderPath))}
         >
-          {syncing ? 'Syncing…' : pending > 0 ? `Convert ${pending} new file${pending === 1 ? '' : 's'}` : 'Convert'}
+          {syncing ? 'Updating…' : pending > 0 ? `Convert ${pending} new file${pending === 1 ? '' : 's'}` : 'Convert'}
         </button>
         <button
           role="menuitem"
@@ -618,7 +618,11 @@ export function ExplorerPanel({
     const convertPaths = selectedPdfs.includes(doc.path) && selectedPdfs.length > 0 ? selectedPdfs : [doc.path];
     const syncing = pathIsSyncing(doc.path);
     const locked = convertLocked || syncing;
-    const lockedTitle = syncing ? 'This library is already syncing' : convertLocked ? 'Wait for conversion to finish' : undefined;
+    const lockedTitle = syncing
+      ? 'Updating in the background. Search and open documents still work.'
+      : convertLocked
+        ? 'Wait for conversion to finish'
+        : undefined;
     return (
       <>
         <button
@@ -665,7 +669,7 @@ export function ExplorerPanel({
               title={lockedTitle ?? 'Convert now with your default settings'}
               onClick={() => runMenuAction(() => onConvertSelected(convertPaths))}
             >
-              {syncing ? 'Syncing…' : `Convert ${convertPaths.length > 1 ? `${convertPaths.length} files` : 'file'}`}
+              {syncing ? 'Updating…' : `Convert ${convertPaths.length > 1 ? `${convertPaths.length} files` : 'file'}`}
             </button>
             <button
               role="menuitem"

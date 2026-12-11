@@ -87,9 +87,10 @@ A managed library is a folder of source documents with a hidden `.vera/`
 directory. Search it like any other directory. Hits include `source_path`.
 Use `vera library status` or MCP `vera_library_status` to see pending
 changes. Do not sync from MCP; sync can move archives to trash.
-Folders can use different ingest pipelines, for example `plansheet` (external
-`vera-ingest-plansheet` package, `OPENROUTER_API_KEY`) for drawing sets:
-`vera library pipeline DIR --folder Plans --parser plansheet`, then
+Folders can use different ingest pipelines, for example `vision` (external
+`vera-ingest-vision` package, `OPENROUTER_API_KEY`) when an LLM should find
+layout features and fill custom metadata:
+`vera library pipeline DIR --folder Plans --parser vision`, then
 `vera library sync DIR`. `vera library pipeline DIR --json` lists the rules.
 A rule must name an installed pipeline; plugins installed into a folder named
 by `VERA_PLUGIN_DIRS` count, and so do pipelines from the separate Python

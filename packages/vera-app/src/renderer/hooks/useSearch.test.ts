@@ -20,7 +20,6 @@ function host(overrides: Partial<SearchHost> = {}): SearchHost {
     results: [],
     call: async () => null,
     cancelActionScope: () => undefined,
-    promptForIndexBeforeQuery: async () => false,
     loadSourceDocument: async () => undefined,
     nextSourceLoadId: () => 1,
     currentSourceLoadId: () => 1,
@@ -107,6 +106,27 @@ describe('createSearchController', () => {
     expect(setSelected).toHaveBeenCalledWith(first);
     expect(setCenterView).toHaveBeenCalledWith('search');
     expect(loadSourceDocument).toHaveBeenCalledWith('C:\\lib\\manual.vera', false, 1, { quiet: true });
+  });
+
+  it('searches a stale index without waiting for a rebuild', async () => {
+    const call = vi.fn(async () => ({ results: [] })) as SearchHost['call'];
+    const controller = createSearchController(() => host({
+      call,
+      activeIndexStatus: {
+        directory: 'C:\\lib',
+        index: 'C:\\lib\\.vera\\index',
+        exists: true,
+        fresh: false,
+        reasons: ['file changed: manual.vera'],
+      },
+    }));
+
+    await controller.searchTarget();
+
+    expect(call).toHaveBeenCalledWith(
+      expect.objectContaining({ action: SIDECAR_ACTIONS.search, path: 'C:\\lib' }),
+      'Searching',
+    );
   });
 
   it('shows the chunk view when a passage has no displayable source', async () => {

@@ -73,22 +73,25 @@ letterhead) and is still OCR'd. Genuinely blank pages and ordinary
 text pages skip OCR. Mixed PDFs can therefore use native extraction on
 ordinary pages and OCR on scanned pages in one conversion.
 
-### Construction plans (`plansheet`, external)
+### Vision pipeline (`vision`, external)
 
-CAD drawing sets are converted with the separate
-[`vera-ingest-plansheet`](https://github.com/dkylewillis/vera) package, not a
+PDFs that need an LLM to find layout features and fill custom metadata are
+converted with the separate
+[`vera-ingest-vision`](https://github.com/dkylewillis/vera-ingest-vision) package, not a
 pipeline in this repository. Install it beside `vera` (or in the desktop
-**Separate Python environment**) and pass `--parser plansheet`. It is never
-chosen from the file extension.
+**Separate Python environment**) and pass `--parser vision`. It is never
+chosen from the file extension. `--parser plansheet` is the previous name and
+still resolves to this pipeline. The construction plan set is the template
+that ships today.
 
 Convert sends each sheet to a vision model (OpenRouter by default,
 `google/gemini-3-flash-preview`). One response per page proposes regions and
 set attributes. Searchable text is the PDF text inside each box. Detail and
 view crops, descriptions, tags, and callouts such as `SEE DET 4/C-501` are
-stored on the archive. Plansheet does not apply a field list on its own.
+stored on the archive. Vision does not apply a field list on its own.
 Pass `extraction_manifest` as a JSON object or as a path to one
 (`--pipeline-option extraction_manifest=construction.json`). A JSON Schema
-inputs document is handed to the pipeline unchanged. Plansheet's construction
+inputs document is handed to the pipeline unchanged. The construction
 template is that schema: settings, plus an extract document. Document-level
 fields (development type, lot size, and the other set-wide values) are resolved
 once for the set after every page is read: a cover or index sheet wins, a quote
@@ -115,13 +118,13 @@ set `OPENROUTER_API_KEY` in the environment. The key is never a pipeline option.
 
 ```bash
 set OPENROUTER_API_KEY=...
-vera convert "plans.pdf" "plans.vera" --parser plansheet
-vera library pipeline ./library --folder "Projects/*/Plans" --parser plansheet
+vera convert "plans.pdf" "plans.vera" --parser vision
+vera library pipeline ./library --folder "Projects/*/Plans" --parser vision
 ```
 
 `pymupdf` still rejects `ocr_drawn_text`. That parser flag remains available
 to callers that pass it explicitly. Older archives with `parser_name` `plans`
-still open and search; reconvert them with `plansheet` to get regions and crops.
+still open and search; reconvert them with `vision` to get regions and crops.
 
 Legacy CLI aliases (forwarded only when the selected pipeline advertises the
 matching descriptor field):
@@ -496,7 +499,7 @@ converter initializes. The Convert UI is
 schema-driven: the sidecar
 `describe_ingest_pipelines` action supplies descriptors, and
 `InputsForm` renders them with React JSON Schema Form under
-**Reading the file**. For PyMuPDF, **OCR language**
+**Ingest pipeline**. For PyMuPDF, **OCR language**
 is a text field when the pipeline allows a custom code such as `eng+spa`.
 
 ## Storing the original source

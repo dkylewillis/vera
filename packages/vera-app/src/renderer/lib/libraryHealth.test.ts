@@ -24,7 +24,7 @@ describe('libraryHealth', () => {
       syncReport: failures,
       pendingCount: 3,
       index: { exists: false, fresh: false, reasons: [] },
-    })).state).toBe('working');
+    })).state).toBe('attention');
     expect(libraryHealth(input({ syncReport: failures, pendingCount: 3 })).state).toBe('attention');
     expect(libraryHealth(input({ pendingCount: 2 })).state).toBe('pending');
     expect(libraryHealth(input({
@@ -103,6 +103,40 @@ describe('libraryHealth', () => {
     expect(indexing.state).toBe('working');
     expect(indexing.label).toBe('Updating index…');
     expect(indexing.items.some((item) => item.kind === 'index')).toBe(false);
+  });
+
+  it('keeps Ready while a background sync runs', () => {
+    const health = libraryHealth(input({
+      syncing: true,
+      workMessage: 'Checking library 2 of 5',
+    }));
+    expect(health.state).toBe('ready');
+    expect(health.label).toBe('Ready');
+    expect(health.updatingHint).toBe('Checking library 2 of 5');
+    expect(health.title).toContain('Checking library 2 of 5');
+  });
+
+  it('shows conversions a background sync left for an explicit convert', () => {
+    const paid = libraryHealth(input({
+      syncReport: {
+        ok: true,
+        converted: 0,
+        held_convert_count: 2,
+        held_conversion_reason: 'paid_api',
+        pending_converts: ['a.pdf', 'b.pdf'],
+      },
+    }));
+    expect(paid.state).toBe('pending');
+    expect(paid.label).toBe('2 ready to convert');
+    const paidItem = paid.items.find((item) => item.kind === 'heldConversions');
+    expect(paidItem?.detail).toBe('Uses a paid API');
+    expect(paidItem?.actions).toEqual(['convertNow']);
+
+    const batch = libraryHealth(input({
+      syncReport: { ok: true, held_convert_count: 21, held_conversion_reason: 'large_batch' },
+    }));
+    expect(batch.label).toBe('21 ready to convert');
+    expect(batch.items.find((item) => item.kind === 'heldConversions')?.detail).toBe('Large batch');
   });
 
   it('checks until the first index status arrives', () => {

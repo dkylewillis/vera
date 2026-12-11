@@ -52,7 +52,7 @@ convert("manual.pdf", "manual.vera", parser="pymupdf")
   to `parse_pdf_structured` or `run_pymupdf_pipeline` (the real text layer is
   kept and only non-overlapping recognized words are added). The default
   pipeline leaves that pass off. See
-  [Construction plans](../conversion.md#construction-plans-plansheet-external).
+  [Vision pipeline](../conversion.md#vision-pipeline-vision-external).
 - Sliding-window chunking with heading detection produces searchable text and
   figure metadata. Size and overlap count `str.split()` words, not characters
   or LLM subword tokens. Runtime overlap is clamped to `chunk_size - 1`.

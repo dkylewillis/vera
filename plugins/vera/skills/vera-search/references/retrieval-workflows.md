@@ -260,7 +260,7 @@ older `manual.vera` that belongs to that source is renamed onto the new name
 and listed in `renamed_existing`. Check `malformed_existing` and replace those
 archives intentionally with `--overwrite`. Automatic conversion selectively OCRs image-based low-text
 pages via `vera-ingest-pymupdf` with bundled English language data. For construction
-drawing sets pass `--parser plansheet` (external `vera-ingest-plansheet` package,
+drawing sets pass `--parser vision` (external `vera-ingest-vision` package,
 `OPENROUTER_API_KEY`). Other
 languages require external
 Tesseract data. A PDF with no searchable chunks after OCR fails with a message

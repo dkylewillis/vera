@@ -69,8 +69,8 @@ vera get "ordinance.vera" "chunk_0001" --json
 ## Convert a scanned PDF
 
 Automatic mode uses native text where available and OCRs image-based low-text
-pages (for construction drawing sets, install the external `plansheet` plugin and add
-`--parser plansheet`; it needs `OPENROUTER_API_KEY`):
+pages (when an LLM should find layout features and fill custom metadata, install the external `vision` plugin and add
+`--parser vision`; it needs `OPENROUTER_API_KEY`; `plansheet` is the previous name):
 
 ```bash
 vera convert "scanned-manual.pdf" "scanned-manual.vera" --ocr auto --ocr-language eng

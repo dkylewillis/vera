@@ -2,6 +2,9 @@
 
 export const LIBRARY_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 
+/** Let the window paint before the first reconcile of a newly watched library. */
+export const LIBRARY_STARTUP_SYNC_DELAY_MS = 3_000;
+
 export function isManagedLibraryEvent(filename: string | Buffer | null | undefined): boolean {
   if (filename == null || filename === '') return false;
   const text = typeof filename === 'string' ? filename : filename.toString('utf8');
@@ -16,6 +19,22 @@ export function librarySyncDecision(
   if (!report || report.managed === false) return 'skip';
   if (report.needs_confirmation && !confirmed) return 'confirm';
   return 'done';
+}
+
+/** Whether a finished sync changed archives or the published index. */
+export function librarySyncTouchedLibrary(report: {
+  converted?: number;
+  moved?: number;
+  trashed?: number;
+  adopted?: number;
+  index?: { operation?: string };
+} | null | undefined): boolean {
+  if (!report) return false;
+  if ((report.converted ?? 0) > 0 || (report.moved ?? 0) > 0 || (report.trashed ?? 0) > 0 || (report.adopted ?? 0) > 0) {
+    return true;
+  }
+  const operation = report.index?.operation;
+  return operation === 'build' || operation === 'update';
 }
 
 const pausedLibraryKeys = new Set<string>();

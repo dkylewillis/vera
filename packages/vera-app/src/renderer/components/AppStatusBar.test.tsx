@@ -104,6 +104,27 @@ describe('AppStatusBar', () => {
     expect(html).toContain('appStatusCloud--here');
   });
 
+  it('keeps Ready beside a background library sync', () => {
+    const html = renderToStaticMarkup(
+      <AppStatusBar
+        tasks={[{
+          id: 'sync-1',
+          kind: 'librarySync',
+          label: 'Syncing library',
+          path: 'C:\\Manuals',
+          message: 'Checking library 40 of 106',
+          completed: 39,
+          total: 106,
+        }]}
+        onStopLibrarySync={() => undefined}
+      />,
+    );
+    expect(html).toContain('Ready');
+    expect(html).toContain('Updating in the background');
+    expect(html).toContain('Checking library 40 of 106');
+    expect(html).not.toContain('role="progressbar"');
+  });
+
   it('omits the computer when cloud agents are off', () => {
     const html = renderToStaticMarkup(<AppStatusBar tasks={[]} agentStatus={status({ cloudEnabled: false })} />);
     expect(html).toContain('Ready');

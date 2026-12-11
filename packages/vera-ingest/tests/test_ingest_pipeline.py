@@ -56,6 +56,24 @@ def test_builtin_pipeline_is_cached_and_listed():
     assert parse_ingest_pipeline_spec("pymupdf:default") == ("pymupdf", "")
 
 
+def test_plansheet_alias_resolves_to_vision_when_only_vision_is_installed():
+    def create_pipeline(variant: str = ""):
+        def ingest(source_path: str, request: IngestRequest) -> IngestResult:
+            raise AssertionError("not called")
+
+        return ingest
+
+    register_ingest_pipeline("vision", create_pipeline, replace=True)
+    register_ingest_pipeline_descriptor(
+        "vision",
+        lambda variant="": PipelineDescriptor(provider="vision", variant="", spec="vision", label="vision"),
+        replace=True,
+    )
+    assert get_ingest_pipeline("plansheet") is get_ingest_pipeline("vision")
+    assert describe_ingest_pipeline("plansheet").provider == "vision"
+    assert "plansheet" not in list_ingest_pipelines()
+
+
 def test_pymupdf_ensure_registered_works_without_entry_points(monkeypatch):
     """Frozen sidecars often lack dist-info; import-time registration must suffice."""
     monkeypatch.setattr("vera_ingest.pipeline._load_entry_point_group", lambda _group: [])

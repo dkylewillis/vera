@@ -1,10 +1,15 @@
 # Design: construction-document (plan set) ingest and enrichment
 
+The package described here shipped as `vera-ingest-vision` (provider `vision`,
+GitHub `dkylewillis/vera-ingest-vision`). `plansheet` is the previous provider
+name. The construction plan set is the template that ships today, not the
+pipeline's name. The notes below keep the original design wording.
+
 | | |
 |---|---|
 | **Status** | External package. Convert-time VLM is required (OpenRouter). No enricher hook. |
 | **Owner** | Kyle Willis |
-| **Target packages** | external repo `vera-ingest-plansheet` (not a workspace member). VERA adds ingest `credential_env` and desktop OpenRouter env injection. |
+| **Target packages** | external repo `vera-ingest-vision` (not a workspace member). VERA adds ingest `credential_env` and desktop OpenRouter env injection. |
 | **Format impact** | None. Everything fits VERA 0.2 (chunk `metadata_json`, attachments, `archive_metadata`) |
 | **Pilot corpus** | ISE `ISE_Assets\Construction Plans`, 502 plan sets, roughly 15,000–30,000 sheets |
 

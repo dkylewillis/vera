@@ -34,7 +34,6 @@ export type SearchHost = {
   results: SearchResult[];
   call: SidecarCall;
   cancelActionScope: (scope: string) => void;
-  promptForIndexBeforeQuery: () => Promise<boolean>;
   loadSourceDocument: (
     targetPath?: string,
     activateViewer?: boolean,
@@ -136,7 +135,6 @@ export function createSearchController(getHost: () => SearchHost) {
       host.setErrorMessage('This library does not contain any VERA documents yet.');
       return;
     }
-    if (await host.promptForIndexBeforeQuery()) return;
     const report = await host.call<SearchReport>(
       buildSearchPayload({
         searchScopePath: host.searchScopePath,

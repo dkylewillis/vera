@@ -51,16 +51,23 @@ offers **Use “…”**, which closes the inner libraries and shows them inside
 new one, or **Keep both**.
 Adding or converting a library creates a managed library: a hidden `.vera/`
 folder holds mirrored archives, the collection index, and trash. VERA syncs
-it when the library is added, when files change, and about every 10 minutes.
-A sync that has files to check or convert shows in the footer status bar,
-where Stop cancels it and holds the library. File changes and the periodic
-check do not start it again until you choose Convert or Check for changes now. **Checking library N of M** means VERA is hashing
-files to see what changed. **Converting N of M** starts after that check:
-M is the number of documents this sync will convert, and it stays M until
-those documents are finished. Renames (**Moving archives**) and trash
-(**Moving to library trash**) use their own counts. The sync rebuilds the
-library index only when that index is missing or out of date. An index that
-still matches its archives is left as it is.
+it when the library is added, shortly after the app opens, when files change,
+and about every 10 minutes. Search, Chat, and opening a document use the
+library that is already published while that catch-up runs. The footer stays
+**Ready**. A routine update is a quiet **Updating in the background** note,
+with Stop, and the library chip stays on its settled state. Open **Library
+health** for the step in progress. Stop holds the library until you choose
+Convert or Check for changes now. A sync that only confirms nothing changed
+does not refresh the folder list. **Checking library N of M** in Library
+health means VERA is hashing files to see what changed. **Converting N of M**
+starts after that check: M is the number of documents this sync will convert,
+and it stays M until those documents are finished. Renames (**Moving archives**)
+and trash (**Moving to library trash**) use their own counts. The sync rebuilds
+the library index only when that index is missing or out of date. An index that
+still matches its archives is left as it is. A background sync converts a small
+batch of local files on its own. A batch of more than 20 files, or a conversion
+that would call a paid API, waits in Library health as **N ready to convert**
+until you choose **Convert now**.
 A large disappearance asks before archives are moved to trash. Right-click a
 library for **Library trash…**, and a converted document for **Share
 archive…**, which copies that one `.vera` file out. Sibling `.vera` files
@@ -276,7 +283,7 @@ sync the library: new and changed files convert into `.vera/archives` with the
 library's own settings, and the library index updates afterward. Office lock
 files (`~$…`) that Excel, Word, or PowerPoint leave beside an open document
 are ignored. While that library is already syncing, Convert stays locked
-and reads **Syncing…** instead of starting a second pass. Stop in the status
+and reads **Updating…**. Search and open documents still work. Stop in the status
 bar cancels the sync. After it finishes, Convert reports anything still
 pending. In other folders that already have archives,
 Explorer's Convert uses their embedding model so the folder stays searchable
@@ -302,22 +309,22 @@ and offers to switch back. Everything else lives under a collapsed
 **Include subfolders**, and **Keep a copy of the original file inside the .vera**.
 **Embedding model** is the dropdown (the section header names the model when it
 isn't the default). That model builds the vectors Search uses;
-it does not read the page and it is not the Chat model. **Reading the file**
-has the **Reader** dropdown for PDFs (shown only when more than one PDF pipeline
+it does not read the page and it is not the Chat model. **Ingest pipeline**
+has the pipeline dropdown for PDFs (shown only when more than one PDF pipeline
 is installed; Markdown always uses the `markdown` pipeline), pipeline settings,
-OCR languages, and **Open convert log**. Reader settings and extract fields are one form. When the plugin publishes a JSON Schema inputs document, React JSON Schema Form renders that document, including Settings and the extract field cards. Other readers get a JSON Schema built from the fields they advertise, rendered by the same form.
+OCR languages, and **Open convert log**. Pipeline settings and extract fields are one form. When the plugin publishes a JSON Schema inputs document, React JSON Schema Form renders that document, including Settings and the extract field cards. Other pipelines get a JSON Schema built from the fields they advertise, rendered by the same form.
 
 Desktop conversions default to the PyMuPDF ingest pipeline (Markdown uses the
 bundled `markdown` pipeline) and the bundled, offline
 Local semantic (MiniLM) model (`sentence-transformers:all-MiniLM-L6-v2`), labeled **Standard** in the
-**Options → Embedding model** dropdown. **Fast** (`hashing`) converts faster but only matches
+**Options → Embedding model** dropdown. **Device** appears under that model only when MiniLM can use a GPU on this computer, as a CPU or GPU choice. Otherwise conversion stays on CPU and Device is left out of the form. **Batch size** is always there for MiniLM and only changes how many pieces are embedded at once. **Fast** (`hashing`) converts faster but only matches
 shared words; OpenAI presets need an API key. Settings saved before MiniLM
 became the default keep their model. The CLI `vera convert` default is still hashing.
-The dropdown also accepts a custom `provider:model-id`. Chunking, OCR, and plansheet inputs are schema-driven:
+The dropdown also accepts a custom `provider:model-id`. Chunking, OCR, and vision inputs are schema-driven:
 the sidecar `describe_ingest_pipelines` action supplies descriptors, and
-`InputsForm` renders them with React JSON Schema Form under **Reading the file**.
-A plugin that publishes an inputs schema, such as plansheet, is rendered from that schema.
-Choosing a reader loads the one template saved for it on this computer. With
+`InputsForm` renders them with React JSON Schema Form under **Ingest pipeline**.
+A plugin that publishes an inputs schema, such as vision, is rendered from that schema.
+Choosing a pipeline loads the one template saved for it on this computer. With
 none saved, the form uses the plugin's own template. **Load template** and
 **Save template** open that JSON file. Saving does not change the plugin template.
 These settings are independent of the Chat
@@ -501,23 +508,25 @@ sidecar connection.
 Collection indexes are persistent: the app checks their freshness when a
 library is activated but does not rebuild them automatically. Activating a
 folder only sets the Search and Chat scope; the corpus opens on the first
-query. A fresh index makes that first search fast. If an index is missing or
-stale, the first Search or Chat prompts you to build or update it; choose
-**Don&apos;t ask again** to keep using recursive search without future prompts for
-that library. Right-click a folder and choose **Build index** or **Update
-index** to start immediately without that dialog; the status chip and footer show
-progress. Use **Inspect** in the Info view only when you need library
+query. A fresh index makes that first search fast. Search and Chat run
+against the published index immediately, including when that index is stale
+or a background sync is still catching up. Right-click a folder and choose **Build index** or **Update
+index** to refresh it; the status chip and footer show
+progress for that request. Use **Inspect** in the Info view only when you need library
 metrics or to revalidate every archive; that operation can take substantially
 longer for large libraries. Inspection runs on a sidecar worker and the footer
 reports completed and total archives, the current filename, cumulative chunks,
 and skipped files. Its request-scoped status clears on either success or
 failure, independently of simultaneous indexing or conversion activity.
 
-After a build or update starts, indexing runs in the background. The
-library status chip spins and reads the current step, such as **Converting 3 of 10**
-or **Updating index**. The footer shows completed archives, total archives,
-the current phase and filename, indexed chunks, and skipped-file count. It
-switches to a finalizing phase while the validated generation is published. You
+After you start a build or update, indexing runs in the background. The
+library status chip spins and reads the current step for that request, such as
+**Updating index**. A routine library sync does not take the chip off
+**Ready**; its progress stays in **Library health**, and the footer keeps
+**Ready** beside **Updating in the background**. An index build you started
+shows completed archives, total archives, the current phase and filename,
+indexed chunks, and skipped-file count in the footer. It switches to a
+finalizing phase while the validated generation is published. You
 can continue browsing and using Search or Chat while the existing index, or
 recursive fallback search, remains available. Select the chip to open
 **Library health**. Orange **Needs attention** means a sync failed, archives
@@ -633,14 +642,14 @@ app does not include, and for a provider name another pipeline already uses
 install ones you trust. The sidecar reads plugin folders from
 `VERA_PLUGIN_DIRS`, which the app sets; the CLI honors the same variable.
 Pure-Python wheels belong here. A pipeline that calls a vision API, such as
-the external `plansheet` construction-plan pipeline, does not: install it in
+the external `vision` pipeline, does not: install it in
 a **Separate Python environment** (below) and save OpenRouter under
 **Settings → AI providers** so Convert receives `OPENROUTER_API_KEY`.
 
 ### Separate Python environment
 
 A plugin wheel can only use libraries the app already ships. A pipeline that
-needs more, such as Docling or the external `plansheet` plan-sheet pipeline, runs in a Python environment you create and keep
+needs more, such as Docling or the external `vision` pipeline, runs in a Python environment you create and keep
 up to date yourself:
 
 ```bash

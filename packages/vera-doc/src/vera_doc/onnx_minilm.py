@@ -224,6 +224,19 @@ def onnxruntime_available() -> bool:
     return True
 
 
+def onnx_cuda_available() -> bool:
+    """True when this ONNX Runtime build can execute on an NVIDIA GPU."""
+    try:
+        import onnxruntime
+    except ImportError:
+        return False
+    try:
+        available = set(onnxruntime.get_available_providers())
+    except Exception:
+        return False
+    return "CUDAExecutionProvider" in available
+
+
 def tokenizers_available() -> bool:
     try:
         import tokenizers  # noqa: F401

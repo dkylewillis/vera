@@ -25,6 +25,7 @@ export type LibraryHealthItemKind =
   | 'needsConfirmation'
   | 'skippedIndex'
   | 'pendingFiles'
+  | 'heldConversions'
   | 'index';
 
 export interface LibraryHealthItem {
@@ -39,6 +40,8 @@ export interface LibraryHealth {
   state: LibraryHealthState;
   label: string;
   title: string;
+  /** Quiet catch-up phrase while the chip stays on its settled state. */
+  updatingHint?: string;
   /** Problems and pending work, in popover order. */
   items: LibraryHealthItem[];
 }
@@ -157,6 +160,16 @@ export function libraryHealth(input: LibraryHealthInput): LibraryHealth {
       actions: ['convertNow'],
     });
   }
+  const heldCount = syncReport?.held_convert_count ?? 0;
+  if (heldCount > 0) {
+    const paid = syncReport?.held_conversion_reason === 'paid_api';
+    items.push({
+      kind: 'heldConversions',
+      text: `${heldCount} ready to convert`,
+      detail: paid ? 'Uses a paid API' : 'Large batch',
+      actions: ['convertNow'],
+    });
+  }
   const indexKnown = index != null || !input.indexChecking;
   if (!indexing && indexKnown) {
     if (!index?.exists) {
@@ -179,12 +192,13 @@ export function libraryHealth(input: LibraryHealthInput): LibraryHealth {
   if (syncReport?.needs_confirmation) attentionCount += 1;
   if (skipped > 0) attentionCount += 1;
 
-  const working = Boolean(indexing || input.syncing || input.converting);
+  const working = Boolean(indexing || input.converting);
+  const backgroundSync = Boolean(input.syncing) && !working;
   const stale = Boolean(index?.exists && !index.fresh);
   let state: LibraryHealthState;
   if (working) state = 'working';
   else if (attentionCount > 0) state = 'attention';
-  else if (input.pendingCount > 0 || stale) state = 'pending';
+  else if (input.pendingCount > 0 || stale || heldCount > 0) state = 'pending';
   else if (!index?.exists && !(input.indexChecking && !index)) state = 'setup';
   else if (input.indexChecking && !index) state = 'checking';
   else state = 'ready';
@@ -194,7 +208,9 @@ export function libraryHealth(input: LibraryHealthInput): LibraryHealth {
     : state === 'attention'
       ? `Needs attention (${attentionCount})`
       : state === 'pending'
-        ? (input.pendingCount > 0 ? `${input.pendingCount} new` : 'Out of date')
+        ? (heldCount > 0 && input.pendingCount === 0
+          ? `${heldCount} ready to convert`
+          : input.pendingCount > 0 ? `${input.pendingCount} new` : 'Out of date')
         : state === 'setup'
           ? 'Not indexed'
           : state === 'checking'
@@ -204,6 +220,11 @@ export function libraryHealth(input: LibraryHealthInput): LibraryHealth {
   let title = label;
   if (state === 'attention') {
     title = `Needs attention (${attentionCount}). Select for details.`;
+  } else if (state === 'pending' && heldCount > 0 && input.pendingCount === 0) {
+    const paid = syncReport?.held_conversion_reason === 'paid_api';
+    title = paid
+      ? `${heldCount} ready to convert. Uses a paid API.`
+      : `${heldCount} ready to convert. Large batch.`;
   } else if (state === 'pending' && input.pendingCount > 0) {
     title = `${input.pendingCount} file${input.pendingCount === 1 ? '' : 's'} not searchable yet`;
     if (stale) {
@@ -223,8 +244,12 @@ export function libraryHealth(input: LibraryHealthInput): LibraryHealth {
   if (input.indexChecking && index && state !== 'working') {
     title += ' Verifying current folder state…';
   }
+  const updatingHint = backgroundSync
+    ? (input.workMessage?.trim() || 'Updating in the background')
+    : undefined;
+  if (updatingHint) title = `${title} ${updatingHint}`;
 
-  return { state, label, title, items };
+  return { state, label, title, updatingHint, items };
 }
 
 function workLabel(input: LibraryHealthInput): string {

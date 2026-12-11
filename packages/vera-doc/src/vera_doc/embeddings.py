@@ -7,7 +7,7 @@ import re
 import sys
 import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any, Protocol
@@ -17,6 +17,8 @@ import numpy as np
 from .embedder_descriptors import (
     EmbedderCapabilities,
     EmbedderDescriptor,
+    EmbedderField,
+    EmbedderFieldChoice,
     EmbedderPreflightResult,
     EmbeddingModelInfo,
     fields_from_dataclass,
@@ -29,6 +31,8 @@ from .onnx_minilm import (
     MINILM_HUB_NAME,
     OnnxMiniLMEmbedder,
     minilm_bundle_home,
+    onnx_cuda_available,
+    onnxruntime_available,
     resolve_onnx_minilm_source,
     sentence_transformers_available,
 )
@@ -125,11 +129,8 @@ class SentenceTransformersOptions(EmbedderOptions):
         metadata={
             "label": "Device",
             "description": (
-                "Optional runtime device. Bundled MiniLM uses ONNX Runtime "
-                "(cpu, or cuda when onnxruntime-gpu is installed). Other "
-                "Sentence Transformers models use a torch device. "
-                "Leave blank to use CPU. "
-                "Convert-time only — search may use the default device."
+                "Hardware used while converting. Search uses the default device. "
+                "Leave blank to use CPU."
             ),
             "allow_empty": True,
             "placeholder": "cpu",
@@ -342,6 +343,88 @@ def _hashing_descriptor() -> EmbedderDescriptor:
     )
 
 
+def _torch_module() -> Any | None:
+    """Import torch only when it is installed. Desktop MiniLM does not need it."""
+    import importlib.util
+
+    if importlib.util.find_spec("torch") is None:
+        return None
+    try:
+        import torch
+    except Exception:
+        logger.debug("torch is installed but failed to import", exc_info=True)
+        return None
+    return torch
+
+
+def _torch_cuda_available() -> bool:
+    torch = _torch_module()
+    if torch is None:
+        return False
+    try:
+        return bool(torch.cuda.is_available())
+    except Exception:
+        return False
+
+
+def _torch_mps_available() -> bool:
+    torch = _torch_module()
+    if torch is None:
+        return False
+    try:
+        mps = getattr(getattr(torch, "backends", None), "mps", None)
+        return bool(mps is not None and mps.is_available())
+    except Exception:
+        return False
+
+
+def minilm_runtime_device_choices() -> tuple[tuple[str, str], ...]:
+    """Devices bundled MiniLM can use on this computer.
+
+    A single CPU entry means Convert should not show a device control.
+    When the ONNX graph is the MiniLM runtime, only ONNX devices are listed
+    so a CUDA or MPS choice cannot point at hardware that runtime ignores.
+    """
+    choices: list[tuple[str, str]] = [("cpu", "CPU")]
+    if (
+        resolve_onnx_minilm_source(BUNDLED_MINILM_MODEL_ID) is not None
+        and onnxruntime_available()
+    ):
+        if onnx_cuda_available():
+            choices.append(("cuda", "NVIDIA GPU"))
+        return tuple(choices)
+    if _torch_cuda_available():
+        choices.append(("cuda", "NVIDIA GPU"))
+    if _torch_mps_available():
+        choices.append(("mps", "Apple GPU"))
+    return tuple(choices)
+
+
+def _sentence_transformer_gui_fields() -> tuple[EmbedderField, ...]:
+    """Descriptor fields for Convert. Device is a choice only when a GPU exists."""
+    choices = minilm_runtime_device_choices()
+    fields: list[EmbedderField] = []
+    for item in fields_from_dataclass(SentenceTransformersOptions):
+        if item.key != "device":
+            fields.append(item)
+            continue
+        if len(choices) < 2:
+            continue
+        fields.append(
+            replace(
+                item,
+                type="enum",
+                description="Hardware used while converting. Search uses the default device.",
+                choices=tuple(
+                    EmbedderFieldChoice(value, label) for value, label in choices
+                ),
+                default="cpu",
+                placeholder=None,
+            )
+        )
+    return tuple(fields)
+
+
 def _sentence_transformers_descriptor() -> EmbedderDescriptor:
     return EmbedderDescriptor(
         provider="sentence-transformers",
@@ -364,12 +447,12 @@ def _sentence_transformers_descriptor() -> EmbedderDescriptor:
             configurable_dimension=False,
             supports_model_listing=True,
         ),
-        fields=fields_from_dataclass(SentenceTransformersOptions),
+        fields=_sentence_transformer_gui_fields(),
         notes=(
             "MiniLM uses a VERA-exported ONNX graph (vera-doc[onnx]) with SHA256-pinned "
             "weights in the Windows installer. Other model ids need vera-doc[ml] "
             "(sentence-transformers) and may fetch from the Hub. "
-            "device and batch_size are convert-time options; search uses defaults.",
+            "batch_size is a convert-time option; search uses the default.",
         ),
     )
 

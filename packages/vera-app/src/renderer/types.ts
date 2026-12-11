@@ -204,6 +204,9 @@ export interface LibrarySyncReport {
     notes?: string[];
   }[];
   adoptable?: string[];
+  pending_converts?: string[];
+  held_conversion_reason?: 'paid_api' | 'large_batch' | null;
+  held_convert_count?: number;
   inside_library?: boolean;
   library_root?: string | null;
 }

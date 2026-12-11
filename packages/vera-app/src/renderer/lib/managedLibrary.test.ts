@@ -107,16 +107,16 @@ describe('prepareManagedLibrary', () => {
       inits.push(payload);
       return { ok: true, result: { library_id: 'abc' } as T };
     };
-    const plansheet = { vlm_model: 'google/gemini-3-flash-preview', vlm_fallback_model: 'qwen/qwen2.5-vl-72b-instruct' };
+    const vision = { vlm_model: 'google/gemini-3-flash-preview', vlm_fallback_model: 'qwen/qwen2.5-vl-72b-instruct' };
     await prepareManagedLibrary('C:\\plans', request, {
-      pipelineConfigs: { plansheet },
+      pipelineConfigs: { vision },
       askPdfPipeline: async () => ({
-        parser: 'plansheet',
+        parser: 'vision',
         rules: [{ folder: 'Old', parser: 'pymupdf' }],
       }),
     });
     expect(inits[0].pipeline_rules).toEqual([
-      { folder: '', parser: 'plansheet', pipeline_options: plansheet },
+      { folder: '', parser: 'vision', pipeline_options: vision },
       { folder: 'Old', parser: 'pymupdf' },
     ]);
   });

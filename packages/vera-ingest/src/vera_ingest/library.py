@@ -109,6 +109,83 @@ def _convert_settings(manifest: Mapping[str, Any]) -> Mapping[str, Any]:
     return settings if isinstance(settings, dict) else {}
 
 
+def _parser_requires_api_key(parser: str) -> bool:
+    try:
+        return bool(describe_ingest_pipeline(parser).capabilities.requires_api_key)
+    except Exception:
+        return False
+
+
+def _model_requires_api_key(model: str) -> bool:
+    try:
+        from vera_doc.embeddings import describe_embedder, parse_model_spec
+
+        provider, _model_id = parse_model_spec(model or "hashing")
+        return bool(describe_embedder(provider).capabilities.requires_api_key)
+    except Exception:
+        return False
+
+
+def _conversions_to_hold(
+    plan: Mapping[str, Any],
+    *,
+    allow_paid_conversions: bool,
+    max_auto_converts: int | None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Return convert steps a background sync should leave for the user.
+
+    A batch over ``max_auto_converts`` is held together. Otherwise each step
+    that needs a paid pipeline or the library's paid embedder is held on its own.
+    """
+    converts = [
+        step
+        for step in plan.get("converts") or []
+        if isinstance(step, dict) and step.get("action") == "convert" and not step.get("error")
+    ]
+    if max_auto_converts is not None and len(converts) > max_auto_converts:
+        return converts, "large_batch"
+    if allow_paid_conversions or not converts:
+        return [], None
+    manifest = plan.get("manifest") if isinstance(plan.get("manifest"), Mapping) else {}
+    settings = _convert_settings(manifest)
+    embedder_paid = _model_requires_api_key(str(settings.get("model") or "hashing"))
+    held = [
+        step
+        for step in converts
+        if embedder_paid or _parser_requires_api_key(str(step.get("parser") or ""))
+    ]
+    if held:
+        return held, "paid_api"
+    return [], None
+
+
+def _record_held_conversions(
+    report: dict[str, Any],
+    held: list[dict[str, Any]],
+    reason: str | None,
+) -> None:
+    report["pending_converts"] = [str(step.get("source") or "") for step in held]
+    report["held_conversion_reason"] = reason
+    report["held_convert_count"] = len(held)
+
+
+def _without_held_conversions(
+    plan: dict[str, Any],
+    *,
+    allow_paid_conversions: bool,
+    max_auto_converts: int | None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    held, reason = _conversions_to_hold(
+        plan,
+        allow_paid_conversions=allow_paid_conversions,
+        max_auto_converts=max_auto_converts,
+    )
+    if held:
+        held_ids = {id(step) for step in held}
+        plan["converts"] = [step for step in plan["converts"] if id(step) not in held_ids]
+    return held, reason
+
+
 def _rule_segments(folder: str) -> tuple[str, ...]:
     return tuple(part for part in folder.replace("\\", "/").split("/") if part and part != ".")
 
@@ -1149,6 +1226,8 @@ def sync_library(
     progress: Progress | None = None,
     cancel: Any | None = None,
     require: bool = True,
+    allow_paid_conversions: bool = True,
+    max_auto_converts: int | None = None,
 ) -> dict[str, Any]:
     """Reconcile ``.vera/archives`` with the source documents in ``directory``."""
     requested = Path(directory).expanduser().resolve()
@@ -1201,7 +1280,12 @@ def sync_library(
             report["needs_confirmation"] = True
             report["error"] = str(exc)
             return report
-        return _apply_plan(
+        held, held_reason = _without_held_conversions(
+            plan,
+            allow_paid_conversions=allow_paid_conversions,
+            max_auto_converts=max_auto_converts,
+        )
+        report = _apply_plan(
             root,
             plan,
             dry_run=True,
@@ -1209,6 +1293,8 @@ def sync_library(
             cancel=cancel,
             progress=progress,
         )
+        _record_held_conversions(report, held, held_reason)
+        return report
 
     try:
         lock = sync_lock(root)
@@ -1242,6 +1328,11 @@ def sync_library(
             report["error"] = str(exc)
             report["adopted"] = len(adopted)
             return report
+        held, held_reason = _without_held_conversions(
+            plan,
+            allow_paid_conversions=allow_paid_conversions,
+            max_auto_converts=max_auto_converts,
+        )
         report = _apply_plan(
             root,
             plan,
@@ -1250,6 +1341,7 @@ def sync_library(
             cancel=cancel,
             progress=progress,
         )
+        _record_held_conversions(report, held, held_reason)
         report["adopted"] = len(adopted)
         if adopt_errors:
             report["errors"] = [*adopt_errors, *report["errors"]]

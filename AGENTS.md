@@ -34,7 +34,7 @@ vera library sync ./library --json
 vera library status ./library --json
 
 # Per-folder pipelines in a managed library (drawing sets vs. regular PDFs)
-vera library pipeline ./library --folder "Projects/*/Plans" --parser plansheet --json
+vera library pipeline ./library --folder "Projects/*/Plans" --parser vision --json
 vera library pipeline ./library --json
 
 # Include figure/table metadata near each result
@@ -84,8 +84,8 @@ vera convert notes.html notes.vera --json
 vera convert scan.pdf scan.vera --parser docling --json
 vera convert scan.pdf scan.vera --parser docling --pipeline-option pdf_backend=pypdfium2 --json
 
-# Construction drawing sets (external vera-ingest-plansheet plugin; requires OPENROUTER_API_KEY)
-vera convert plans.pdf plans.vera --parser plansheet --json
+# LLM layout and custom metadata (external vera-ingest-vision plugin; requires OPENROUTER_API_KEY)
+vera convert plans.pdf plans.vera --parser vision --json
 
 # Provider-owned embedder options (hashing dimension; OpenAI batch_size)
 vera convert manual.pdf --model hashing --embedder-option dimension=256 --json

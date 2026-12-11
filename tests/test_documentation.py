@@ -231,7 +231,7 @@ def test_documented_cli_examples_parse():
         ],
         ["index", "update", "library", "--json"],
         ["index", "status", "library", "--json"],
-        ["library", "pipeline", "./library/Plans", "--parser", "plansheet", "--json"],
+        ["library", "pipeline", "./library/Plans", "--parser", "vision", "--json"],
         [
             "library",
             "pipeline",
@@ -239,7 +239,7 @@ def test_documented_cli_examples_parse():
             "--folder",
             "Projects/*/Plans",
             "--parser",
-            "plansheet",
+            "vision",
             "--json",
         ],
         ["library", "pipeline", "./library/Plans", "--clear", "--json"],
@@ -1495,6 +1495,7 @@ def test_desktop_pro_and_minilm_default_are_documented():
 
     assert "Local semantic (MiniLM)" in desktop
     assert "sentence-transformers:all-MiniLM-L6-v2" in desktop
+    assert "appears under that model only when MiniLM can use a GPU" in desktop
     assert "CLI `vera convert`" in desktop
     assert "default is still hashing" in desktop
     assert "VERA Pro" in desktop
@@ -1542,9 +1543,9 @@ def test_ingest_plugins_and_the_plans_plugin_are_documented():
         assert "VERA_PLUGIN_DIRS" in text
     for name in ("plugins_list", "plugin_install", "plugin_remove", "vera:request"):
         assert name in architecture
-    assert "--parser plansheet" in conversion
-    assert "--parser plansheet" in libraries
-    assert "vera-ingest-plansheet" in conversion
+    assert "--parser vision" in conversion
+    assert "--parser vision" in libraries
+    assert "vera-ingest-vision" in conversion
     assert "OPENROUTER_API_KEY" in conversion
     assert "preflight_ingest_pipeline" in conversion
     assert "credential_env" in creating

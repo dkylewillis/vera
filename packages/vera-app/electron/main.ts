@@ -16,11 +16,13 @@ import type {
 } from '../src/shared/contracts.js';
 import { IPC_CHANNELS, SIDECAR_ACTIONS, type FolderPickPurpose } from '../src/shared/protocol.js';
 import {
+  LIBRARY_STARTUP_SYNC_DELAY_MS,
   LIBRARY_SYNC_INTERVAL_MS,
   claimLibrarySync,
   isManagedLibraryEvent,
   librarySyncDecision,
   librarySyncIsPaused,
+  librarySyncTouchedLibrary,
   pauseLibrarySync,
   resumeLibrarySync,
   type LibrarySyncAbort,
@@ -46,7 +48,7 @@ import {
 } from '../src/shared/pro.js';
 import { ServiceManager, type ServiceStatus } from './service-manager.js';
 import { listFolderEntries } from './folder-listing.js';
-import { plansheetRulesToUpdate, type LibraryPipelineRule } from './library-model-settings.js';
+import { visionRulesToUpdate, type LibraryPipelineRule } from './library-model-settings.js';
 import { folderEntryType, sourceOpenDialogExtensions } from '../src/shared/source-types.js';
 import { veraArchivePathFromArgs } from './file-open.js';
 import { type JsonLineEvent } from './json-line-process.js';
@@ -1057,7 +1059,7 @@ function readSettings(): AppSettings {
       agent_service: normalizeAgentServiceSettings(raw.agent_service),
       layout_lab_dir: typeof raw.layout_lab_dir === 'string' ? raw.layout_lab_dir.trim() : '',
     };
-    return withRuntime(merged);
+    return withRuntime(migrateVisionPipeline(merged));
   } catch {
     return withRuntime({ ...DEFAULT_SETTINGS });
   }
@@ -1095,6 +1097,7 @@ function writeSettings(settings: AppSettings): AppSettings {
     layout_lab_dir: layoutLabDir,
   };
   // Settings autosave can race Pro sign-in and drop vera_pro while the key remains.
+  sanitized = migrateVisionPipeline(sanitized);
   if (hasProKey()) sanitized = ensureProProviderPresent(sanitized);
   const target = settingsPath();
   const temp = `${target}.tmp`;
@@ -1724,6 +1727,8 @@ const librarySyncAbort: LibrarySyncAbort = {
   },
 };
 let librarySyncTimer: NodeJS.Timeout | null = null;
+/** Background syncs leave paid APIs and large batches for an explicit Convert. */
+const BACKGROUND_MAX_AUTO_CONVERTS = 20;
 /** Another process holds the library's sync lock; try again once it has likely finished. */
 const LIBRARY_BUSY_RETRY_MS = 30_000;
 
@@ -1760,7 +1765,12 @@ function publishLibrarySyncProgress(folderPath: string, requestId: string, event
   }
 }
 
-type LibrarySyncOptions = { onEvent?: (event: JsonLineEvent) => void; requestId?: string };
+type LibrarySyncOptions = {
+  onEvent?: (event: JsonLineEvent) => void;
+  requestId?: string;
+  /** Watcher, timer, and startup reconciles. Explicit Convert and Check for changes stay unconstrained. */
+  background?: boolean;
+};
 
 /**
  * Background syncs skip a library that is already syncing. A sync the user
@@ -1807,9 +1817,23 @@ function abortLibrarySync(requestId: string): boolean {
   return found;
 }
 
-async function applySavedPlansheetOptions(folderPath: string): Promise<void> {
-  const config = readSettings().ingest_pipeline_configs.plansheet;
-  if (!config || !Object.keys(config).length) return;
+function migrateVisionPipeline(settings: AppSettings): AppSettings {
+  const configs = { ...settings.ingest_pipeline_configs };
+  if (configs.plansheet) {
+    configs.vision = { ...(configs.plansheet), ...(configs.vision || {}) };
+    delete configs.plansheet;
+  }
+  return {
+    ...settings,
+    ingest_pipeline: settings.ingest_pipeline === 'plansheet' ? 'vision' : settings.ingest_pipeline,
+    ingest_pipeline_configs: configs,
+  };
+}
+
+async function applySavedVisionOptions(folderPath: string): Promise<void> {
+  const savedSettings = readSettings();
+  const config = savedSettings.ingest_pipeline_configs.vision
+    || savedSettings.ingest_pipeline_configs.plansheet;
   try {
     const listed = await sidecar.request({
       action: SIDECAR_ACTIONS.libraryPipelines,
@@ -1818,24 +1842,24 @@ async function applySavedPlansheetOptions(folderPath: string): Promise<void> {
     const result = listed.ok && listed.result && typeof listed.result === 'object'
       ? listed.result as { rules?: LibraryPipelineRule[] }
       : null;
-    for (const update of plansheetRulesToUpdate(result?.rules || [], config)) {
+    for (const update of visionRulesToUpdate(result?.rules || [], config)) {
       const saved = await sidecar.request({
         action: SIDECAR_ACTIONS.librarySetPipeline,
         path: folderPath,
         folder: update.folder,
-        parser: 'plansheet',
+        parser: 'vision',
         pipeline_options: update.pipeline_options,
       });
       if (!saved.ok) {
         logSidecarMessage(
           'vera',
-          `Could not save plansheet model settings for ${folderPath}: ${saved.error || 'library update failed'}`,
+          `Could not save vision model settings for ${folderPath}: ${saved.error || 'library update failed'}`,
         );
       }
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'library update failed';
-    logSidecarMessage('vera', `Could not save plansheet model settings for ${folderPath}: ${message}`);
+    logSidecarMessage('vera', `Could not save vision model settings for ${folderPath}: ${message}`);
   }
 }
 
@@ -1845,7 +1869,7 @@ async function syncLibraryOnce(
 ): Promise<LibrarySyncReport | null> {
   const requestId = options.requestId;
   try {
-    await applySavedPlansheetOptions(folderPath);
+    if (!options.background) await applySavedVisionOptions(folderPath);
     let confirmed = false;
     let report: LibrarySyncReport | null = null;
     for (;;) {
@@ -1854,6 +1878,9 @@ async function syncLibraryOnce(
         path: folderPath,
         confirm_deletes: confirmed,
         require: false,
+        ...(options.background
+          ? { allow_paid_conversions: false, max_auto_converts: BACKGROUND_MAX_AUTO_CONVERTS }
+          : {}),
       }, (event) => {
         options.onEvent?.(event);
         if (event.event === 'library_progress') publishLibrarySyncProgress(folderPath, requestId, event);
@@ -1876,8 +1903,10 @@ async function syncLibraryOnce(
       confirmed = true;
     }
     publishLibrarySync(folderPath, report, requestId);
-    if (report?.busy) scheduleLibrarySync(folderPath, LIBRARY_BUSY_RETRY_MS);
-    else if (report && report.managed !== false) scheduleFolderChanged(folderPath);
+    if (report?.busy) scheduleLibrarySync(folderPath, LIBRARY_BUSY_RETRY_MS, Boolean(options.background));
+    else if (report && report.managed !== false && librarySyncTouchedLibrary(report)) {
+      scheduleFolderChanged(folderPath);
+    }
     return report;
   } catch {
     const report = { ok: false, error: 'Library sync failed' };
@@ -1886,14 +1915,14 @@ async function syncLibraryOnce(
   }
 }
 
-function scheduleLibrarySync(folderPath: string, delayMs = 1000): void {
+function scheduleLibrarySync(folderPath: string, delayMs = 1000, background = true): void {
   const key = folderWatcherKey(folderPath);
   if (librarySyncIsPaused(key)) return;
   const existing = librarySyncTimers.get(key);
   if (existing) clearTimeout(existing);
   librarySyncTimers.set(key, setTimeout(() => {
     librarySyncTimers.delete(key);
-    void runLibrarySync(folderPath);
+    void runLibrarySync(folderPath, { background });
   }, delayMs));
 }
 
@@ -1902,7 +1931,7 @@ function ensureLibrarySyncTimer(): void {
   librarySyncTimer = setInterval(() => {
     for (const entry of folderWatchers.values()) {
       if (librarySyncIsPaused(folderWatcherKey(entry.path))) continue;
-      void runLibrarySync(entry.path);
+      void runLibrarySync(entry.path, { background: true });
     }
   }, LIBRARY_SYNC_INTERVAL_MS);
 }
@@ -1956,7 +1985,7 @@ function setWatchedFolders(paths: string[]): void {
         folderWatchers.delete(key);
       });
       folderWatchers.set(key, { path: folderPath, watcher });
-      void runLibrarySync(folderPath);
+      scheduleLibrarySync(folderPath, LIBRARY_STARTUP_SYNC_DELAY_MS);
     } catch {
       // The folder may have been removed or become inaccessible between listing and watching.
     }

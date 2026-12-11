@@ -32,6 +32,9 @@ _DESCRIPTOR_CACHE: dict[tuple[str, str], PipelineDescriptor] = {}
 _LOAD_ERRORS: list[str] = []
 _ENTRY_POINTS_LOADED = False
 _DEFAULT_VARIANTS = {"docling": "hybrid"}
+# Retired provider ids. Resolved only when that old name is not installed and the
+# replacement is. `--parser plansheet` keeps working after the vision rename.
+_LEGACY_PROVIDERS = {"plansheet": "vision"}
 # Providers a host never runs in this process. Host configuration: it survives
 # reset_ingest_pipeline_registry, and a local factory stays registered beside it.
 _EXTERNAL_PREFERRED: set[str] = set()
@@ -150,6 +153,20 @@ def _external_pipeline(offer: _ExternalProvider, variant: str) -> IngestPipeline
         )
 
     return runs_elsewhere
+
+
+def _canonical_provider(provider: str) -> str:
+    """Map a retired provider onto its replacement. Caller holds the registry lock."""
+    record = _PROVIDERS.get(provider)
+    if record is not None and record.installed:
+        return provider
+    renamed = _LEGACY_PROVIDERS.get(provider)
+    if renamed is None:
+        return provider
+    renamed_record = _PROVIDERS.get(renamed)
+    if renamed_record is not None and renamed_record.installed:
+        return renamed
+    return provider
 
 
 def _normalize_provider(provider: str) -> str:
@@ -393,6 +410,7 @@ def external_pipeline_python(spec: str | None) -> str | None:
     provider, _variant = parse_ingest_pipeline_spec(spec)
     _ensure_entry_points_loaded()
     with _REGISTRY_LOCK:
+        provider = _canonical_provider(provider)
         record = _PROVIDERS.get(provider)
         if record is None or not _runs_external(provider, record) or record.external is None:
             return None
@@ -425,8 +443,9 @@ def get_ingest_pipeline(spec: str = "pymupdf") -> IngestPipeline:
     """
     provider, variant = parse_ingest_pipeline_spec(spec)
     _ensure_entry_points_loaded()
-    cache_key = (provider, variant)
     with _REGISTRY_LOCK:
+        provider = _canonical_provider(provider)
+        cache_key = (provider, variant)
         cached = _PIPELINE_CACHE.get(cache_key)
         if cached is not None:
             return cached
@@ -459,8 +478,9 @@ def describe_ingest_pipeline(spec: str = "pymupdf") -> PipelineDescriptor:
     """Return metadata for an installed pipeline without instantiating it."""
     provider, variant = parse_ingest_pipeline_spec(spec)
     _ensure_entry_points_loaded()
-    cache_key = (provider, variant)
     with _REGISTRY_LOCK:
+        provider = _canonical_provider(provider)
+        cache_key = (provider, variant)
         cached = _DESCRIPTOR_CACHE.get(cache_key)
         if cached is not None:
             return cached

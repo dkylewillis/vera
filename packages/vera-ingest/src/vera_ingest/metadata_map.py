@@ -68,12 +68,15 @@ def _cards_for_archive(archive: Path, metadata: dict[str, Any]) -> dict[str, Any
                             return field_cards_document(validate_extraction_manifest(item))
                         except ValueError:
                             break
-    if str(metadata.get("parser_name") or "") == "plansheet" or extraction_id == "construction":
-        try:
-            from vera_ingest_plansheet.manifest import metadata_map_document
-        except ImportError:
-            return {"fields": []}
-        return metadata_map_document(None)
+    parser_name = str(metadata.get("parser_name") or "")
+    if parser_name in {"vision", "plansheet"} or extraction_id == "construction":
+        for module_name in ("vera_ingest_vision.manifest", "vera_ingest_plansheet.manifest"):
+            try:
+                module = __import__(module_name, fromlist=["metadata_map_document"])
+            except ImportError:
+                continue
+            return module.metadata_map_document(None)
+        return {"fields": []}
     return {"fields": []}
 
 

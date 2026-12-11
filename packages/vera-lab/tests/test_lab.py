@@ -323,7 +323,7 @@ def test_key_schema_splits_format_convert_and_pipeline():
             "archive_metadata": "{}",
         },
         archive_metadata={
-            "parser_name": "plansheet",
+            "parser_name": "vision",
             "parser_version": "0.2.0",
             "source_file_name": "site.pdf",
             "company": "GRID",
@@ -347,10 +347,10 @@ def test_key_schema_splits_format_convert_and_pipeline():
     )
     assert "archive_metadata" not in schema["format_keys"]
     assert schema["format_keys"]["format_version"] == "0.2"
-    assert schema["convert_keys"]["parser_name"] == "plansheet"
+    assert schema["convert_keys"]["parser_name"] == "vision"
     assert schema["convert_keys"]["ocr"]["ocr_engine"] == "tesseract"
     assert schema["caller_keys"] == {"company": "GRID"}
-    assert schema["pipeline"]["name"] == "plansheet"
+    assert schema["pipeline"]["name"] == "vision"
     assert schema["base_chunk_keys"] == ["page_end", "page_start", "regions"]
     assert "kind" in schema["region_keys"]
     by_key = {item["key"]: item for item in schema["pipeline"]["keys"]}

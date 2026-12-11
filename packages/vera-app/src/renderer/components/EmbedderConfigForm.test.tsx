@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { EmbedderDescriptor } from '../../shared/contracts';
-import { EmbedderConfigForm, embedderAsPipelineDescriptor } from './EmbedderConfigForm';
+import { EmbedderConfigForm, embedderAsPipelineDescriptor, embedderFormValues } from './EmbedderConfigForm';
 
 const openaiDescriptor: EmbedderDescriptor = {
   provider: 'openai',
@@ -54,5 +54,39 @@ describe('EmbedderConfigForm', () => {
       />,
     );
     expect(html).toContain('Batch size');
+  });
+
+  it('renders device as a CPU or GPU choice and treats a blank as CPU', () => {
+    const descriptor: EmbedderDescriptor = {
+      provider: 'sentence-transformers',
+      label: 'MiniLM',
+      description: 'Local',
+      installed: true,
+      fields: [
+        {
+          key: 'device',
+          label: 'Device',
+          type: 'enum',
+          default: 'cpu',
+          description: 'Hardware used while converting. Search uses the default device.',
+          choices: [
+            { value: 'cpu', label: 'CPU' },
+            { value: 'cuda', label: 'NVIDIA GPU' },
+          ],
+        },
+      ],
+    };
+    expect(embedderFormValues(descriptor, { device: '' })).toEqual({ device: 'cpu' });
+    const html = renderToStaticMarkup(
+      <EmbedderConfigForm
+        descriptor={descriptor}
+        values={{ device: '' }}
+        onChange={() => undefined}
+      />,
+    );
+    expect(html).toContain('<select');
+    expect(html).toContain('CPU');
+    expect(html).toContain('NVIDIA GPU');
+    expect(html).not.toContain('ONNX');
   });
 });

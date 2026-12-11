@@ -8,7 +8,7 @@ OpenAI embeddings.
 The Convert view is schema-driven: the sidecar `describe_ingest_pipelines`
 action returns pipeline descriptors, and `InputsForm` renders them with React
 JSON Schema Form. A plugin that publishes an inputs schema is rendered from
-that document. Choosing a reader loads the one template saved for it, or the
+that document. Choosing a pipeline loads the one template saved for it, or the
 plugin template when none is saved. **Load template** and **Save template**
 read and write that JSON file without changing the plugin template. Source-run and packaged builds use one sidecar
 interpreter with PyMuPDF, hashing, Local semantic (MiniLM) via ONNX

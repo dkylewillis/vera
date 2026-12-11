@@ -34,6 +34,7 @@ from vera_doc.onnx_minilm import (
     mean_pool,
     pad_encodings,
     resolve_onnx_minilm_source,
+    onnx_cuda_available,
     sentence_transformers_available,
 )
 
@@ -62,6 +63,17 @@ def _onnx_snapshot() -> Path | None:
 
 
 class TestOnnxSnapshotDetection:
+    def test_cuda_requires_the_cuda_execution_provider(self, monkeypatch):
+        ort = pytest.importorskip("onnxruntime")
+        monkeypatch.setattr(ort, "get_available_providers", lambda: ["CPUExecutionProvider"])
+        assert onnx_cuda_available() is False
+        monkeypatch.setattr(
+            ort,
+            "get_available_providers",
+            lambda: ["CUDAExecutionProvider", "CPUExecutionProvider"],
+        )
+        assert onnx_cuda_available() is True
+
     def test_rejects_incomplete_snapshot(self, tmp_path):
         empty = tmp_path / "empty"
         empty.mkdir()

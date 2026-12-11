@@ -16,6 +16,7 @@ from vera_doc.embeddings import (
     clear_embedder_cache,
     cosine_similarity,
     describe_embedder,
+    minilm_runtime_device_choices,
     deserialize_vector,
     get_embedder,
     list_embedder_load_errors,
@@ -182,11 +183,66 @@ class TestGetEmbedder:
         assert hashing.defaults()["dimension"] == 384
         assert hashing.always_fields()[0].key == "dimension"
         st = describe_embedder("sentence-transformers")
-        assert {item.key for item in st.convert_fields()} == {"device", "batch_size"}
+        assert "batch_size" in {item.key for item in st.convert_fields()}
+        device = next((item for item in st.fields if item.key == "device"), None)
+        if len(minilm_runtime_device_choices()) < 2:
+            assert device is None
+        else:
+            assert device is not None
+            assert device.type == "enum"
         descriptors = list_embedding_provider_descriptors()
         providers = {item.provider for item in descriptors}
         assert "hashing" in providers
         assert "sentence-transformers" in providers
+
+    def test_device_choice_is_hidden_when_only_cpu_is_available(self, monkeypatch):
+        monkeypatch.setattr(
+            "vera_doc.embeddings.minilm_runtime_device_choices",
+            lambda: (("cpu", "CPU"),),
+        )
+        st = describe_embedder("sentence-transformers")
+        assert "device" not in st.field_keys()
+        assert "batch_size" in st.field_keys()
+
+    def test_device_choice_lists_gpus_this_runtime_can_use(self, monkeypatch):
+        monkeypatch.setattr(
+            "vera_doc.embeddings.minilm_runtime_device_choices",
+            lambda: (("cpu", "CPU"), ("cuda", "NVIDIA GPU")),
+        )
+        st = describe_embedder("sentence-transformers")
+        device = next(item for item in st.fields if item.key == "device")
+        assert device.type == "enum"
+        assert device.scope == "convert"
+        assert device.default == "cpu"
+        assert [(choice.value, choice.label) for choice in device.choices] == [
+            ("cpu", "CPU"),
+            ("cuda", "NVIDIA GPU"),
+        ]
+        assert "ONNX" not in device.description
+
+    def test_minilm_device_choices_follow_the_runtime_that_will_run(self, monkeypatch):
+        monkeypatch.setattr(
+            "vera_doc.embeddings.resolve_onnx_minilm_source",
+            lambda model_id="": object(),
+        )
+        monkeypatch.setattr("vera_doc.embeddings.onnxruntime_available", lambda: True)
+        monkeypatch.setattr("vera_doc.embeddings.onnx_cuda_available", lambda: False)
+        monkeypatch.setattr("vera_doc.embeddings._torch_cuda_available", lambda: True)
+        monkeypatch.setattr("vera_doc.embeddings._torch_mps_available", lambda: True)
+        assert minilm_runtime_device_choices() == (("cpu", "CPU"),)
+
+        monkeypatch.setattr("vera_doc.embeddings.onnx_cuda_available", lambda: True)
+        assert minilm_runtime_device_choices() == (("cpu", "CPU"), ("cuda", "NVIDIA GPU"))
+
+        monkeypatch.setattr("vera_doc.embeddings.resolve_onnx_minilm_source", lambda model_id="": None)
+        monkeypatch.setattr("vera_doc.embeddings._torch_cuda_available", lambda: False)
+        assert minilm_runtime_device_choices() == (("cpu", "CPU"), ("mps", "Apple GPU"))
+
+    def test_device_option_stays_free_text_for_callers(self):
+        from vera_doc.embeddings import SentenceTransformersOptions
+
+        assert SentenceTransformersOptions.from_mapping({}).device == ""
+        assert SentenceTransformersOptions.from_mapping({"device": "cuda:0"}).device == "cuda:0"
 
     def test_list_embedding_models_and_preflight(self, monkeypatch):
         models = list_embedding_models("hashing")

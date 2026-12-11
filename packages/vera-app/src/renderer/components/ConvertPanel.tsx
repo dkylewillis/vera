@@ -435,16 +435,16 @@ export function ConvertPanel({
         />
         </section>
         <section className="convertOptionGroup">
-          <span className="fieldLabel">Reading the file</span>
+          <span className="fieldLabel">Ingest pipeline</span>
           <p className="sideMuted">
-            How each page is split into searchable pieces. Reports use the PDF reader.
+            How each page is split into searchable pieces. Reports use the PDF pipeline.
             Construction drawings use a vision model, which sends sheet images to that provider.
           </p>
         {showPipelineSelect ? (
           <>
             <label className="field">
-              <span>Reader</span>
               <select
+                aria-label="Ingest pipeline"
                 value={
                   pipelineOptionsForSelect.some((option) => option.value === ingestPipeline)
                     ? ingestPipeline

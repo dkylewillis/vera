@@ -152,13 +152,10 @@ export function useWorkspaceFolders(options: UseWorkspaceFoldersOptions): {
       readSavedActiveLibraryPath(),
       libraryPathsRef.current,
     );
-    const restore = restoreActive
-      ? Promise.resolve(optionsRef.current.onOpenLibrary(restoreActive))
-      : Promise.resolve();
-    const refresh = Promise.all(
-      refreshPaths.map((folderPath) => optionsRef.current.refreshIndexStatus(folderPath)),
-    );
-    await Promise.all([restore, refresh]);
+    for (const folderPath of refreshPaths) {
+      void optionsRef.current.refreshIndexStatus(folderPath);
+    }
+    if (restoreActive) await optionsRef.current.onOpenLibrary(restoreActive);
   }
 
   const folderPathsKey = folders.map((folder) => folder.path).join('\n');

@@ -46,8 +46,8 @@ Options:
 - `--parser PARSER` (omitted: choose from the file extension — PDF → `pymupdf`,
   Markdown → `markdown`, DOCX/PPTX/XLSX/HTML → `docling` when
   `vera[docling]` is installed; accepts `provider[:variant]` specs such as
-  `docling` / `docling:hybrid`, or `plansheet` for construction drawing sets
-  (external `vera-ingest-plansheet` plugin, `OPENROUTER_API_KEY`, never chosen by extension); unknown
+  `docling` / `docling:hybrid`, or `vision` for LLM layout and custom metadata
+  (external `vera-ingest-vision` plugin, `OPENROUTER_API_KEY`, never chosen by extension; `plansheet` is the previous name); unknown
   providers exit with an error; the 0.3.x Windows installer does not include
   Docling). Set `VERA_PIPELINE_PYTHON` to a virtual environment folder or
   Python executable that has `vera` and another pipeline installed to use
@@ -68,7 +68,7 @@ Options:
   `--ocr-language` Tesseract data from a curated, checksum-verified registry
   into a local cache instead of failing — see `vera ocr-languages`)
 - `--pipeline-option KEY=VALUE` (repeatable; provider-owned options that
-  override compatibility aliases for the same key). For plansheet,
+  override compatibility aliases for the same key). For vision,
   `extraction_manifest` may be a path to a saved JSON config.
 - `--embedder-option KEY=VALUE` (repeatable; provider-owned embedding options
   forwarded to the selected embedding provider)
@@ -320,6 +320,9 @@ files, move renamed archives, and trash archives whose sources are gone.
 `--dry-run` plans without writing. A missing folder, or a disappearance of
 more than 20% of archives and more than 5 files, sets `needs_confirmation`
 until `--confirm-deletes`. `--reconvert` rebuilds unchanged sources too.
+The JSON report includes `held_convert_count`, `held_conversion_reason`, and
+`pending_converts`. This command leaves them empty; the desktop app's
+background sync fills them when a batch is large or would call a paid API.
 
 ## `vera library pipeline DIRECTORY`
 

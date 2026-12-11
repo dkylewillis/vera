@@ -134,6 +134,12 @@ def library_set_pipeline(request: Request) -> dict[str, Any]:
     )
 
 
+def _optional_int(value: Any) -> int | None:
+    if value is None or value is False:
+        return None
+    return int(value)
+
+
 def library_sync(
     request: Request, write_event: WriteEvent | None = None, cancel: Any | None = None
 ) -> dict[str, Any]:
@@ -149,6 +155,8 @@ def library_sync(
         progress=report_progress,
         cancel=cancel,
         require=bool(request.get("require", False)),
+        allow_paid_conversions=bool(request.get("allow_paid_conversions", True)),
+        max_auto_converts=_optional_int(request.get("max_auto_converts")),
     )
 
 

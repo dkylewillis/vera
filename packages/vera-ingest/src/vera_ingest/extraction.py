@@ -335,7 +335,7 @@ def _card_scope(scope: str) -> str:
 def field_cards_document(manifest: ExtractionManifest | Mapping[str, Any]) -> dict[str, Any]:
     """Field cards stored on each archive as ``archive_metadata["metadata_map"]``.
 
-    The shape matches a plansheet field card: name, kind, scope, embed, and hint.
+    The shape matches a vision field card: name, kind, scope, embed, and hint.
     ``set`` and ``parent`` scopes are stored as ``document``.
     """
     if isinstance(manifest, ExtractionManifest):

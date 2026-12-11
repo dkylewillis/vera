@@ -379,8 +379,8 @@ are missing, so Convert shows the install hint instead of a plugin load error.
   the shared extraction editor for any plugin that accepts
   `pipeline_options["extraction_manifest"]`. `extraction_templates`
   (`ExtractionTemplate` tuple on `PipelineDescriptor`) is the shipped form and
-  its starting values. Desktop keeps one saved template per reader and loads
-  it when that reader is selected. **Load template** and **Save template**
+  its starting values. Desktop keeps one saved template per pipeline and loads
+  it when that pipeline is selected. **Load template** and **Save template**
   read and write that JSON file. The shipped template is not modified.
   To support one-page preview through `vera_ingest.preview_ingest_extraction`,
   attach a `preview_extraction(source_path, *, page_number=1, manifest=None, pipeline_options=None)`
@@ -459,8 +459,8 @@ its own provider name. Pipelines that need a hosted API advertise
 `capabilities.requires_api_key` and `capabilities.credential_env` (an
 environment variable name, never a field on `Options`). Desktop Convert calls
 `preflight_ingest_pipeline` and injects saved provider keys into that
-variable. The construction plan-sheet pipeline `plansheet` is the external
-`vera-ingest-plansheet` package: it requires `OPENROUTER_API_KEY` and runs
+variable. The vision pipeline `vision` is the external
+`vera-ingest-vision` package: it requires `OPENROUTER_API_KEY` and runs
 from a **Separate Python environment**, not from **Install from file**.
 
 The CLI reads the same layout from `VERA_PLUGIN_DIRS` (plugin roots separated

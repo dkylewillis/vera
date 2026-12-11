@@ -47,9 +47,9 @@ keeps using `.vera-index/` and the commands above.
 ### Choose a pipeline per folder
 
 A library can convert different folders with different pipelines. For
-example, use the external `plansheet` pipeline (see
-[Construction plans](conversion.md#construction-plans-plansheet-external)) for
-drawing sets and the regular `pymupdf` pipeline for reports and specs. Folder
+example, use the external `vision` pipeline (see
+[Vision pipeline](conversion.md#vision-pipeline-vision-external)) when an LLM
+should find layout features and fill custom metadata, and the regular `pymupdf` pipeline for reports and specs. Folder
 rules live in `.vera/library.json` under `convert.pipeline_rules`, so every
 sync uses them. A rule must name an installed pipeline:
 
@@ -61,7 +61,7 @@ differs. With no config selected, no field list is applied automatically,
 and existing archives are not reconverted for that reason alone.
 
 ```bash
-vera library pipeline ./library --folder "Projects/*/Plans" --parser plansheet
+vera library pipeline ./library --folder "Projects/*/Plans" --parser vision
 vera library pipeline ./library --folder Projects/Tower/Plans/Details --parser pymupdf
 vera library pipeline ./library --json
 vera library pipeline ./library --folder Projects/Tower/Plans/Details --clear
@@ -78,7 +78,7 @@ Rules follow these rules:
 - A folder keeps one rule per file type. Setting a PDF pipeline on a folder
   replaces that folder's earlier PDF rule but leaves a Markdown rule alone.
   `--clear` removes all of the folder's rules.
-- A rule applies only to files its pipeline reads. A `plansheet` rule
+- A rule applies only to files its pipeline reads. A `vision` rule
   changes PDFs, but Markdown and Office files in that folder keep their usual
   pipeline.
 - Files no rule covers use the library's `--parser` from `vera library init`.

@@ -93,7 +93,8 @@ def build_parser() -> argparse.ArgumentParser:
             "(omitted: choose from the file extension; PDF -> pymupdf, "
             "Markdown -> markdown, DOCX/PPTX/XLSX/HTML -> docling when "
             "vera-ingest-docling is installed; optional docling or docling:hybrid; "
-            "plansheet for construction drawing sets when the vera-ingest-plansheet plugin is installed). "
+            "vision for LLM layout and custom metadata when the vera-ingest-vision plugin is installed; "
+            "plansheet is the previous name for vision). "
             "Unknown providers exit with an error."
         ),
     )

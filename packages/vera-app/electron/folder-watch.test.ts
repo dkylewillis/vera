@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  LIBRARY_STARTUP_SYNC_DELAY_MS,
   claimLibrarySync,
   isManagedLibraryEvent,
   librarySyncDecision,
   librarySyncIsPaused,
+  librarySyncTouchedLibrary,
   pauseLibrarySync,
   resumeLibrarySync,
   type LibrarySyncClaim,
@@ -31,6 +33,29 @@ describe('librarySyncDecision', () => {
     expect(librarySyncDecision({ managed: true, needs_confirmation: true }, false)).toBe('confirm');
     expect(librarySyncDecision({ managed: true, needs_confirmation: true }, true)).toBe('done');
     expect(librarySyncDecision({ managed: true, needs_confirmation: false }, false)).toBe('done');
+  });
+});
+
+describe('librarySyncTouchedLibrary', () => {
+  it('stays quiet when a sync only confirmed the library is current', () => {
+    expect(librarySyncTouchedLibrary(null)).toBe(false);
+    expect(librarySyncTouchedLibrary({ converted: 0, moved: 0, trashed: 0, adopted: 0 })).toBe(false);
+    expect(librarySyncTouchedLibrary({ index: { operation: undefined } })).toBe(false);
+  });
+
+  it('refreshes the folder after archives or the index change', () => {
+    expect(librarySyncTouchedLibrary({ converted: 1 })).toBe(true);
+    expect(librarySyncTouchedLibrary({ moved: 1 })).toBe(true);
+    expect(librarySyncTouchedLibrary({ trashed: 2 })).toBe(true);
+    expect(librarySyncTouchedLibrary({ adopted: 1 })).toBe(true);
+    expect(librarySyncTouchedLibrary({ index: { operation: 'update' } })).toBe(true);
+    expect(librarySyncTouchedLibrary({ index: { operation: 'build' } })).toBe(true);
+  });
+});
+
+describe('startup sync delay', () => {
+  it('waits for the window before the first reconcile', () => {
+    expect(LIBRARY_STARTUP_SYNC_DELAY_MS).toBeGreaterThan(0);
   });
 });
 

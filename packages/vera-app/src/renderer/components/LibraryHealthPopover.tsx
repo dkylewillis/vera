@@ -74,6 +74,7 @@ const SECTIONS: { title: string; kinds: LibraryHealthItemKind[] }[] = [
   { title: 'Needs confirmation', kinds: ['needsConfirmation'] },
   { title: 'Skipped while indexing', kinds: ['skippedIndex'] },
   { title: 'Not searchable yet', kinds: ['pendingFiles'] },
+  { title: 'Ready to convert', kinds: ['heldConversions'] },
   { title: 'Index', kinds: ['index'] },
 ];
 
@@ -144,6 +145,9 @@ export function LibraryHealthPopover({
         <div className="libraryHealthTitle">Library health</div>
         {health.state === 'working' ? (
           <p className="libraryHealthStatus">{health.label}</p>
+        ) : null}
+        {health.updatingHint ? (
+          <p className="libraryHealthStatus">{health.updatingHint}</p>
         ) : null}
         {health.items.length === 0 && health.state !== 'working' ? (
           <p className="libraryHealthEmpty">{health.title}</p>

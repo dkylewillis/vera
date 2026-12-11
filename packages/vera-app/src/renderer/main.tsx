@@ -274,7 +274,6 @@ function App() {
     value: string,
     options?: { asLibrary?: boolean; preserveLibrary?: boolean },
   ) => Promise<void>>(async () => undefined);
-  const promptForIndexBeforeQueryRef = useRef<() => Promise<boolean>>(async () => false);
   const invalidateSourceLoadRef = useRef<() => void>(() => undefined);
   const refreshIndexStatusRef = useRef<(
     folderPath: string,
@@ -607,7 +606,6 @@ function App() {
     results,
     call,
     cancelActionScope,
-    promptForIndexBeforeQuery: () => promptForIndexBeforeQueryRef.current(),
     loadSourceDocument: source.loadSourceDocument,
     nextSourceLoadId: source.nextLoadId,
     currentSourceLoadId: source.currentLoadId,
@@ -817,32 +815,12 @@ function App() {
     return `${value.exists}:${value.fresh}:${value.reasons.join('|')}`;
   }
 
-  function presentIndexPrompt(folderPath: string, value: LibraryIndexStatus) {
-    if (value.fresh || indexingFolders[folderPath]) return;
-    const key = indexStateKey(value);
-    if (suppressedIndexPrompts.current.has(folderPath) || dismissedIndexStates.current.get(folderPath) === key) return;
-    setIndexRecursive(value.exists ? Boolean(value.recursive) : true);
-    setIndexExcludes(value.excludes?.join('\n') ?? '');
-    setSuppressIndexPrompt(suppressedIndexPrompts.current.has(folderPath));
-    setIndexReport(null);
-    setIndexPrompt({ path: folderPath, status: value });
-  }
-
   function persistSuppressedIndexPrompts() {
     try {
       localStorage.setItem('vera.suppressedIndexPrompts', JSON.stringify([...suppressedIndexPrompts.current]));
     } catch {
       // Prompt preferences are a convenience and may be unavailable in restricted storage.
     }
-  }
-
-  async function promptForIndexBeforeQuery(): Promise<boolean> {
-    if (!activeLibraryPath || selectedFiles.length > 0) return false;
-    const value = activeIndexStatus ?? await refreshIndexStatus(activeLibraryPath);
-    if (!value || value.fresh || suppressedIndexPrompts.current.has(activeLibraryPath)) return false;
-    if (indexPrompt || dismissedIndexStates.current.get(activeLibraryPath) === indexStateKey(value)) return false;
-    presentIndexPrompt(activeLibraryPath, value);
-    return true;
   }
 
   async function refreshIndexStatus(folderPath: string, verifyHashes = false): Promise<LibraryIndexStatus | null> {
@@ -1190,8 +1168,7 @@ function App() {
       } else {
         setInspect(null);
       }
-      // Activation only sets search scope. Corpus open happens on first Search/Ask.
-      // Querying a library with a missing or stale index prompts for an index then.
+      // Activation only sets search scope. Search and Chat use the published index immediately.
       void refreshIndexStatus(value);
       return;
     }
@@ -1213,7 +1190,6 @@ function App() {
 
   openLibraryRef.current = (folderPath) => openTargetPath(folderPath, { asLibrary: true });
   openTargetPathRef.current = openTargetPath;
-  promptForIndexBeforeQueryRef.current = promptForIndexBeforeQuery;
   invalidateSourceLoadRef.current = source.invalidateLoad;
   refreshIndexStatusRef.current = refreshIndexStatus;
 
@@ -1614,7 +1590,6 @@ function App() {
       setSettingsOpen(true);
       return;
     }
-    if (await promptForIndexBeforeQuery()) return;
     const modelOptions = provider.model_options?.[model] ?? {};
     const llm: Record<string, unknown> = {
       provider: provider.provider,

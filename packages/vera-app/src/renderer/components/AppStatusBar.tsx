@@ -75,9 +75,11 @@ export function AppStatusBar({
 }: AppStatusBarProps) {
   // User-initiated work should be visible immediately instead of appearing
   // only after older background jobs leave the limited footer.
-  const visibleTasks = tasks.slice(-MAX_VISIBLE_TASKS).reverse();
-  const hiddenTaskCount = Math.max(0, tasks.length - visibleTasks.length);
-  const hasActivity = tasks.length > 0 || Boolean(busyFolderPath);
+  const foregroundTasks = tasks.filter((task) => task.kind !== 'librarySync');
+  const backgroundSyncs = tasks.filter((task) => task.kind === 'librarySync');
+  const visibleTasks = foregroundTasks.slice(-MAX_VISIBLE_TASKS).reverse();
+  const hiddenTaskCount = Math.max(0, foregroundTasks.length - visibleTasks.length);
+  const hasForeground = foregroundTasks.length > 0 || Boolean(busyFolderPath);
   const cloudComputer = cloudComputerIndicator(agentStatus);
 
   return (
@@ -125,18 +127,6 @@ export function AppStatusBar({
                 <Square size={9} fill="currentColor" aria-hidden="true" />
               </button>
             ) : null}
-            {task.kind === 'librarySync' && onStopLibrarySync ? (
-              <button
-                type="button"
-                className="appStatusAction"
-                onClick={() => onStopLibrarySync(task.id)}
-                disabled={task.message === 'Stopping…'}
-                title="Stop. This library stays paused until you convert or check for changes."
-                aria-label="Stop library sync"
-              >
-                <Square size={9} fill="currentColor" aria-hidden="true" />
-              </button>
-            ) : null}
           </span>
         );
       })}
@@ -151,7 +141,24 @@ export function AppStatusBar({
           <span className="appStatusText">Refreshing folder · {itemName(busyFolderPath)}</span>
         </span>
       ) : null}
-      {!hasActivity ? (
+      {backgroundSyncs.map((task) => (
+        <span className="appStatusItem appStatusItem--quiet" key={task.id} title={task.message || task.path}>
+          <span className="appStatusText">Updating in the background</span>
+          {onStopLibrarySync ? (
+            <button
+              type="button"
+              className="appStatusAction"
+              onClick={() => onStopLibrarySync(task.id)}
+              disabled={task.message === 'Stopping…'}
+              title="Stop. This library stays paused until you convert or check for changes. Search and open documents still work."
+              aria-label="Stop library sync"
+            >
+              <Square size={9} fill="currentColor" aria-hidden="true" />
+            </button>
+          ) : null}
+        </span>
+      ))}
+      {!hasForeground ? (
         <span className="appStatusItem appStatusItem--idle">
           <CheckCircle2 size={12} aria-hidden="true" />
           <span>Ready</span>

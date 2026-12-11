@@ -19,15 +19,15 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
   and the activity list folds citations that share it under one heading.
   Citations without it stay single rows.
 - Desktop Convert renders plugin inputs with React JSON Schema Form. A
-  plugin that publishes an inputs schema, including plansheet settings and
+  plugin that publishes an inputs schema, including vision settings and
   extract field cards, is drawn from that schema.
   advertise `extraction_supported`, `extraction_regions_supported`,
   `extraction_preview_supported`, and optional `extraction_templates` on
   `PipelineDescriptor`, plus a `preview_extraction` hook for
   `preview_ingest_extraction`. Plansheet uses this path with no automatic
   default and advertises its `construction` template (`project_type`, `city`,
-  `  lot_acres`, `building_sqft`, all `embed` false). Choosing a reader loads
-  that reader's saved template when one exists, and otherwise the plugin
+  `  lot_acres`, `building_sqft`, all `embed` false). Choosing a pipeline loads
+  that pipeline's saved template when one exists, and otherwise the plugin
   template. **Load template** and **Save template** read and write that one
   JSON file. The plugin template is left unchanged. `--where` accepts
   `field.gte` and `field.lte` for numeric
@@ -67,8 +67,8 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
   `credential_env`. Desktop Convert calls `preflight_ingest_pipeline` and
   copies a personal AI-provider key (for example OpenRouter) into that
   environment variable for the sidecar. Construction drawing sets use the
-  external `vera-ingest-plansheet` package (`--parser plansheet`,
-  `OPENROUTER_API_KEY`), not a package in this repository.
+  external `vera-ingest-vision` package (`--parser vision`,
+  `OPENROUTER_API_KEY`), not a package in this repository. `plansheet` is the previous name.
 - Desktop **Settings → Plugins** installs pure-Python ingest pipeline wheels
   (`py3-none-any`, `vera.ingest_pipelines` entry point) into the packaged app,
   lists them with any import error, and removes them. Plugins unpack into
@@ -93,6 +93,8 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ### Changed
 
+- The external vision ingest plugin is `vera-ingest-vision` (`--parser vision`). It uses an LLM to find layout features and fill custom metadata. `plansheet` remains an alias for saved library rules and older archives. The construction plan set stays the template that ships today.
+- Desktop Convert shows MiniLM **Device** only when this computer can run that model on a GPU, and then as a CPU or GPU choice. A CPU-only install leaves the control out and keeps using the CPU. The CLI still accepts `--embedder-option device=`.
 - Loose archives beside a source keep the source file name. `vera convert manual.pdf` writes `manual.pdf.vera`, so a Word file and a PDF with the same stem no longer collide. An older `manual.vera` whose stored source name matches, or whose hash matches when that name is missing, is renamed onto the new path and reported in `renamed_existing`. An explicit output path is unchanged.
 - Desktop **Agent access** is three steps: choose folders, answer
   **Where does your AI run?**, and connect. **In the cloud** (ChatGPT, Claude, Grok on

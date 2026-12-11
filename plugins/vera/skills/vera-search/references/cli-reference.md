@@ -25,8 +25,9 @@ console entry point is `vera`; `python -m vera_cli` invokes the same parser.
   point: `pip install` them beside `vera`, or unpack a pure-Python wheel into
   a folder `<root>/<name>/` and list `<root>` in `VERA_PLUGIN_DIRS`
   (separated by the OS path separator). The desktop app installs wheels that
-  way from **Settings → Plugins**. Construction drawing sets use the external
-  `vera-ingest-plansheet` package (`--parser plansheet`, `OPENROUTER_API_KEY`)
+  way from **Settings → Plugins**. LLM layout and custom metadata use the external
+  `vera-ingest-vision` package (`--parser vision`, `OPENROUTER_API_KEY`;
+  `plansheet` is the previous name)
   in a separate Python environment (`VERA_PIPELINE_PYTHON`), not a wheel in
   this repository.
 - `VERA_PIPELINE_PYTHON` names a separate Python environment (a virtual
@@ -124,7 +125,7 @@ Options:
   strings (they are not passed through `float()`). Typed `from_mapping`
   validation then checks each key, so `ocr_download=1` is usable.
   Explicit `--pipeline-option` values always override compatibility aliases
-  for the same key. For plansheet, `extraction_manifest` may be a path to a
+  for the same key. For vision, `extraction_manifest` may be a path to a
   saved JSON config.
 - `--embedder-option KEY=VALUE` is repeatable. Sets provider-owned
   `embedder_options` entries (for example `--embedder-option batch_size=64`
@@ -151,9 +152,9 @@ Each pipeline owns typed defaults and validation. Advertised integer
 `dimension` 8–4096). PyMuPDF defaults:
 `chunk_size=500` whitespace-split words, `overlap=75` words, `ocr_mode=auto`,
 `ocr_language=eng`, `ocr_dpi=300`, `ocr_download=false`. PyMuPDF has no
-variants; `pymupdf:plans` exits 1. `--parser plansheet` (construction drawing
-sets, from the external `vera-ingest-plansheet` package; requires
-`OPENROUTER_API_KEY`; never chosen by extension) sends each sheet to a vision
+variants; `pymupdf:plans` exits 1. `--parser vision` (LLM layout and custom
+metadata, from the external `vera-ingest-vision` package; requires
+`OPENROUTER_API_KEY`; never chosen by extension; `plansheet` is the previous name) sends each page to a vision
 model and stores PDF text inside the returned regions. Plain `pymupdf` rejects `ocr_drawn_text`. Markdown defaults:
 `chunk_size=500` words, `overlap=75` words (OCR keys are ignored so a mixed
 PDF+Markdown directory convert can reuse one `pipeline_options` bag). Docling defaults:
@@ -737,7 +738,11 @@ retention in `library.json` (default 30 days). `--dry-run` reports the plan.
 If the folder is unreachable, or more than 20% of archives and more than 5
 files are missing, the report sets `needs_confirmation` and nothing is
 trashed until `--confirm-deletes`. `--reconvert` rebuilds archives whose
-sources are unchanged. Exit 1 when `failed` is non-zero.
+sources are unchanged. The report includes `held_convert_count` (`0`),
+`held_conversion_reason` (`null`), and `pending_converts` (`[]`). Desktop
+background sync can set a non-zero count when a batch is larger than 20 files
+or would call a paid API; this command does not apply that limit. Exit 1 when
+`failed` is non-zero.
 
 ### `vera library pipeline DIRECTORY`
 
