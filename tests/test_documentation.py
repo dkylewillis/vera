@@ -1322,8 +1322,12 @@ def test_packaged_account_config_is_not_rewritten():
         encoding="utf-8"
     )
     assert "does not write it again" in getting_started
-    assert "An empty `VERA_PRO_RELAY_URL` does" in getting_started
-    assert "not fail the release" in getting_started
+    assert "or `VERA_PRO_RELAY_URL` is missing" in getting_started
+    writer = (ROOT / "packages" / "vera-app" / "scripts" / "write-pro-cloud.cjs").read_text(
+        encoding="utf-8"
+    )
+    gate = writer.split("includes('--require')", 1)[1].split("module.exports", 1)[0]
+    assert "missingProCloudKeys" in gate
     assert "Another checkout needs its own repo-root `.env`" in getting_started
     assert "regenerating" in changelog
     assert "pro-cloud.json" in changelog

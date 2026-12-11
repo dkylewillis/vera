@@ -27,6 +27,12 @@ describe('packaged VERA Pro config', () => {
       supabaseAnonKey: 'anon',
       relayUrl: '',
     })).toEqual([]);
+    expect(missingProCloudKeys({
+      siteUrl: 'https://veradoc.si',
+      supabaseUrl: 'https://project.supabase.co',
+      supabaseAnonKey: 'anon',
+      relayUrl: '',
+    })).toEqual(['VERA_PRO_RELAY_URL']);
   });
 
   it('writes the account variables into pro-cloud.json', () => {
