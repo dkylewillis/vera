@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 640" width="1040" height="640" role="img" aria-label="Vertical cascade drill-down of the VERA system prompt structure">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#d4dce6"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#94a3b8"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .title { fill: #f8fafc; font-size: 16px; font-weight: 600; text-anchor: middle; }
+      .subtitle { fill: #94a3b8; font-size: 11.5px; font-weight: 400; text-anchor: middle; }
+      .panel { fill: #10141b; stroke: #cbd5e1; stroke-width: 1.5; }
+      .panel-dashed { fill: #10141b; stroke: #94a3b8; stroke-width: 1.3; stroke-dasharray: 6 5; }
+      .pill { fill: #0a0c10; }
+      .panel-title { fill: #f8fafc; font-size: 12.5px; font-weight: 600; text-anchor: middle; }
+      .bar-title { fill: #f8fafc; font-size: 13px; font-weight: 600; }
+      .bar-sub { fill: #cbd5e1; font-size: 11px; font-weight: 400; }
+      .step-num { fill: #f8fafc; font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .src-box { fill: #141923; stroke: #475569; stroke-width: 1.1; }
+      .src-title { fill: #e2e8f0; font-size: 10.5px; font-weight: 600; text-anchor: middle; }
+      .src-sub { fill: #94a3b8; font-size: 10px; font-weight: 400; text-anchor: middle; }
+      .spine { fill: none; stroke: #d4dce6; stroke-width: 1.4; }
+      .feed { fill: none; stroke: #94a3b8; stroke-width: 1.1; stroke-dasharray: 3 3; }
+      .bar-blue { fill: #111c2d; stroke: #3b82f6; stroke-width: 1.5; }
+      .bar-orange { fill: #241610; stroke: #ea580c; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .bar-amber { fill: #231b0e; stroke: #f59e0b; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .bar-amber-solid { fill: #231b0e; stroke: #f59e0b; stroke-width: 1.5; }
+      .bar-green { fill: #122114; stroke: #76b900; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    </style>
+  </defs>
+
+  <!-- Dark canvas -->
+  <rect x="0" y="0" width="1040" height="640" rx="12" fill="#0a0c10"/>
+
+  <!-- Header -->
+  <text x="520" y="32" class="title">System Prompt — Layered Cascade</text>
+  <text x="520" y="51" class="subtitle">Top-to-bottom sections assembled per chat turn (solid = always included, dashed = conditional)</text>
+
+  <!-- Primary system message container -->
+  <rect x="54" y="76" width="932" height="426" rx="14" class="panel"/>
+  <rect x="430" y="65" width="180" height="22" rx="4" class="pill"/>
+  <text x="520" y="80" class="panel-title">role: "system" message</text>
+
+  <!-- Layer 1: Top-level persona & mode instructions -->
+  <g>
+    <circle cx="90" cy="135" r="14" fill="#1e3a5f" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="90" y="135" class="step-num">1</text>
+    <rect x="122" y="104" width="636" height="62" rx="8" class="bar-blue"/>
+    <text x="140" y="129" class="bar-title">Top-Level Instructions &amp; Persona</text>
+    <text x="140" y="149" class="bar-sub">VERA identity, active mode framing (Ask / Research / Summarize), grounded-only stance</text>
+    <path d="M 780 135 L 760 135" class="feed" marker-end="url(#arrow-muted)"/>
+    <rect x="780" y="113" width="184" height="44" rx="6" class="src-box"/>
+    <text x="872" y="131" class="src-title">modes_builtin/*.md</text>
+    <text x="872" y="147" class="src-sub">Always (or default fallback)</text>
+  </g>
+
+  <!-- Layer 2: Retrieval & answer rules -->
+  <g>
+    <circle cx="90" cy="211" r="14" fill="#1e3a5f" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="90" y="211" class="step-num">2</text>
+    <rect x="122" y="180" width="636" height="62" rx="8" class="bar-blue"/>
+    <text x="140" y="205" class="bar-title">Search, Filter &amp; Answer Rules</text>
+    <text x="140" y="225" class="bar-sub">Query craft, quality thresholds, facet-first filtering, plain-text [C#] citations, conflict handling</text>
+    <path d="M 780 211 L 760 211" class="feed" marker-end="url(#arrow-muted)"/>
+    <rect x="780" y="189" width="184" height="44" rx="6" class="src-box"/>
+    <text x="872" y="207" class="src-title">Mode body</text>
+    <text x="872" y="223" class="src-sub">Always included</text>
+  </g>
+
+  <!-- Layer 3: Attachments instructions -->
+  <g>
+    <circle cx="90" cy="287" r="14" fill="#431d10" stroke="#ea580c" stroke-width="1.4"/>
+    <text x="90" y="287" class="step-num">3</text>
+    <rect x="122" y="256" width="636" height="62" rx="8" class="bar-orange"/>
+    <text x="140" y="281" class="bar-title">Attachments Guidance</text>
+    <text x="140" y="301" class="bar-sub">Short note on inline vs. searchable files, search_attachments, view_figure, and [A#] citation ids</text>
+    <path d="M 780 287 L 760 287" class="feed" marker-end="url(#arrow-muted)"/>
+    <rect x="780" y="265" width="184" height="44" rx="6" class="src-box"/>
+    <text x="872" y="283" class="src-title">chat.py + attachments</text>
+    <text x="872" y="299" class="src-sub">If files are attached</text>
+  </g>
+
+  <!-- Layer 4: Locked tool bindings -->
+  <g>
+    <circle cx="90" cy="363" r="14" fill="#3b2809" stroke="#f59e0b" stroke-width="1.4"/>
+    <text x="90" y="363" class="step-num">4</text>
+    <rect x="122" y="332" width="636" height="62" rx="8" class="bar-amber"/>
+    <text x="140" y="357" class="bar-title">Locked Tool Bindings</text>
+    <text x="140" y="377" class="bar-sub">Fixed tool.arg values from mode or /command frontmatter (enforced at dispatch, hidden in schema)</text>
+    <path d="M 780 363 L 760 363" class="feed" marker-end="url(#arrow-muted)"/>
+    <rect x="780" y="341" width="184" height="44" rx="6" class="src-box"/>
+    <text x="872" y="359" class="src-title">binding_note()</text>
+    <text x="872" y="375" class="src-sub">If mode / command binds</text>
+  </g>
+
+  <!-- Layer 5: Metadata map -->
+  <g>
+    <circle cx="90" cy="439" r="14" fill="#1c3314" stroke="#76b900" stroke-width="1.4"/>
+    <text x="90" y="439" class="step-num">5</text>
+    <rect x="122" y="408" width="636" height="62" rx="8" class="bar-green"/>
+    <text x="140" y="433" class="bar-title">Metadata Map &amp; Scope Context</text>
+    <text x="140" y="453" class="bar-sub">Library name, open documents, header facts, and deduped field cards with extraction hints</text>
+    <path d="M 780 439 L 760 439" class="feed" marker-end="url(#arrow-muted)"/>
+    <rect x="780" y="417" width="184" height="44" rx="6" class="src-box"/>
+    <text x="872" y="435" class="src-title">metadata_map_block()</text>
+    <text x="872" y="451" class="src-sub">If open scope has maps</text>
+  </g>
+
+  <!-- Companion container: Tool definitions & usage examples -->
+  <rect x="54" y="528" width="932" height="88" rx="14" class="panel-dashed"/>
+  <rect x="424" y="517" width="192" height="22" rx="4" class="pill"/>
+  <text x="520" y="532" class="panel-title">Companion turn payload</text>
+
+  <g>
+    <circle cx="90" cy="574" r="14" fill="#3b2809" stroke="#f59e0b" stroke-width="1.4"/>
+    <text x="90" y="574" class="step-num">6</text>
+    <rect x="122" y="546" width="636" height="56" rx="8" class="bar-amber-solid"/>
+    <text x="140" y="569" class="bar-title">Tool Definitions, Parameter Rules &amp; Usage Examples</text>
+    <text x="140" y="588" class="bar-sub">search · filter · search_attachments · view_figure · write_markdown (descriptions &amp; JSON schemas)</text>
+    <path d="M 780 574 L 760 574" class="feed" marker-end="url(#arrow-muted)"/>
+    <rect x="780" y="552" width="184" height="44" rx="6" class="src-box"/>
+    <text x="872" y="570" class="src-title">ToolTable.schemas()</text>
+    <text x="872" y="586" class="src-sub">Allowlisted &amp; budget-gated</text>
+  </g>
+
+  <!-- Vertical cascade arrows along left spine -->
+  <path d="M 90 149 L 90 195" class="spine" marker-end="url(#arrow)"/>
+  <path d="M 90 225 L 90 271" class="spine" marker-end="url(#arrow)"/>
+  <path d="M 90 301 L 90 347" class="spine" marker-end="url(#arrow)"/>
+  <path d="M 90 377 L 90 423" class="spine" marker-end="url(#arrow)"/>
+  <path d="M 90 453 L 90 558" class="spine" marker-end="url(#arrow)"/>
+</svg>

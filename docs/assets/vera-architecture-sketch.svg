@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" role="img" aria-label="Low-resolution VERA architecture sketch in nested-boxes dark-canvas style">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#d4dce6"/>
+    </marker>
+    <marker id="arrow-start" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 9 1.2 L 0 5 L 9 8.8 z" fill="#d4dce6"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .panel { fill: #10141b; stroke: #cbd5e1; stroke-width: 1.5; }
+      .panel-dashed { fill: #10141b; stroke: #94a3b8; stroke-width: 1.25; stroke-dasharray: 6 5; }
+      .panel-title { fill: #f8fafc; font-size: 14px; font-weight: 600; text-anchor: middle; }
+      .node-title { fill: #f8fafc; font-size: 12.5px; font-weight: 600; text-anchor: middle; }
+      .node-sub { fill: #94a3b8; font-size: 10.5px; font-weight: 400; text-anchor: middle; }
+      .edge { fill: none; stroke: #d4dce6; stroke-width: 1.4; }
+      .pill { fill: #0a0c10; }
+      .edge-label { fill: #e2e8f0; font-size: 10.5px; font-weight: 500; text-anchor: middle; dominant-baseline: central; }
+      .box-blue { fill: #111c2d; stroke: #3b82f6; stroke-width: 1.4; }
+      .box-amber { fill: #231b0e; stroke: #f59e0b; stroke-width: 1.4; }
+      .box-green { fill: #122114; stroke: #76b900; stroke-width: 1.4; }
+      .box-orange { fill: #241610; stroke: #ea580c; stroke-width: 1.4; }
+    </style>
+  </defs>
+
+  <!-- Dark canvas -->
+  <rect x="0" y="0" width="1120" height="620" rx="12" fill="#0a0c10"/>
+
+  <!-- Left column: User & Source Files -->
+  <g>
+    <circle cx="76" cy="152" r="34" fill="#0076d6"/>
+    <circle cx="76" cy="141" r="9.5" fill="#ffffff"/>
+    <path d="M 59 170 C 59 156 93 156 93 170 Z" fill="#ffffff"/>
+    <text x="76" y="204" class="node-title">User</text>
+  </g>
+
+  <g>
+    <rect x="46" y="472" width="60" height="60" rx="10" fill="#d96528"/>
+    <rect x="61" y="486" width="30" height="34" rx="3" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <line x1="67" y1="496" x2="85" y2="496" stroke="#ffffff" stroke-width="2"/>
+    <line x1="67" y1="504" x2="85" y2="504" stroke="#ffffff" stroke-width="2"/>
+    <line x1="67" y1="512" x2="79" y2="512" stroke="#ffffff" stroke-width="2"/>
+    <text x="76" y="550" class="node-title">Source Files</text>
+    <text x="76" y="566" class="node-sub">PDF · MD · Office</text>
+  </g>
+
+  <!-- Container 1: App Layer -->
+  <g>
+    <rect x="176" y="92" width="480" height="118" rx="14" class="panel"/>
+    <rect x="366" y="81" width="100" height="22" rx="4" class="pill"/>
+    <text x="416" y="96" class="panel-title">App Layer</text>
+
+    <rect x="192" y="122" width="140" height="70" rx="8" class="box-blue"/>
+    <text x="262" y="152" class="node-title">Desktop App</text>
+    <text x="262" y="170" class="node-sub">UI · Libraries · Viewer</text>
+
+    <rect x="346" y="122" width="140" height="70" rx="8" class="box-blue"/>
+    <text x="416" y="152" class="node-title">Modes</text>
+    <text x="416" y="170" class="node-sub">Ask · Research · Rules</text>
+
+    <rect x="500" y="122" width="140" height="70" rx="8" class="box-blue"/>
+    <text x="570" y="152" class="node-title">Sessions &amp; Auth</text>
+    <text x="570" y="170" class="node-sub">History · Pro · Updates</text>
+  </g>
+
+  <!-- Container 2: Processing Layer -->
+  <g>
+    <rect x="176" y="266" width="480" height="130" rx="14" class="panel"/>
+    <rect x="344" y="255" width="144" height="22" rx="4" class="pill"/>
+    <text x="416" y="270" class="panel-title">Processing Layer</text>
+
+    <rect x="190" y="298" width="106" height="78" rx="8" class="box-amber"/>
+    <text x="243" y="331" class="node-title">Ingestion</text>
+    <text x="243" y="350" class="node-sub">Convert · OCR</text>
+
+    <rect x="306" y="298" width="106" height="78" rx="8" class="box-amber"/>
+    <text x="359" y="331" class="node-title">Search Tools</text>
+    <text x="359" y="350" class="node-sub">Hybrid · Index</text>
+
+    <rect x="422" y="298" width="106" height="78" rx="8" class="box-amber"/>
+    <text x="475" y="331" class="node-title">Filter Tools</text>
+    <text x="475" y="350" class="node-sub">Where · Facets</text>
+
+    <rect x="538" y="298" width="104" height="78" rx="8" class="box-amber"/>
+    <text x="590" y="331" class="node-title">Grounding</text>
+    <text x="590" y="350" class="node-sub">Regions · Plugins</text>
+  </g>
+
+  <!-- Container 3: Data Layer -->
+  <g>
+    <rect x="176" y="452" width="480" height="136" rx="14" class="panel"/>
+    <rect x="364" y="441" width="104" height="22" rx="4" class="pill"/>
+    <text x="416" y="456" class="panel-title">Data Layer</text>
+
+    <rect x="192" y="486" width="140" height="80" rx="8" class="box-green"/>
+    <text x="262" y="520" class="node-title">Vera File</text>
+    <text x="262" y="539" class="node-sub">.vera SQLite · Chunks</text>
+
+    <rect x="346" y="486" width="140" height="80" rx="8" class="box-green"/>
+    <text x="416" y="520" class="node-title">Metadata Map</text>
+    <text x="416" y="539" class="node-sub">Field cards · Hints</text>
+
+    <rect x="500" y="486" width="140" height="80" rx="8" class="box-green"/>
+    <text x="570" y="520" class="node-title">System Prompt</text>
+    <text x="570" y="539" class="node-sub">Prompt structure</text>
+  </g>
+
+  <!-- Container 4: Right-side main runtime (Chat & Agent Runtime) -->
+  <g>
+    <rect x="744" y="92" width="344" height="496" rx="16" class="panel"/>
+    <rect x="822" y="81" width="188" height="22" rx="4" class="pill"/>
+    <text x="916" y="96" class="panel-title">Chat &amp; Agent Runtime</text>
+
+    <!-- Top row inside runtime -->
+    <rect x="768" y="130" width="140" height="86" rx="8" class="box-green"/>
+    <text x="838" y="167" class="node-title">Chat Loop</text>
+    <text x="838" y="186" class="node-sub">Plan · Tools · Stream</text>
+
+    <rect x="928" y="130" width="136" height="86" rx="8" class="box-blue"/>
+    <text x="996" y="167" class="node-title">Model Providers</text>
+    <text x="996" y="186" class="node-sub">Pro · OpenAI · Local</text>
+
+    <path d="M 908 173 L 926 173" class="edge" marker-start="url(#arrow-start)" marker-end="url(#arrow)"/>
+
+    <!-- Middle dashed box -->
+    <rect x="768" y="256" width="296" height="126" rx="12" class="panel-dashed"/>
+    <rect x="850" y="246" width="132" height="20" rx="4" class="pill"/>
+    <text x="916" y="260" class="node-title">Grounded Output</text>
+
+    <rect x="784" y="288" width="124" height="74" rx="8" class="box-orange"/>
+    <text x="846" y="320" class="node-title">Citations</text>
+    <text x="846" y="339" class="node-sub">[C#] · Answer Trace</text>
+
+    <rect x="924" y="288" width="124" height="74" rx="8" class="box-orange"/>
+    <text x="986" y="320" class="node-title">Drafts</text>
+    <text x="986" y="339" class="node-sub">Markdown Reports</text>
+
+    <path d="M 838 216 L 838 254" class="edge" marker-end="url(#arrow)"/>
+
+    <!-- Bottom box -->
+    <rect x="768" y="424" width="296" height="140" rx="12" class="panel"/>
+    <rect x="858" y="414" width="116" height="20" rx="4" class="pill"/>
+    <text x="916" y="428" class="node-title">Agent Access</text>
+
+    <rect x="784" y="460" width="124" height="82" rx="8" class="box-amber"/>
+    <text x="846" y="495" class="node-title">MCP Service</text>
+    <text x="846" y="514" class="node-sub">Local agents</text>
+
+    <rect x="924" y="460" width="124" height="82" rx="8" class="box-amber"/>
+    <text x="986" y="495" class="node-title">Cloud Relay</text>
+    <text x="986" y="514" class="node-sub">Remote agents</text>
+  </g>
+
+  <!-- Main cross-container flows -->
+  <!-- User -> App Layer -->
+  <path d="M 112 152 L 174 152" class="edge" marker-end="url(#arrow)"/>
+  <rect x="122" y="131" width="42" height="16" rx="3" class="pill"/>
+  <text x="143" y="139" class="edge-label">Query</text>
+
+  <!-- User -> Source Files -->
+  <path d="M 76 216 L 76 470" class="edge" marker-end="url(#arrow)"/>
+  <rect x="44" y="330" width="64" height="18" rx="3" class="pill"/>
+  <text x="76" y="339" class="edge-label">Add files</text>
+
+  <!-- Source Files -> Processing Layer -->
+  <path d="M 108 502 L 146 502 L 146 331 L 174 331" class="edge" marker-end="url(#arrow)"/>
+  <rect x="116" y="408" width="60" height="18" rx="3" class="pill"/>
+  <text x="146" y="417" class="edge-label">Convert</text>
+
+  <!-- App Layer <-> Processing Layer -->
+  <path d="M 262 212 L 262 264" class="edge" marker-start="url(#arrow-start)" marker-end="url(#arrow)"/>
+  <rect x="206" y="229" width="112" height="18" rx="3" class="pill"/>
+  <text x="262" y="238" class="edge-label">Search &amp; convert</text>
+
+  <!-- Processing Layer <-> Data Layer -->
+  <path d="M 262 398 L 262 450" class="edge" marker-start="url(#arrow-start)" marker-end="url(#arrow)"/>
+  <rect x="210" y="415" width="104" height="18" rx="3" class="pill"/>
+  <text x="262" y="424" class="edge-label">Write &amp; query</text>
+
+  <!-- App Layer -> Chat Runtime -->
+  <path d="M 658 152 L 742 152" class="edge" marker-end="url(#arrow)"/>
+  <rect x="664" y="130" width="72" height="16" rx="3" class="pill"/>
+  <text x="700" y="138" class="edge-label">Mode &amp; UI</text>
+
+  <!-- Chat Runtime <-> Processing Layer -->
+  <path d="M 658 331 L 742 331" class="edge" marker-start="url(#arrow-start)" marker-end="url(#arrow)"/>
+  <rect x="666" y="309" width="68" height="16" rx="3" class="pill"/>
+  <text x="700" y="317" class="edge-label">Tool calls</text>
+
+  <!-- Data Layer -> Chat Runtime -->
+  <path d="M 658 520 L 742 520" class="edge" marker-end="url(#arrow)"/>
+  <rect x="670" y="498" width="60" height="16" rx="3" class="pill"/>
+  <text x="700" y="506" class="edge-label">Context</text>
+
+  <!-- Top return arrow 1: App Layer -> User (Source view) -->
+  <path d="M 262 92 L 262 56 L 90 56 L 90 120" class="edge" marker-end="url(#arrow)"/>
+  <rect x="134" y="47" width="84" height="18" rx="3" class="pill"/>
+  <text x="176" y="56" class="edge-label">Source viewer</text>
+
+  <!-- Top return arrow 2: Chat Runtime -> User (Grounded answer) -->
+  <path d="M 796 92 L 796 26 L 64 26 L 64 119" class="edge" marker-end="url(#arrow)"/>
+  <rect x="360" y="17" width="168" height="18" rx="3" class="pill"/>
+  <text x="444" y="26" class="edge-label">Grounded answer &amp; citations</text>
+</svg>

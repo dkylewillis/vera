@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 688" width="1040" height="688" role="img" aria-label="Nested tree drill-down of the VERA repository file and directory structure">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#cbd5e1"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+      .title { fill: #f8fafc; font-size: 16px; font-weight: 600; text-anchor: middle; }
+      .subtitle { fill: #94a3b8; font-size: 11.5px; font-weight: 400; text-anchor: middle; }
+      .root-bar { fill: #141923; stroke: #e2e8f0; stroke-width: 1.5; }
+      .panel { fill: #10141b; stroke: #cbd5e1; stroke-width: 1.4; }
+      .tier-title { fill: #f8fafc; font-size: 13px; font-weight: 600; }
+      .tier-sub { fill: #cbd5e1; font-size: 11px; font-weight: 400; }
+      .col-title { fill: #f8fafc; font-size: 12.5px; font-weight: 600; }
+      .col-item { fill: #e2e8f0; font-size: 11px; font-weight: 500; }
+      .col-note { fill: #94a3b8; font-size: 10.5px; font-weight: 400; }
+      .trunk { fill: none; stroke: #cbd5e1; stroke-width: 1.4; }
+      .box-blue { fill: #111c2d; stroke: #3b82f6; stroke-width: 1.4; }
+      .box-amber { fill: #231b0e; stroke: #f59e0b; stroke-width: 1.4; }
+      .box-green { fill: #122114; stroke: #76b900; stroke-width: 1.4; }
+      .box-orange { fill: #241610; stroke: #ea580c; stroke-width: 1.4; }
+      .badge { fill: #1e293b; stroke: #475569; stroke-width: 1; }
+      .badge-text { fill: #cbd5e1; font-size: 10px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+    </style>
+  </defs>
+
+  <!-- Dark canvas -->
+  <rect x="0" y="0" width="1040" height="688" rx="12" fill="#0a0c10"/>
+
+  <!-- Header -->
+  <text x="520" y="32" class="title">VERA Repository — File &amp; Directory Structure</text>
+  <text x="520" y="50" class="subtitle">Top-level entry points down through monorepo packages, integrations, docs, tooling, and test data</text>
+
+  <!-- Root bar: vera/ -->
+  <g>
+    <rect x="54" y="68" width="932" height="46" rx="10" class="root-bar"/>
+    <text x="72" y="95" class="tier-title mono">vera/</text>
+    <text x="136" y="95" class="tier-sub mono">pyproject.toml · package.json · uv.lock · mkdocs.yml · AGENTS.md · VISION.md · .env.example</text>
+    <rect x="886" y="80" width="82" height="22" rx="5" class="badge"/>
+    <text x="927" y="91" class="badge-text">Root &amp; config</text>
+  </g>
+
+  <!-- Left tree trunk & branch connectors -->
+  <path d="M 82 114 L 82 632" class="trunk"/>
+  <path d="M 82 248 L 108 248" class="trunk" marker-end="url(#arrow)"/>
+  <path d="M 82 410 L 108 410" class="trunk" marker-end="url(#arrow)"/>
+  <path d="M 82 484 L 108 484" class="trunk" marker-end="url(#arrow)"/>
+  <path d="M 82 558 L 108 558" class="trunk" marker-end="url(#arrow)"/>
+  <path d="M 82 632 L 108 632" class="trunk" marker-end="url(#arrow)"/>
+
+  <!-- Tier 1: packages/ -->
+  <g>
+    <rect x="110" y="132" width="876" height="232" rx="12" class="panel"/>
+    <text x="128" y="156" class="tier-title mono">packages/</text>
+    <text x="214" y="156" class="col-note">11 monorepo packages (dependencies point inward toward vera-doc)</text>
+
+    <!-- Column 1: Desktop App -->
+    <rect x="126" y="170" width="272" height="178" rx="8" class="box-blue"/>
+    <text x="142" y="194" class="col-title mono">vera-app/</text>
+    <text x="230" y="194" class="col-note">Desktop shell &amp; sidecar</text>
+    <text x="142" y="220" class="col-item mono">electron/</text>
+    <text x="142" y="236" class="col-note">main.ts · preload · watch · relay</text>
+    <text x="142" y="258" class="col-item mono">src/renderer/</text>
+    <text x="142" y="274" class="col-note">React UI · viewers · hooks · state</text>
+    <text x="142" y="296" class="col-item mono">src/vera_app/</text>
+    <text x="142" y="312" class="col-note">sidecar.py · chat.py · modes_builtin/</text>
+    <text x="142" y="334" class="col-note mono">assets/ · build/ · scripts/ · tests/</text>
+
+    <!-- Column 2: Ingest & Embeddings -->
+    <rect x="412" y="170" width="272" height="178" rx="8" class="box-amber"/>
+    <text x="428" y="194" class="col-title">Ingest &amp; Embeddings</text>
+    <text x="428" y="220" class="col-item mono">vera-ingest/</text>
+    <text x="428" y="236" class="col-note">registry · chunking · metadata_map</text>
+    <text x="428" y="258" class="col-item mono">vera-ingest-pymupdf/</text>
+    <text x="428" y="274" class="col-note">default PDF parser · OCR · tessdata</text>
+    <text x="428" y="296" class="col-item mono">vera-ingest-ooxml/</text>
+    <text x="428" y="312" class="col-note">Word (.docx) · PowerPoint · Excel</text>
+    <text x="428" y="334" class="col-note mono">vera-ingest-docling/ · embed-openai/</text>
+
+    <!-- Column 3: Core Engine, CLI, MCP & Lab -->
+    <rect x="698" y="170" width="272" height="178" rx="8" class="box-green"/>
+    <text x="714" y="194" class="col-title">Engine, CLI, MCP &amp; Lab</text>
+    <text x="714" y="220" class="col-item mono">vera-doc/</text>
+    <text x="714" y="236" class="col-note">.vera SQLite · FTS · .vera-index/</text>
+    <text x="714" y="258" class="col-item mono">vera-cli/ &amp; vera-cli-compat/</text>
+    <text x="714" y="274" class="col-note">vera commands · JSON output · eval</text>
+    <text x="714" y="296" class="col-item mono">vera-mcp/</text>
+    <text x="714" y="312" class="col-note">stdio server · loopback mcp-service</text>
+    <text x="714" y="334" class="col-note mono">vera-lab/  (layout inspection lab)</text>
+  </g>
+
+  <!-- Tier 2: plugins/ & supabase/ -->
+  <g>
+    <rect x="110" y="382" width="876" height="56" rx="10" class="box-amber"/>
+    <text x="128" y="405" class="tier-title mono">plugins/  &amp;  supabase/</text>
+    <text x="128" y="424" class="tier-sub">plugins/vera/skills/vera-search/ (portable Agent Skill &amp; CLI/MCP refs) · supabase/ (VERA Pro backend)</text>
+    <rect x="880" y="399" width="88" height="22" rx="5" class="badge"/>
+    <text x="924" y="410" class="badge-text">Integrations</text>
+  </g>
+
+  <!-- Tier 3: docs/ -->
+  <g>
+    <rect x="110" y="456" width="876" height="56" rx="10" class="box-blue"/>
+    <text x="128" y="479" class="tier-title mono">docs/</text>
+    <text x="128" y="498" class="tier-sub">architecture.md · vera-spec-v0.2.md · feature-diagrams.md · guides/ · reference/ · design/ · assets/</text>
+    <rect x="880" y="473" width="88" height="22" rx="5" class="badge"/>
+    <text x="924" y="484" class="badge-text">Docs &amp; assets</text>
+  </g>
+
+  <!-- Tier 4: scripts/ & .github/ -->
+  <g>
+    <rect x="110" y="530" width="876" height="56" rx="10" class="box-orange"/>
+    <text x="128" y="553" class="tier-title mono">scripts/  &amp;  .github/</text>
+    <text x="128" y="572" class="tier-sub">app-dev.js · app-dist.js · package-local-plugin.py · CI &amp; signed release workflows · .editorconfig</text>
+    <rect x="880" y="547" width="88" height="22" rx="5" class="badge"/>
+    <text x="924" y="558" class="badge-text">Build &amp; CI</text>
+  </g>
+
+  <!-- Tier 5: tests/, fixtures/, benchmarks/, examples/ -->
+  <g>
+    <rect x="110" y="604" width="876" height="56" rx="10" class="box-green"/>
+    <text x="128" y="627" class="tier-title mono">tests/  ·  fixtures/  ·  benchmarks/  ·  examples/</text>
+    <text x="128" y="646" class="tier-sub">conftest.py · boundary, doc &amp; corpus tests · sample eval query sets · examples/embedding-plugin/</text>
+    <rect x="880" y="621" width="88" height="22" rx="5" class="badge"/>
+    <text x="924" y="632" class="badge-text">Tests &amp; data</text>
+  </g>
+</svg>

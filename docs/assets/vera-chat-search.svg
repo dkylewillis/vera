@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 646" width="1120" height="646" role="img" aria-label="Drill-down architecture of VERA chat, sessions, search, and retrieval">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#d4dce6"/>
+    </marker>
+    <marker id="arrow-start" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 9 1.2 L 0 5 L 9 8.8 z" fill="#d4dce6"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .title { fill: #f8fafc; font-size: 16px; font-weight: 600; text-anchor: middle; }
+      .subtitle { fill: #94a3b8; font-size: 11.5px; font-weight: 400; text-anchor: middle; }
+      .panel { fill: #10141b; stroke: #cbd5e1; stroke-width: 1.5; }
+      .panel-title { fill: #f8fafc; font-size: 13px; font-weight: 600; text-anchor: middle; }
+      .node-title { fill: #f8fafc; font-size: 12.5px; font-weight: 600; text-anchor: middle; }
+      .node-sub { fill: #cbd5e1; font-size: 10.5px; font-weight: 400; text-anchor: middle; }
+      .node-meta { fill: #94a3b8; font-size: 10px; font-weight: 400; text-anchor: middle; }
+      .edge { fill: none; stroke: #d4dce6; stroke-width: 1.4; }
+      .pill { fill: #0a0c10; }
+      .edge-label { fill: #e2e8f0; font-size: 10.5px; font-weight: 500; text-anchor: middle; dominant-baseline: central; }
+      .box-blue { fill: #111c2d; stroke: #3b82f6; stroke-width: 1.4; }
+      .box-amber { fill: #231b0e; stroke: #f59e0b; stroke-width: 1.4; }
+      .box-green { fill: #122114; stroke: #76b900; stroke-width: 1.4; }
+      .box-orange { fill: #241610; stroke: #ea580c; stroke-width: 1.4; }
+    </style>
+  </defs>
+
+  <!-- Dark canvas -->
+  <rect x="0" y="0" width="1120" height="646" rx="12" fill="#0a0c10"/>
+
+  <!-- Header -->
+  <text x="560" y="28" class="title">VERA Chat &amp; Search Architecture</text>
+  <text x="560" y="46" class="subtitle">Chat sessions, model providers, answer trace, standalone search, embeddings, and SQLite hybrid retrieval</text>
+
+  <!-- Left top container: Chat & Sessions -->
+  <g>
+    <rect x="36" y="100" width="234" height="210" rx="14" class="panel"/>
+    <rect x="92" y="89" width="122" height="22" rx="4" class="pill"/>
+    <text x="153" y="104" class="panel-title">Chat &amp; Sessions</text>
+
+    <rect x="52" y="130" width="202" height="72" rx="8" class="box-blue"/>
+    <text x="153" y="159" class="node-title">Chat Sessions</text>
+    <text x="153" y="177" class="node-sub">Turns · history · prior_evidence</text>
+
+    <rect x="52" y="218" width="202" height="72" rx="8" class="box-blue"/>
+    <text x="153" y="247" class="node-title">Modes &amp; /commands</text>
+    <text x="153" y="265" class="node-sub">Prompts · policies · bindings</text>
+  </g>
+
+  <!-- Left bottom container: Standalone Search -->
+  <g>
+    <rect x="36" y="364" width="234" height="118" rx="14" class="panel"/>
+    <rect x="82" y="353" width="142" height="22" rx="4" class="pill"/>
+    <text x="153" y="368" class="panel-title">Standalone Search</text>
+
+    <rect x="52" y="394" width="202" height="68" rx="8" class="box-blue"/>
+    <text x="153" y="423" class="node-title">Direct Search View</text>
+    <text x="153" y="441" class="node-sub">Offline · hybrid · semantic · keyword</text>
+  </g>
+
+  <!-- Right top container: Agentic Chat Runtime -->
+  <g>
+    <rect x="336" y="100" width="748" height="210" rx="14" class="panel"/>
+    <rect x="588" y="89" width="244" height="22" rx="4" class="pill"/>
+    <text x="710" y="104" class="panel-title">Agentic Chat Runtime (chat.py)</text>
+
+    <!-- Agent Loop -->
+    <rect x="356" y="132" width="220" height="134" rx="8" class="box-green"/>
+    <text x="466" y="164" class="node-title">Agent Loop &amp; ToolTable</text>
+    <text x="466" y="186" class="node-sub">Multi-turn tool dispatch</text>
+    <text x="466" y="206" class="node-sub">Budgets · streaming deltas</text>
+    <text x="466" y="226" class="node-meta">One-shot retrieval fallback</text>
+
+    <!-- Model Providers -->
+    <rect x="616" y="132" width="204" height="134" rx="8" class="box-blue"/>
+    <text x="718" y="164" class="node-title">Model Providers</text>
+    <text x="718" y="186" class="node-sub">VERA Pro · OpenRouter</text>
+    <text x="718" y="206" class="node-sub">OpenAI · Ollama · LM Studio</text>
+    <text x="718" y="226" class="node-meta">llm.py · vision fallback</text>
+
+    <!-- Citations & Answer Trace -->
+    <rect x="860" y="132" width="204" height="134" rx="8" class="box-orange"/>
+    <text x="962" y="164" class="node-title">Citations &amp; Trace</text>
+    <text x="962" y="186" class="node-sub">[C#] / [A#] CitationRegistry</text>
+    <text x="962" y="206" class="node-sub">Answer trace (turn events)</text>
+    <text x="962" y="226" class="node-meta">Highlight regions · drafts</text>
+
+    <!-- Internal edges -->
+    <path d="M 578 199 L 614 199" class="edge" marker-start="url(#arrow-start)" marker-end="url(#arrow)"/>
+    <path d="M 546 266 L 546 288 L 962 288 L 962 268" class="edge" marker-end="url(#arrow)"/>
+    <rect x="700" y="279" width="112" height="16" rx="3" fill="#10141b"/>
+    <text x="756" y="287" class="edge-label">Resolve &amp; record</text>
+  </g>
+
+  <!-- Right middle container: Retrieval & Filtering Layer -->
+  <g>
+    <rect x="336" y="364" width="748" height="118" rx="14" class="panel"/>
+    <rect x="556" y="353" width="308" height="22" rx="4" class="pill"/>
+    <text x="710" y="368" class="panel-title">Retrieval &amp; Filtering (search.py · vera_doc)</text>
+
+    <rect x="356" y="394" width="220" height="70" rx="8" class="box-amber"/>
+    <text x="466" y="422" class="node-title">SearchTool &amp; Filter</text>
+    <text x="466" y="441" class="node-sub">Quality cutoff · dedup · facets</text>
+
+    <rect x="604" y="394" width="220" height="70" rx="8" class="box-amber"/>
+    <text x="714" y="422" class="node-title">Scope Resolver</text>
+    <text x="714" y="441" class="node-sub">Document · Corpus · LibrarySet</text>
+
+    <rect x="852" y="394" width="212" height="70" rx="8" class="box-amber"/>
+    <text x="958" y="422" class="node-title">Query Embedders</text>
+    <text x="958" y="441" class="node-sub">ONNX MiniLM · OpenAI · Hashing</text>
+
+    <path d="M 578 429 L 602 429" class="edge" marker-end="url(#arrow)"/>
+    <path d="M 850 429 L 826 429" class="edge" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- Right bottom container: Knowledge & Storage Layer -->
+  <g>
+    <rect x="336" y="530" width="748" height="92" rx="14" class="panel"/>
+    <rect x="582" y="519" width="256" height="22" rx="4" class="pill"/>
+    <text x="710" y="534" class="panel-title">Storage &amp; Hybrid Scoring (vera_doc)</text>
+
+    <rect x="356" y="554" width="220" height="54" rx="8" class="box-green"/>
+    <text x="466" y="576" class="node-title">.vera Archives</text>
+    <text x="466" y="594" class="node-sub">SQLite chunks · vectors · regions</text>
+
+    <rect x="604" y="554" width="220" height="54" rx="8" class="box-green"/>
+    <text x="714" y="576" class="node-title">.vera-index/ Collection</text>
+    <text x="714" y="594" class="node-sub">Rebuildable multi-file index</text>
+
+    <rect x="852" y="554" width="212" height="54" rx="8" class="box-green"/>
+    <text x="958" y="576" class="node-title">Hybrid Ranking</text>
+    <text x="958" y="594" class="node-sub">FTS5 + cosine · RRF · where</text>
+  </g>
+
+  <!-- Cross-container flows -->
+  <!-- Chat & Sessions -> Agent Runtime -->
+  <path d="M 272 199 L 334 199" class="edge" marker-end="url(#arrow)"/>
+  <rect x="278" y="177" width="50" height="16" rx="3" class="pill"/>
+  <text x="303" y="185" class="edge-label">Prompt</text>
+
+  <!-- Standalone Search -> Retrieval Layer -->
+  <path d="M 272 429 L 334 429" class="edge" marker-end="url(#arrow)"/>
+  <rect x="275" y="407" width="56" height="16" rx="3" class="pill"/>
+  <text x="303" y="415" class="edge-label">Query</text>
+
+  <!-- Agent Runtime <-> Retrieval Layer -->
+  <path d="M 466 312 L 466 362" class="edge" marker-start="url(#arrow-start)" marker-end="url(#arrow)"/>
+  <rect x="410" y="328" width="112" height="18" rx="3" class="pill"/>
+  <text x="466" y="337" class="edge-label">search() &amp; filter()</text>
+
+  <!-- Retrieval Layer <-> Storage & Hybrid Scoring -->
+  <path d="M 466 484 L 466 528" class="edge" marker-start="url(#arrow-start)" marker-end="url(#arrow)"/>
+  <rect x="394" y="497" width="144" height="18" rx="3" class="pill"/>
+  <text x="466" y="506" class="edge-label">FTS5, vectors &amp; where</text>
+
+  <!-- Top return lane: Citations & Trace -> Chat & Sessions -->
+  <path d="M 962 100 L 962 72 L 66 72 L 66 98" class="edge" marker-end="url(#arrow)"/>
+  <rect x="424" y="63" width="196" height="18" rx="3" class="pill"/>
+  <text x="522" y="72" class="edge-label">Streamed answer, citations &amp; trace</text>
+</svg>
