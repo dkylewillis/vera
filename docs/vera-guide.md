@@ -12,7 +12,7 @@ Searching your own documents by meaning — not just exact words — usually tak
 
 VERA removes that machinery. It turns any document (a PDF, Markdown file, Word document, PowerPoint deck, Excel workbook, or HTML page) into a single portable `.vera` file that already holds the searchable text, pre-computed vector embeddings, a keyword index, citation metadata, highlight coordinates, extracted figures, and the original source document.
 
-Six design principles guide the whole project (see [`VISION.md`](../VISION.md)):
+Six design principles guide the whole project (see [VISION.md](https://github.com/dkylewillis/vera/blob/main/VISION.md)):
 
 1. **Convert once, search anywhere.** Parsing, OCR, chunking, and embedding happen once at conversion time. Searching a `.vera` file only embeds the short query — no server, no API key, and no re-chunking on every use.
 2. **One document to thousands, same interface.** The same search and chat workflow works on one `.vera` file, a folder of files, or a library of thousands. Larger libraries add an optional, rebuildable collection index for speed without changing how you work.

@@ -38,11 +38,13 @@ def test_layout_lab_requires_a_folder(tmp_path: Path):
 def test_layout_lab_rejects_a_source_file(tmp_path: Path):
     pdf = tmp_path / "notes.pdf"
     make_pdf(pdf)
-    response = handle({
-        "action": "layout_lab",
-        "path": str(pdf),
-        "output_dir": str(tmp_path / "reports"),
-    })
+    response = handle(
+        {
+            "action": "layout_lab",
+            "path": str(pdf),
+            "output_dir": str(tmp_path / "reports"),
+        }
+    )
     assert response["ok"] is False
     assert ".vera" in response["error"]
 
@@ -53,11 +55,13 @@ def test_layout_lab_writes_an_html_report(tmp_path: Path):
     archive = tmp_path / "notes.pdf.vera"
     convert(str(pdf), str(archive), model="hashing")
     output_dir = tmp_path / "reports"
-    response = handle({
-        "action": "layout_lab",
-        "path": str(archive),
-        "output_dir": str(output_dir),
-    })
+    response = handle(
+        {
+            "action": "layout_lab",
+            "path": str(archive),
+            "output_dir": str(output_dir),
+        }
+    )
     assert response["ok"] is True
     result = response["result"]
     written = Path(result["path"])

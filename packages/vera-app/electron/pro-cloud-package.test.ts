@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,14 +56,17 @@ describe('packaged VERA Pro config', () => {
 
   it('leaves an existing pro-cloud.json alone when the installer config loads', () => {
     const out = join(appRoot, 'build', 'pro-cloud.json');
-    const previous = readFileSync(out, 'utf8');
+    const hadFile = existsSync(out);
+    const previous = hadFile ? readFileSync(out, 'utf8') : '';
+    mkdirSync(dirname(out), { recursive: true });
     const sentinel = `${JSON.stringify({ siteUrl: 'https://keep.example', supabaseUrl: '', supabaseAnonKey: '', relayUrl: '' }, null, 2)}\n`;
     writeFileSync(out, sentinel);
     try {
       require(join(appRoot, 'electron-builder.config.cjs'));
       expect(readFileSync(out, 'utf8')).toBe(sentinel);
     } finally {
-      writeFileSync(out, previous);
+      if (hadFile) writeFileSync(out, previous);
+      else rmSync(out, { force: true });
     }
   });
 });

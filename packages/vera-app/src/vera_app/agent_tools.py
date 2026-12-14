@@ -110,9 +110,7 @@ class ToolTable:
         the chunk must satisfy one of them.
         """
         judges = [
-            tool
-            for tool in self._tools
-            if tool.admits is not None and ctx.bindings.get(tool.name)
+            tool for tool in self._tools if tool.admits is not None and ctx.bindings.get(tool.name)
         ]
         if not judges:
             return True
@@ -139,7 +137,9 @@ class ToolTable:
         return output
 
 
-def apply_bindings(arguments: dict[str, Any] | None, bound: dict[str, Any] | None) -> dict[str, Any]:
+def apply_bindings(
+    arguments: dict[str, Any] | None, bound: dict[str, Any] | None
+) -> dict[str, Any]:
     """Fill in bound arguments. Object values merge, and bound keys win."""
     merged = dict(arguments or {})
     for key, value in (bound or {}).items():

@@ -20,9 +20,7 @@ EXTRACTION_OPTION_KEY = "extraction_manifest"
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _TYPES = frozenset({"string", "number", "enum"})
 _SCOPES = frozenset({"document", "sheet", "region", "set", "parent"})
-_UNIT = re.compile(
-    r"(?i)\b(square\s*feet|sq\.?\s*ft\.?|sqft|s\.f\.|sf|acres?|ac)\b\.?"
-)
+_UNIT = re.compile(r"(?i)\b(square\s*feet|sq\.?\s*ft\.?|sqft|s\.f\.|sf|acres?|ac)\b\.?")
 _EDGE_PUNCT = re.compile(r"^[\s,;:]+|[\s,;:]+$")
 
 
@@ -70,8 +68,7 @@ class ExtractionManifest:
                 for item in self.attributes
             ],
             "regions": [
-                {"name": item.name, "hint": item.hint, "crop": item.crop}
-                for item in self.regions
+                {"name": item.name, "hint": item.hint, "crop": item.crop} for item in self.regions
             ],
         }
 
@@ -162,7 +159,9 @@ def leaves_extraction_to_pipeline(payload: Any) -> bool:
         return False
     if isinstance(document.get("$schema"), str):
         return True
-    return isinstance(document.get("settings"), Mapping) and isinstance(document.get("extract"), Mapping)
+    return isinstance(document.get("settings"), Mapping) and isinstance(
+        document.get("extract"), Mapping
+    )
 
 
 def _manifest_payload(payload: Any) -> Any:

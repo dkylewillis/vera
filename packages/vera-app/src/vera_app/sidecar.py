@@ -86,8 +86,8 @@ from vera_app.cancellation import CancellationToken, CancelledError, SkipCurrent
 from vera_app.chat import answer as _answer
 from vera_app.chat import list_llm_models as _list_models
 from vera_app.chat import list_modes as _list_modes
-from vera_app.commands import load_commands
 from vera_app.chat_attachments import handle_chat_attachment_prepare
+from vera_app.commands import load_commands
 from vera_app.inspect import inspect as _inspect
 from vera_app.inspect import page as _page
 from vera_app.inspect import validate as _validate

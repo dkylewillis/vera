@@ -18,7 +18,6 @@ from vera_app.agent_tools import (
     binding_note,
     merge_bindings,
 )
-from vera_app.commands import load_commands, render, resolve as resolve_command
 from vera_app.cancellation import CancellationToken, CancelledError
 from vera_app.chat_attachments import (
     SEARCH_ATTACHMENTS_TOOL,
@@ -31,8 +30,9 @@ from vera_app.chat_attachments import (
     searchable_paths,
 )
 from vera_app.citations import CitationRegistry, evidence_block, evidence_token_budget
+from vera_app.commands import load_commands, render
+from vera_app.commands import resolve as resolve_command
 from vera_app.documents import scoped_single_file
-from vera_app.metadata_context import metadata_map_block
 from vera_app.llm import (
     ChatResponse,
     LlmConfig,
@@ -43,11 +43,11 @@ from vera_app.llm import (
     list_models,
 )
 from vera_app.markdown_drafts import current_draft_block
+from vera_app.metadata_context import metadata_map_block
 from vera_app.modes import Mode, load_modes, resolve_mode
 from vera_app.search import search
 from vera_app.types import Request, WriteEvent
-from vera_doc import VeraDocument
-from vera_doc._where import metadata_matches
+from vera_doc import VeraDocument, metadata_matches
 from vera_ingest.viewer import get_chunk_regions
 
 DEFAULT_RAG_INSTRUCTIONS = """You are VERA, a grounded document assistant.
@@ -616,9 +616,7 @@ def _run_filter(arguments: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         {"query": query, "mode": mode, "top_k": len(passages), "hits": hits}
     )
     if ctx.write_event:
-        ctx.write_event(
-            {"event": "search_done", "query": query, "mode": mode, "hits": hits}
-        )
+        ctx.write_event({"event": "search_done", "query": query, "mode": mode, "hits": hits})
     if errors and not facet_groups and not passages:
         return {"error": errors[0]}
     response: dict[str, Any] = {
@@ -899,8 +897,12 @@ class SearchTool:
                 "heading_path": result.get("heading_path"),
                 "text": _compact_text(str(result.get("text", "")), limit=4000),
             }
-            before = _matching_context(result.get("before_chunks"), where if isinstance(where, dict) else None)
-            after = _matching_context(result.get("after_chunks"), where if isinstance(where, dict) else None)
+            before = _matching_context(
+                result.get("before_chunks"), where if isinstance(where, dict) else None
+            )
+            after = _matching_context(
+                result.get("after_chunks"), where if isinstance(where, dict) else None
+            )
             if before:
                 passage["context_before"] = [
                     _compact_text(str(chunk.get("text", "")), limit=2000) for chunk in before

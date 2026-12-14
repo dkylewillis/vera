@@ -77,6 +77,11 @@ def _database_path(root: Path) -> Path:
     return _generation_path(root) / INDEX_DATABASE
 
 
+def index_database_path(root: Path) -> Path:
+    """Return the published collection-index database for ``root``."""
+    return _database_path(root)
+
+
 def _path_size(path: Path) -> int:
     """Return the total byte size of a file or directory tree."""
     if path.is_file():

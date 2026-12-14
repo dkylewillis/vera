@@ -1,5 +1,7 @@
 """VERA — Vector-Embedded Retrieval Archive."""
 
+from ._index_layout import index_database_path
+from ._where import metadata_matches
 from .collection import (
     VeraCollectionIndex,
     build_library_index,
@@ -83,4 +85,6 @@ __all__ = [
     "OptionsBase",
     "fields_from_dataclass",
     "validate_document",
+    "index_database_path",
+    "metadata_matches",
 ]

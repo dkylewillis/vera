@@ -92,8 +92,8 @@ def resolve(prompt: str, commands: list[Command]) -> tuple[Command, str] | None:
         command = next((item for item in commands if item.id == command_id), None)
         if command is None:
             continue
-        before = text[:match.start()].strip()
-        after = text[match.end():].strip()
+        before = text[: match.start()].strip()
+        after = text[match.end() :].strip()
         if before and after:
             return command, f"{before} {after}"
         return command, before or after

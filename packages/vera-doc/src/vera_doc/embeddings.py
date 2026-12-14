@@ -386,10 +386,7 @@ def minilm_runtime_device_choices() -> tuple[tuple[str, str], ...]:
     so a CUDA or MPS choice cannot point at hardware that runtime ignores.
     """
     choices: list[tuple[str, str]] = [("cpu", "CPU")]
-    if (
-        resolve_onnx_minilm_source(BUNDLED_MINILM_MODEL_ID) is not None
-        and onnxruntime_available()
-    ):
+    if resolve_onnx_minilm_source(BUNDLED_MINILM_MODEL_ID) is not None and onnxruntime_available():
         if onnx_cuda_available():
             choices.append(("cuda", "NVIDIA GPU"))
         return tuple(choices)
@@ -415,9 +412,7 @@ def _sentence_transformer_gui_fields() -> tuple[EmbedderField, ...]:
                 item,
                 type="enum",
                 description="Hardware used while converting. Search uses the default device.",
-                choices=tuple(
-                    EmbedderFieldChoice(value, label) for value, label in choices
-                ),
+                choices=tuple(EmbedderFieldChoice(value, label) for value, label in choices),
                 default="cpu",
                 placeholder=None,
             )

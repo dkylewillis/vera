@@ -16,7 +16,6 @@ from vera_doc.embeddings import (
     clear_embedder_cache,
     cosine_similarity,
     describe_embedder,
-    minilm_runtime_device_choices,
     deserialize_vector,
     get_embedder,
     list_embedder_load_errors,
@@ -24,6 +23,7 @@ from vera_doc.embeddings import (
     list_embedding_provider_descriptors,
     list_embedding_providers,
     looks_like_sentence_transformers_model,
+    minilm_runtime_device_choices,
     parse_model_spec,
     preflight_embedder,
     register_embedder,
@@ -234,7 +234,9 @@ class TestGetEmbedder:
         monkeypatch.setattr("vera_doc.embeddings.onnx_cuda_available", lambda: True)
         assert minilm_runtime_device_choices() == (("cpu", "CPU"), ("cuda", "NVIDIA GPU"))
 
-        monkeypatch.setattr("vera_doc.embeddings.resolve_onnx_minilm_source", lambda model_id="": None)
+        monkeypatch.setattr(
+            "vera_doc.embeddings.resolve_onnx_minilm_source", lambda model_id="": None
+        )
         monkeypatch.setattr("vera_doc.embeddings._torch_cuda_available", lambda: False)
         assert minilm_runtime_device_choices() == (("cpu", "CPU"), ("mps", "Apple GPU"))
 

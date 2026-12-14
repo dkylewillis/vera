@@ -27,7 +27,7 @@ def test_parse_and_load_commands(tmp_path) -> None:
     folder = tmp_path / "commands"
     folder.mkdir()
     (folder / "details.md").write_text(
-        "---\nname: details\nsearch.where: {\"record_type\": \"detail\"}\n---\n{{ input }}\n",
+        '---\nname: details\nsearch.where: {"record_type": "detail"}\n---\n{{ input }}\n',
         encoding="utf-8",
     )
     (folder / "later.md").write_text(

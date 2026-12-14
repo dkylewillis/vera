@@ -20,8 +20,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from vera_doc import AttachmentRecord, ChunkRecord, QueryResult, VeraDocument
-from vera_doc._where import metadata_matches
+from vera_doc import AttachmentRecord, ChunkRecord, QueryResult, VeraDocument, metadata_matches
 from vera_doc.corpus import VeraCorpus
 from vera_doc.models import thaw_json
 

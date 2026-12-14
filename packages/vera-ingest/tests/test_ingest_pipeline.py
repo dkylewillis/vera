@@ -66,7 +66,9 @@ def test_plansheet_alias_resolves_to_vision_when_only_vision_is_installed():
     register_ingest_pipeline("vision", create_pipeline, replace=True)
     register_ingest_pipeline_descriptor(
         "vision",
-        lambda variant="": PipelineDescriptor(provider="vision", variant="", spec="vision", label="vision"),
+        lambda variant="": PipelineDescriptor(
+            provider="vision", variant="", spec="vision", label="vision"
+        ),
         replace=True,
     )
     assert get_ingest_pipeline("plansheet") is get_ingest_pipeline("vision")
@@ -1187,7 +1189,13 @@ def test_chunk_parent_metadata_survives_convert(tmp_path):
             return np.asarray([[1.0, 0.0] for _ in texts], dtype=np.float32)
 
     out = tmp_path / "parent.vera"
-    convert(str(pdf), str(out), parser="parent-meta", embedding_function=Embedder(), store_original=False)
+    convert(
+        str(pdf),
+        str(out),
+        parser="parent-meta",
+        embedding_function=Embedder(),
+        store_original=False,
+    )
     doc = VeraDocument.open(str(out))
     try:
         stored = {row["chunk_id"]: row["metadata"] for row in doc.iter_chunk_metadata()}

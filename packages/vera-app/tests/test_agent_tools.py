@@ -36,13 +36,18 @@ def test_dispatch_runs_with_merged_arguments() -> None:
 
     tool = AgentTool(
         name="search",
-        schema={"type": "function", "function": {"name": "search", "parameters": {"type": "object", "properties": {}}}},
+        schema={
+            "type": "function",
+            "function": {"name": "search", "parameters": {"type": "object", "properties": {}}},
+        },
         run=run,
         max_calls=2,
     )
     table = ToolTable([tool])
     ctx = _ctx({"search": {"where": {"record_type": "detail"}}})
-    assert table.dispatch("search", {"query": "flume", "where": {"cd_sheet_number": "C-701"}}, ctx) == {"ok": True}
+    assert table.dispatch(
+        "search", {"query": "flume", "where": {"cd_sheet_number": "C-701"}}, ctx
+    ) == {"ok": True}
     assert seen["where"] == {"cd_sheet_number": "C-701", "record_type": "detail"}
     assert ctx.calls["search"] == 1
 

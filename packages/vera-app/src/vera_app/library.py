@@ -12,11 +12,11 @@ from vera_ingest.library import (
     list_trash,
     restore_from_trash,
     set_folder_pipeline,
+    set_library_embedding,
     sync_library,
 )
 from vera_ingest.library import (
     library_pipelines as _library_pipelines,
-    set_library_embedding,
 )
 
 

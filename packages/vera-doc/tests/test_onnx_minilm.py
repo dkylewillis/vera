@@ -32,9 +32,9 @@ from vera_doc.onnx_minilm import (
     l2_normalize,
     looks_like_onnx_minilm_model,
     mean_pool,
+    onnx_cuda_available,
     pad_encodings,
     resolve_onnx_minilm_source,
-    onnx_cuda_available,
     sentence_transformers_available,
 )
 

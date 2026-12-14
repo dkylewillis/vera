@@ -35,6 +35,7 @@ weights.
 | --- | --- |
 | Library grant | `vera_library_info`, `vera_library_status` |
 | Search | `vera_search`, `vera_corpus_search` |
+| Enumerate | `vera_filter` |
 | Read | `vera_get_chunk`, `vera_get_page` |
 | Refine | Repeat search with query, mode, `where`, and `context_chunks`; corpus also supports `includes`, `excludes`, `recursive` |
 | Visual evidence | `vera_figures`, `vera_get_figure`, `vera_get_chunk_regions` |

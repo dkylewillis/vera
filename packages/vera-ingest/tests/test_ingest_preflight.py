@@ -34,7 +34,7 @@ def test_preflight_reports_a_missing_pipeline_credential(monkeypatch):
 
     register_ingest_pipeline(
         "needs-key",
-        lambda variant="default": (lambda source_path, request: None),
+        lambda variant="default": lambda source_path, request: None,
         replace=True,
     )
     register_ingest_pipeline_descriptor("needs-key", descriptor, replace=True)

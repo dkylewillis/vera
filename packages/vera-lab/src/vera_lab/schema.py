@@ -90,9 +90,7 @@ def build_key_schema(
     records = [item for item in (chunk_metadata or []) if isinstance(item, dict)]
 
     format_keys = {
-        key: header[key]
-        for key in FORMAT_HEADER_KEYS
-        if header.get(key) not in (None, "")
+        key: header[key] for key in FORMAT_HEADER_KEYS if header.get(key) not in (None, "")
     }
     convert_keys: dict[str, Any] = {}
     caller_keys: dict[str, Any] = {}

@@ -70,7 +70,9 @@ def test_backfill_is_idempotent_and_leaves_chunks(tmp_path):
         stored = after.metadata["metadata_map"]["fields"][0]
         assert next(after.iter_chunk_text())["text"] == chunk_text
         assert after.inspect()["chunks"] == chunk_count
-        assert after._conn.execute("SELECT COUNT(*) FROM embeddings").fetchone()[0] == embedding_count
+        assert (
+            after._conn.execute("SELECT COUNT(*) FROM embeddings").fetchone()[0] == embedding_count
+        )
     finally:
         after.close()
     assert stored["name"] == "city"

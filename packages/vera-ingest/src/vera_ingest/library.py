@@ -1524,7 +1524,11 @@ def set_folder_pipeline(
     previous = [rule for rule in _pipeline_rules(manifest) if replaces(rule)]
     rules = [rule for rule in _pipeline_rules(manifest) if not replaces(rule)]
     if new_rule is not None:
-        if previous and previous[0].get("extraction_config") and "extraction_config" not in new_rule:
+        if (
+            previous
+            and previous[0].get("extraction_config")
+            and "extraction_config" not in new_rule
+        ):
             new_rule["extraction_config"] = previous[0]["extraction_config"]
         rules.append(new_rule)
     settings["pipeline_rules"] = rules
@@ -1560,7 +1564,9 @@ def set_library_embedding(
     next_options = dict(embedder_options or {})
     previous_options = settings.get("embedder_options")
     previous = previous_options if isinstance(previous_options, dict) else {}
-    changed = str(settings.get("model") or "hashing") != next_model or _stable_json(previous) != _stable_json(next_options)
+    changed = str(settings.get("model") or "hashing") != next_model or _stable_json(
+        previous
+    ) != _stable_json(next_options)
     settings["model"] = next_model
     settings["embedder_options"] = next_options
     if changed:
@@ -1602,7 +1608,9 @@ def save_extraction_config(
     manifest["extraction"] = {"configs": configs}
     if assign:
         target = normalize_rule_folder(root, folder if folder is not None else "")
-        target_parser = _canonical_spec(parser) if isinstance(parser, str) and parser.strip() else ""
+        target_parser = (
+            _canonical_spec(parser) if isinstance(parser, str) and parser.strip() else ""
+        )
         settings = manifest.setdefault("convert", {})
         rules = _pipeline_rules(manifest)
         bound = False

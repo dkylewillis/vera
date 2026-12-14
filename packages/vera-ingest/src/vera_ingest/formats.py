@@ -26,9 +26,14 @@ _MIME_BY_SUFFIX = {
 }
 
 
+def _portable_path(path: str | Path) -> Path:
+    """Treat ``\\`` and ``/`` as separators on every platform."""
+    return Path(str(path).replace("\\", "/"))
+
+
 def source_suffix(path: str | Path) -> str:
     """Return the lowercased extension without a leading dot."""
-    return Path(path).suffix.lower().lstrip(".")
+    return _portable_path(path).suffix.lower().lstrip(".")
 
 
 def is_office_owner_file(path: str | Path) -> bool:
@@ -38,7 +43,7 @@ def is_office_owner_file(path: str | Path) -> bool:
     use a source extension, but they are not documents and stay locked while
     the application has the file open.
     """
-    return Path(path).name.startswith("~$")
+    return _portable_path(path).name.startswith("~$")
 
 
 def source_mime_type(path: str | Path) -> str:

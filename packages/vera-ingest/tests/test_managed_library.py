@@ -178,7 +178,11 @@ def test_sync_leaves_a_fresh_index_unchanged(tmp_path: Path):
     assert again["converted"] == 0
     assert again["index"]["fresh"] is True
     assert again["index"]["generation_id"] == generation
-    assert [event["phase"] for event in quiet if event["phase"] in {"discovering", "indexing", "finalizing"}] == []
+    assert [
+        event["phase"]
+        for event in quiet
+        if event["phase"] in {"discovering", "indexing", "finalizing"}
+    ] == []
 
     _write(tmp_path / "notes.md", OTHER)
     changed: list[dict] = []
@@ -500,7 +504,9 @@ def test_changing_the_library_embedding_reconverts_every_file(tmp_path: Path):
     assert unchanged["model_token"] is None
     assert sync_library(str(tmp_path))["converted"] == 0
 
-    changed = set_library_embedding(str(tmp_path), model="hashing", embedder_options={"dimension": 128})
+    changed = set_library_embedding(
+        str(tmp_path), model="hashing", embedder_options={"dimension": 128}
+    )
     assert changed["model"] == "hashing"
     assert changed["model_token"]
     report = sync_library(str(tmp_path))

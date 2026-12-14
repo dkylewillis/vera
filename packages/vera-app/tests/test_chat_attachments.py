@@ -429,7 +429,12 @@ def test_bound_where_limits_filter_and_citations(tmp_path) -> None:
     kept, dropped = _split_prior_evidence(
         [
             {"id": "C9", "chunk_id": "old", "metadata": {"record_type": "sheet"}, "text": "sheet"},
-            {"id": "C8", "chunk_id": "kept", "metadata": {"record_type": "detail"}, "text": "flume"},
+            {
+                "id": "C8",
+                "chunk_id": "kept",
+                "metadata": {"record_type": "detail"},
+                "text": "flume",
+            },
         ],
         table,
         ctx,
@@ -442,7 +447,9 @@ def test_bound_where_limits_filter_and_citations(tmp_path) -> None:
         {"chunk_id": "chunk_0002", "text": "sheet", "metadata": {"record_type": "sheet"}},
         record=True,
     )
-    answer = _enforce_admitted(f"The sheet [{sheet_id}].", registry, table, ctx, dropped, events.append)
+    answer = _enforce_admitted(
+        f"The sheet [{sheet_id}].", registry, table, ctx, dropped, events.append
+    )
     assert f"[{sheet_id}]" not in answer
     assert "[C9]" not in answer
     assert events[-1]["dropped"] == [sheet_id, "C9"]

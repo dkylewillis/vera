@@ -65,11 +65,11 @@ class LibraryUnreachableError(LibraryError):
     """The library root could not be listed."""
 
 
-def library_dir(root: Path) -> Path:
+def library_dir(root: str | Path) -> Path:
     return Path(root) / LIBRARY_DIRECTORY
 
 
-def library_manifest_path(root: Path) -> Path:
+def library_manifest_path(root: str | Path) -> Path:
     return library_dir(root) / LIBRARY_MANIFEST
 
 

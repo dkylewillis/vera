@@ -70,7 +70,7 @@ def render_report(title: str, content: str, registry: CitationRegistry) -> tuple
 
 def safe_markdown_name(filename: str) -> str:
     """Basename only, forced to ``.md``, with unsafe characters removed."""
-    base = Path(filename or "report.md").name
+    base = Path((filename or "report.md").replace("\\", "/")).name
     stem = Path(base).stem
     cleaned = _UNSAFE.sub("_", stem).strip(" ._") or "report"
     return f"{cleaned[:80]}.md"

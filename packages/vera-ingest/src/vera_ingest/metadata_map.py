@@ -7,8 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from vera_doc import VeraDocument
-from vera_doc._index_layout import _database_path
+from vera_doc import VeraDocument, index_database_path
 from vera_doc.library import find_library_root, read_manifest
 
 from .extraction import field_cards_document, validate_extraction_manifest
@@ -83,7 +82,7 @@ def _cards_for_archive(archive: Path, metadata: dict[str, Any]) -> dict[str, Any
 def _refresh_index_metadata(archive: Path, metadata: dict[str, Any]) -> None:
     """Best-effort update of the collection index copy of this archive header."""
     root = find_library_root(archive) or archive.parent
-    database = _database_path(root)
+    database = index_database_path(root)
     if not database.is_file():
         return
     try:

@@ -375,9 +375,7 @@ def test_search_defers_figure_bytes_until_requested(tmp_path):
 def test_inspect_returns_the_stored_metadata_map(tmp_path):
     archive = tmp_path / "plans.vera"
     with VeraDocument.create(archive, model="hashing") as document:
-        document.add(
-            [ChunkRecord(id="chunk_0001", text="Cover", metadata={"page_start": 1})]
-        )
+        document.add([ChunkRecord(id="chunk_0001", text="Cover", metadata={"page_start": 1})])
         header = document.metadata
         header["metadata_map"] = {
             "fields": [
@@ -661,7 +659,9 @@ def test_library_pipeline_actions_store_folder_rules(tmp_path):
 
         listed = handle({"id": "list", "action": "library_pipelines", "path": str(tmp_path)})
         assert listed["ok"] is True, listed
-        assert listed["result"]["rules"] == [{"folder": "", "parser": "altpdf", "pipeline_options": {}}]
+        assert listed["result"]["rules"] == [
+            {"folder": "", "parser": "altpdf", "pipeline_options": {}}
+        ]
 
         updated = handle(
             {
@@ -1984,11 +1984,19 @@ def test_answer_prints_each_distinct_metadata_map_once(tmp_path, monkeypatch):
     assert response["ok"] is True
     system = seen[0]
     assert system.count("Fields for ") == 2
-    shared_line = next(line for line in system.splitlines() if line.startswith("Fields for ") and "alpha.vera" in line)
+    shared_line = next(
+        line
+        for line in system.splitlines()
+        if line.startswith("Fields for ") and "alpha.vera" in line
+    )
     assert "beta.vera" in shared_line
     assert "gamma.vera" not in shared_line
-    assert any(line.startswith("Fields for ") and "gamma.vera" in line for line in system.splitlines())
-    assert not any(line.startswith("Fields for ") and "notes.vera" in line for line in system.splitlines())
+    assert any(
+        line.startswith("Fields for ") and "gamma.vera" in line for line in system.splitlines()
+    )
+    assert not any(
+        line.startswith("Fields for ") and "notes.vera" in line for line in system.splitlines()
+    )
     assert "title=Alpha Set" in system
     assert "title=Beta Set" in system
     assert "City on the cover sheet." in system
