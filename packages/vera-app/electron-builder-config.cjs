@@ -7,6 +7,13 @@
 function buildConfig(env = process.env) {
   const pkg = require('./package.json');
   const config = structuredClone(pkg.build);
+  // electron-builder can link the repo root (package name vera-workspace) into
+  // the app as node_modules/vera-workspace. That duplicates the sidecar and the
+  // installer output. Azure Trusted Signing then fails on the longer path.
+  config.files = [
+    ...(config.files || []),
+    '!**/node_modules/vera-workspace/**',
+  ];
   const ready = Boolean(
     env.AZURE_TENANT_ID
     && env.AZURE_CLIENT_ID

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 const require = createRequire(import.meta.url);
 const { buildConfig } = require('../electron-builder-config.cjs') as {
   buildConfig: (env: NodeJS.ProcessEnv) => {
+    files?: string[];
     win?: { azureSignOptions?: { endpoint?: string }; signExts?: string[] };
     protocols?: { schemes: string[] }[];
     publish?: { provider: string; owner: string; repo: string; releaseType?: string }[];
@@ -21,6 +22,7 @@ describe('electron-builder config', () => {
       repo: 'vera',
       releaseType: 'release',
     });
+    expect(config.files).toContain('!**/node_modules/vera-workspace/**');
   });
 
   it('signs exe and dll sidecar binaries when Azure credentials are set', () => {
