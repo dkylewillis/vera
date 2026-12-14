@@ -70,6 +70,9 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # electron-builder skips a GitHub Release published more than two
+          # hours earlier unless this is set, and the skip is only a warning.
+          EP_GH_IGNORE_TIME: ${{ github.ref_type == 'tag' && 'true' || 'false' }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
@@ -83,5 +86,54 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: VERA.Setup
-          path: packages/vera-app/release/VERA.Setup.*.exe
+          path: |
+            packages/vera-app/release/VERA.Setup.*.exe
+            packages/vera-app/release/*.exe.blockmap
+            packages/vera-app/release/latest.yml
           if-no-files-found: error
+
+      # electron-updater reads latest.yml from the published release. The
+      # builder's default release type is draft, and an existing published
+      # release is then skipped without failing the job. Upload whatever is
+      # still missing and leave the release published.
+      - name: Publish installer update files
+        if: github.ref_type == 'tag'
+        working-directory: packages/vera-app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = "${{ github.ref_name }}"
+          $repo = "${{ github.repository }}"
+          $latest = Get-Item "release/latest.yml"
+          $blockmap = @(Get-ChildItem "release/*.exe.blockmap")
+          $installer = @(Get-ChildItem "release/VERA.Setup.*.exe" | Where-Object { $_.Extension -eq ".exe" })
+          if ($blockmap.Count -ne 1) { throw "expected one blockmap, found $($blockmap.Count)" }
+          if ($installer.Count -ne 1) { throw "expected one installer, found $($installer.Count)" }
+          $required = @($latest, $blockmap[0], $installer[0])
+
+          $view = gh release view $tag --repo $repo --json isDraft,assets 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $repo --title "VERA $tag" --latest @($required | ForEach-Object { $_.FullName })
+            if ($LASTEXITCODE -ne 0) { throw "could not create GitHub release $tag" }
+          } else {
+            $release = $view | ConvertFrom-Json
+            $names = @()
+            if ($release.assets) { $names = @($release.assets | ForEach-Object { $_.name }) }
+            $missing = @($required | Where-Object { $names -notcontains $_.Name })
+            if ($missing.Count -gt 0) {
+              gh release upload $tag --repo $repo --clobber @($missing | ForEach-Object { $_.FullName })
+              if ($LASTEXITCODE -ne 0) { throw "could not upload update files to $tag" }
+            }
+            if ($release.isDraft) {
+              gh release edit $tag --repo $repo --draft=false --latest
+              if ($LASTEXITCODE -ne 0) { throw "could not publish GitHub release $tag" }
+            }
+          }
+
+          $names = @(gh release view $tag --repo $repo --json assets --jq ".assets[].name") | Where-Object { $_ }
+          if ($LASTEXITCODE -ne 0) { throw "could not read GitHub release $tag" }
+          foreach ($file in $required) {
+            if ($names -notcontains $file.Name) { throw "GitHub release $tag is missing $($file.Name)" }
+          }

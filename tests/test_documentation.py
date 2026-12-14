@@ -720,17 +720,17 @@ def test_release_0_3_versioning_and_install_pins():
     )
 
     assert (ROOT / "CHANGELOG.md").is_file()
-    assert "Release **0.3.x** versions the software" in readme
+    assert "Release **0.4.0** versions the software" in readme
     assert "archive format remains **0.2**" in readme
     assert "archive format remains **0.2**" in getting_started
-    assert "vera>=0.3.2" in readme
-    assert "vera>=0.3.2" in getting_started
+    assert "vera>=0.4.0" in readme
+    assert "vera>=0.4.0" in getting_started
     assert "vera-doc>=0.3.0" in (PACKAGES / "vera-doc" / "README.md").read_text(encoding="utf-8")
     skill_cli = (
         ROOT / "plugins" / "vera" / "skills" / "vera-search" / "references" / "cli-reference.md"
     ).read_text(encoding="utf-8")
     human_cli = (DOCS / "cli-reference.md").read_text(encoding="utf-8")
-    assert "vera>=0.3.2" in skill_cli
+    assert "vera>=0.4.0" in skill_cli
     assert "Windows installer vendors Heron" not in human_cli
     assert "vendors those snapshots so packaged Advanced" not in skill_cli
     assert ">=0.2.4" not in readme
@@ -746,11 +746,11 @@ def test_release_0_3_versioning_and_install_pins():
     assert "defaultVeraPath" in changelog
     assert "follow-ups after the 0.3.0 tag" in roadmap
     assert "not blockers for 0.3.0" in roadmap
-    assert "**v0.3.2** is the current published tag" in roadmap
+    assert "**v0.4.0** is the current published tag" in roadmap
     assert "until 0.3.2 is released" not in roadmap
-    assert "VERA.Setup.0.3.2.exe" in roadmap
+    assert "VERA.Setup.0.4.0.exe" in roadmap
     assert "Do not republish 0.3.0," in roadmap
-    assert "0.3.1, or 0.3.2." in roadmap
+    assert "0.3.1, 0.3.2, or 0.4.0." in roadmap
     assert "HANDOFF.md" not in mkdocs
     assert "HANDOFF.md" not in index
     assert not (DOCS / "HANDOFF.md").exists()
@@ -939,7 +939,7 @@ def test_release_docs_match_packaged_sidecar_and_validate_behavior():
     assert "`chunks_fts`" in validate_docs
     assert "vera ocr-languages list" in changelog
     assert "vera-lab" in changelog
-    assert "vera>=0.3.2" in intro
+    assert "vera>=0.4.0" in intro
     assert "Open convert log" in desktop
     assert "Layout report" in desktop
     assert "Settings → Layout lab" in desktop
@@ -1197,6 +1197,27 @@ def test_desktop_file_open_clears_library_scope():
     assert "preserveLibrary: false" in app_pkg
 
 
+def test_windows_updater_manifest_is_published():
+    """electron-updater needs latest.yml on the published GitHub release."""
+    workflow = (ROOT / ".github" / "workflows" / "sidecar-release.yml").read_text(encoding="utf-8")
+    package = (ROOT / "packages" / "vera-app" / "package.json").read_text(encoding="utf-8")
+    contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    getting_started = (DOCS / "desktop-app-getting-started.md").read_text(encoding="utf-8")
+    troubleshooting = (DOCS / "troubleshooting.md").read_text(encoding="utf-8")
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+
+    assert '"releaseType": "release"' in package
+    assert "latest.yml" in workflow
+    assert "EP_GH_IGNORE_TIME" in workflow
+    assert "Publish installer update files" in workflow
+    assert "latest.yml" in contributing
+    assert "missing `latest.yml`" in changelog
+    assert "reads `latest.yml`" in getting_started
+    assert "Check for updates cannot find latest.yml" in troubleshooting
+    assert "reads `latest.yml`" in agents
+
+
 def test_desktop_settings_layout_is_documented():
     """Pin the Settings sections, auto-save, and automatic model lists."""
     desktop = (DOCS / "desktop-app-getting-started.md").read_text(encoding="utf-8")
@@ -1378,7 +1399,7 @@ def test_readme_walkthrough_and_embedding_setup():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     blocks = [part.split("```", 1)[0] for part in readme.split("```bash")[1:]]
     first = blocks[0]
-    assert 'python -m pip install "vera>=0.3.2"' in first
+    assert 'python -m pip install "vera>=0.4.0"' in first
     assert "vera convert manual.pdf" in first
     assert first.index("vera convert manual.pdf") < first.index("vera search manual.pdf.vera")
     assert "--pretty" in first

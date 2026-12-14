@@ -34,7 +34,7 @@ Major capabilities:
 Install the CLI from PyPI:
 
 ```bash
-python -m pip install "vera>=0.3.2"
+python -m pip install "vera>=0.4.0"
 ```
 
 That pulls in `vera-doc`, `vera-ingest`, `vera-ingest-pymupdf`, and

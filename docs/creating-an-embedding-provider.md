@@ -67,7 +67,7 @@ build-backend = "setuptools.build_meta"
 name = "vera-example-embeddings"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["vera-doc>=0.3.2", "sentence-transformers>=2.7"]
+dependencies = ["vera-doc>=0.4.0", "sentence-transformers>=2.7"]
 
 [project.entry-points."vera.embedders"]
 custom = "custom_embeddings:CustomEmbedder"

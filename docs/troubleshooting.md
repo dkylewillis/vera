@@ -537,6 +537,16 @@ uv sync --extra dev --extra onnx --extra ml --extra app --extra mcp
 uv run --extra dev python -m pytest -q
 ```
 
+## Check for updates cannot find latest.yml
+
+Installed Windows builds ask GitHub for `latest.yml` on the latest release.
+That file is the update manifest. The installer `.exe` alone is not enough.
+A `v*` tag build publishes `latest.yml`, the installer, and the block map
+together. If **Help > Check for updates** says it cannot find `latest.yml`,
+the latest release is missing that file. The authentication-token sentence
+in the same dialog is GitHub's generic 404 text. It does not mean the app
+has a bad token.
+
 ## Reporting a problem
 
 Include:

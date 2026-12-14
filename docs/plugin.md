@@ -90,10 +90,10 @@ the earlier retrieval tools.
 Use Python 3.10+ and install the server in an environment accessible to the host:
 
 ```bash
-python -m pip install "vera-mcp>=0.3.2,<0.4"
+python -m pip install "vera-mcp>=0.4.0,<0.5"
 ```
 
-For CLI conversion and fallback commands, install `"vera[mcp]>=0.3.2,<0.4"`
+For CLI conversion and fallback commands, install `"vera[mcp]>=0.4.0,<0.5"`
 instead. Semantic/hybrid queries require the model recorded in each archive.
 Hashing requires no download or credentials; other providers may need extras,
 model files, or credentials. Keyword search needs no query embedder.

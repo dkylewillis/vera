@@ -6,7 +6,7 @@ console entry point is `vera`; `python -m vera_cli` invokes the same parser.
 ## Runtime and installation
 
 - Python: 3.10 or newer.
-- Published CLI: `pip install "vera>=0.3.2"`.
+- Published CLI: `pip install "vera>=0.4.0"`.
 - Neural MiniLM embeddings need `vera-doc[ml]`, or `vera-doc[onnx]` plus a
   VERA-exported MiniLM snapshot. Other Sentence Transformers models need
   `vera-doc[ml]`. The first model download requires network access; cached
@@ -17,8 +17,8 @@ console entry point is `vera`; `python -m vera_cli` invokes the same parser.
   replace outputs for unchanged sources, followed by `vera index update`.
   Keyword search needs no embedding model or credentials. Semantic and hybrid
   queries need the archive's recorded provider and model.
-- `vera mcp` requires `pip install "vera[mcp]>=0.3.2"` or
-  `pip install "vera-mcp>=0.3.2"`.
+- `vera mcp` requires `pip install "vera[mcp]>=0.4.0"` or
+  `pip install "vera-mcp>=0.4.0"`.
 - A repository checkout can use:
   `uv sync --extra dev --extra onnx --extra ml --extra app --extra mcp`.
 - Ingest pipeline plugins register under the `vera.ingest_pipelines` entry

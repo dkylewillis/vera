@@ -6,7 +6,7 @@ const { buildConfig } = require('../electron-builder-config.cjs') as {
   buildConfig: (env: NodeJS.ProcessEnv) => {
     win?: { azureSignOptions?: { endpoint?: string }; signExts?: string[] };
     protocols?: { schemes: string[] }[];
-    publish?: { provider: string; owner: string; repo: string }[];
+    publish?: { provider: string; owner: string; repo: string; releaseType?: string }[];
   };
 };
 
@@ -15,7 +15,12 @@ describe('electron-builder config', () => {
     const config = buildConfig({});
     expect(config.win?.azureSignOptions).toBeUndefined();
     expect(config.protocols?.[0]?.schemes).toContain('vera');
-    expect(config.publish?.[0]).toMatchObject({ provider: 'github', owner: 'dkylewillis', repo: 'vera' });
+    expect(config.publish?.[0]).toMatchObject({
+      provider: 'github',
+      owner: 'dkylewillis',
+      repo: 'vera',
+      releaseType: 'release',
+    });
   });
 
   it('signs exe and dll sidecar binaries when Azure credentials are set', () => {

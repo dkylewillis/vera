@@ -1,15 +1,15 @@
 [project]
 name = "vera"
-version = "0.3.2"
+version = "0.4.0"
 description = "Command-line interface for VERA documents"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-  "vera-doc>=0.3.2",
-  "vera-ingest>=0.3.2",
-  "vera-ingest-pymupdf>=0.3.2",
-  "vera-ingest-ooxml>=0.3.2",
-  "vera-embed-openai>=0.3.2",
+  "vera-doc>=0.4.0",
+  "vera-ingest>=0.4.0",
+  "vera-ingest-pymupdf>=0.4.0",
+  "vera-ingest-ooxml>=0.4.0",
+  "vera-embed-openai>=0.4.0",
 ]
 authors = [{name = "Kyle Willis"}]
 license = {text = "Apache-2.0"}
@@ -27,8 +27,8 @@ Repository = "https://github.com/dkylewillis/vera"
 Documentation = "https://dkylewillis.github.io/vera/packages/vera-cli/"
 
 [project.optional-dependencies]
-mcp = ["vera-mcp>=0.3.2"]
-docling = ["vera-ingest-docling>=0.3.2"]
+mcp = ["vera-mcp>=0.4.0"]
+docling = ["vera-ingest-docling>=0.4.0"]
 
 [project.scripts]
 vera = "vera_cli:main"

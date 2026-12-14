@@ -19,7 +19,7 @@ With Python 3.10+, convert a single document. Conversion already builds its
 search index. `--pretty` prints human-readable results instead of raw JSON:
 
 ```bash
-python -m pip install "vera>=0.3.2"
+python -m pip install "vera>=0.4.0"
 
 vera convert manual.pdf
 vera convert memo.docx
@@ -280,5 +280,5 @@ The Windows installer checks GitHub Releases for updates.
 - [Format specification](docs/vera-spec-v0.2.md) · [Architecture](docs/architecture.md) · [Packages](packages/README.md)
 - [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Troubleshooting](docs/troubleshooting.md)
 
-VERA is experimental and pre-1.0. Release **0.3.x** versions the software;
+VERA is experimental and pre-1.0. Release **0.4.0** versions the software;
 the archive format remains **0.2**. Licensed under [Apache-2.0](LICENSE).

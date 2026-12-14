@@ -61,8 +61,10 @@ npm --prefix packages/vera-app exec -- electron-builder --win nsis --publish nev
 
 The installer is a Windows NSIS build (`VERA.Setup.<version>.exe`). It cannot
 be produced on Linux or macOS because the frozen sidecar is a Windows
-PyInstaller binary. Attach the CI artifact to the GitHub Release after the
-tag build finishes.
+PyInstaller binary. A `v*` tag build publishes that installer, `latest.yml`,
+and the block map to the GitHub Release. **Help > Check for updates** reads
+`latest.yml` from the latest release; attaching only the `.exe` makes the
+check fail.
 
 `export_minilm_onnx.py` writes a VERA-owned MiniLM graph (compare it with
 `compare_minilm_onnx.py` before bumping `EXPECTED_MODEL_SHA256` in

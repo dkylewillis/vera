@@ -2,11 +2,33 @@
 
 Notable changes to VERA software, CLI, and Python APIs.
 
-**0.3.x versions the packages, CLI, and desktop app.** The `.vera` archive
+**0.4.0 versions the packages, CLI, and desktop app.** The `.vera` archive
 format remains **0.2**. Existing archives are compatible; you do not need to
 reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ## [Unreleased]
+
+## [0.4.0] — 2026-12-13
+
+Software, CLI, and Python APIs are **0.4.0**. The `.vera` archive format
+remains **0.2**. Archives from 0.3.x stay compatible.
+
+### Highlights
+
+- Managed libraries keep archives, the collection index, and a 30-day trash
+  under a hidden `.vera/` folder, and stay in sync when files change.
+- Word, PowerPoint, and Excel convert with the bundled `ooxml` pipeline.
+  `vera convert manual.pdf` writes `manual.pdf.vera`.
+- **Allow cloud agents** replaces **ChatGPT Bridge**. A signed-in cloud
+  assistant uses the libraries shared from the open desktop app.
+- **Settings → Plugins** installs pure-Python ingest wheels. Docling and
+  other pipelines the installer does not include run in a separate Python
+  environment you choose.
+- Chat modes, slash commands, and `vera filter` cover a complete set of
+  records. A library can assign a different PDF pipeline to folders such as
+  drawing sets.
+- Installed Windows builds update from GitHub Releases. **Help > Check for
+  updates** reads `latest.yml` published with the installer.
 
 ### Added
 
@@ -20,18 +42,17 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
   Citations without it stay single rows.
 - Desktop Convert renders plugin inputs with React JSON Schema Form. A
   plugin that publishes an inputs schema, including vision settings and
-  extract field cards, is drawn from that schema.
-  advertise `extraction_supported`, `extraction_regions_supported`,
+  extract field cards, is drawn from that schema. Pipelines can advertise
+  `extraction_supported`, `extraction_regions_supported`,
   `extraction_preview_supported`, and optional `extraction_templates` on
   `PipelineDescriptor`, plus a `preview_extraction` hook for
   `preview_ingest_extraction`. Plansheet uses this path with no automatic
   default and advertises its `construction` template (`project_type`, `city`,
-  `  lot_acres`, `building_sqft`, all `embed` false). Choosing a pipeline loads
+  `lot_acres`, `building_sqft`, all `embed` false). Choosing a pipeline loads
   that pipeline's saved template when one exists, and otherwise the plugin
   template. **Load template** and **Save template** read and write that one
   JSON file. The plugin template is left unchanged. `--where` accepts
-  `field.gte` and `field.lte` for numeric
-  metadata.
+  `field.gte` and `field.lte` for numeric metadata.
 - Chat modes and slash commands can pre-fill tool arguments. A mode file
   line such as `search.where: {"record_type": "detail"}` is applied before
   the tool runs, and the model cannot remove it. `search` and `filter`
@@ -140,6 +161,10 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ### Fixed
 
+- Installed Windows builds can check for updates. The GitHub Release was
+  missing `latest.yml`, so **Help > Check for updates** stopped with a 404.
+  Tag builds publish `latest.yml` and the installer block map with the NSIS
+  installer, including when that release already exists.
 - The Windows release includes the cloud relay. The release gate fails when
   `VERA_PRO_RELAY_URL` is unset, so a GitHub installer no longer ships with
   cloud agents disconnected.

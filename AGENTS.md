@@ -322,7 +322,8 @@ non-obvious caveats for this environment; standard commands live in the sections
   timing lines (`elapsed_ms`) go to
   sidecar stderr and are teed to `userData/logs/sidecar.log`; open it from
   **File > Open convert log...**. Installed Windows builds check GitHub Releases
-  for updates (**Help > Check for updates**). Azure Trusted Signing runs only when
+  for updates (**Help > Check for updates**). That check reads `latest.yml` on
+  the latest release; tag builds publish it with the installer. Azure Trusted Signing runs only when
   the release workflow has `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`,
   `AZURE_SIGN_ENDPOINT`, `AZURE_SIGN_PROFILE`, and `AZURE_SIGN_ACCOUNT`.
 - MCP server (optional): `uv run --extra mcp vera mcp` (long-running stdio; no `--json`).

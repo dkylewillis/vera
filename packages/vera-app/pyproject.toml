@@ -1,17 +1,17 @@
 [project]
 name = "vera-app"
-version = "0.3.2"
+version = "0.4.0"
 description = "Python sidecar for the VERA desktop app"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-  "vera-doc[onnx]>=0.3.2",
-  "vera-ingest>=0.3.2",
-  "vera-ingest-pymupdf>=0.3.2",
-  "vera-ingest-ooxml>=0.3.2",
-  "vera-embed-openai>=0.3.2",
-  "vera-mcp[viewer]>=0.3.2",
-  "vera-lab>=0.3.2",
+  "vera-doc[onnx]>=0.4.0",
+  "vera-ingest>=0.4.0",
+  "vera-ingest-pymupdf>=0.4.0",
+  "vera-ingest-ooxml>=0.4.0",
+  "vera-embed-openai>=0.4.0",
+  "vera-mcp[viewer]>=0.4.0",
+  "vera-lab>=0.4.0",
   "markdown-it-py>=3",
 ]
 authors = [{name = "Kyle Willis"}]

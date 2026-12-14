@@ -10,8 +10,9 @@ sections describe running and packaging it from a repository checkout.
 Download the `VERA.Setup.<version>.exe` installer from the
 [latest GitHub Release](https://github.com/dkylewillis/vera/releases), run it,
 and then open VERA from the Start menu. Installed builds check that release
-for updates at startup. **Help > Check for updates** checks again. A download
-installs the next time you restart VERA.
+for updates at startup. The check reads `latest.yml` published with the
+installer. **Help > Check for updates** checks again. A download installs the
+next time you restart VERA.
 
 The installer registers `.vera` archives and the `vera://` link used by VERA
 Pro sign-in. After choosing VERA as

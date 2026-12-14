@@ -19,7 +19,7 @@ archives stay compatible.
 Install the CLI and its dependencies:
 
 ```bash
-python -m pip install "vera>=0.3.2"
+python -m pip install "vera>=0.4.0"
 ```
 
 That installs `vera-doc`, `vera-ingest`, `vera-ingest-pymupdf`, and
@@ -27,7 +27,7 @@ That installs `vera-doc`, `vera-ingest`, `vera-ingest-pymupdf`, and
 Add MCP support with:
 
 ```bash
-python -m pip install "vera[mcp]>=0.3.2"
+python -m pip install "vera[mcp]>=0.4.0"
 ```
 
 Verify that the console script is available:

@@ -1,11 +1,11 @@
 [project]
 name = "vera-ingest-ooxml"
-version = "0.3.2"
+version = "0.4.0"
 description = "Lightweight Word, PowerPoint, and Excel ingest pipeline for VERA"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-  "vera-ingest>=0.3.2",
+  "vera-ingest>=0.4.0",
   "python-docx>=1.1",
   "python-pptx>=1.0",
   "openpyxl>=3.1",
