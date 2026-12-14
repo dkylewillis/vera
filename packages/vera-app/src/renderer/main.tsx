@@ -23,7 +23,7 @@ import { CenterSearchView } from './components/CenterSearchView';
 import { ChatsSidebar } from './components/ChatsSidebar';
 import { ConvertPanel } from './components/ConvertPanel';
 import { DocumentInfoPanel } from './components/DocumentInfoPanel';
-import { LibraryFolderPanel } from './components/LibraryFolderPanel';
+import { LibraryFolderPanel, libraryPanelStatsFrom } from './components/LibraryFolderPanel';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { LibraryIndexModal, type IndexPrompt } from './components/LibraryIndexModal';
 import { AdoptLibraryModal, LibraryTrashModal } from './components/ManagedLibraryModal';
@@ -1125,7 +1125,10 @@ function App() {
     setErrorMessage(null);
     setViewerCollapsed(false);
     setViewerExpanded(false);
-    if (sameFsPath(folderPath, root)) void inspectLibrary(folderPath);
+    if (sameFsPath(folderPath, root)) {
+      void inspectLibrary(folderPath);
+      if (!indexStatuses[folderPath]) void refreshIndexStatus(folderPath);
+    }
   }
 
   function dismissFolderInspector() {
@@ -2848,6 +2851,9 @@ function App() {
                 embeddingProviders={embeddingProviders}
                 embeddingDescriptors={embeddingDescriptors}
                 saving={folderPipelineSaving}
+                stats={sameFsPath(folderInspectorPath, folderInspectorRoot)
+                  ? libraryPanelStatsFrom(indexStatuses[folderInspectorRoot], libraryRootInspect(folderInspectorRoot))
+                  : null}
                 indexDetails={sameFsPath(folderInspectorPath, folderInspectorRoot) ? (
                   <DocumentInfoPanel
                     viewerInfoPath={folderInspectorRoot}

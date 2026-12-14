@@ -8,6 +8,10 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ## [Unreleased]
 
+### Added
+
+- The desktop library panel summarizes documents, pages, and index coverage, and labels pipeline settings under **Ingestion pipeline inputs**.
+
 ## [0.4.0] — 2026-12-13
 
 Software, CLI, and Python APIs are **0.4.0**. The `.vera` archive format

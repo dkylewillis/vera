@@ -244,11 +244,14 @@ viewer's **Info** tab keeps **Inspect** available for an explicit validation
 scan of a library and shows document inspection, validation, export, and page
 text details beside the source they describe. Individual archive metadata is
 inspected automatically when Document Info opens. The library panel's
-**Index** section exposes the explicit **Inspect** action. Selecting a
+**Index** section exposes the explicit **Inspect** action. The library root
+summarizes documents found and searchable, pages, index coverage, and whether
+the index is fresh. Selecting a
 library or one of its folders while no document is open shows that folder in
-the right pane: the PDF pipeline in effect, where it was set, each installed
-pipeline or **Same as parent folder** (**Library default** on the library),
-and that pipeline's inputs. The library root also shows the embedding model
+the right pane in two sections. **Pipeline** shows the PDF pipeline in effect, where
+it was set, and each installed pipeline or **Same as parent folder** (**Library
+default** on the library). **Ingestion pipeline inputs** groups that pipeline's
+settings by what they change, with a control that matches the setting. The library root also shows the embedding model
 sync will use and, under **Index**, the counts, freshness, storage, and model
 groups that Library Info used to show on their own. A document that is already
 open stays in the viewer; **Library** in the viewer header opens the pane and

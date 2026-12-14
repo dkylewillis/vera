@@ -1,8 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { EmbedderDescriptor, PipelineDescriptor, PipelineOptions } from '../../shared/contracts';
+import { formatBytes } from '../lib/formatting';
+import type { InspectResult, LibraryIndexStatus } from '../types';
 import { EmbedderConfigForm } from './EmbedderConfigForm';
-import { InputsForm, optionsForPlugin } from './InputsForm';
+import { InputsForm, optionsForPlugin, pluginInputsSchema } from './InputsForm';
 import { OcrLanguagePackManager } from './OcrLanguagePackManager';
+import { PipelineInputs } from './PipelineInputs';
 import {
   CUSTOM_EMBEDDING_VALUE,
   DEFAULT_EMBEDDING_MODEL,
@@ -24,6 +27,41 @@ import {
 } from '../lib/libraryPipelines';
 
 const INHERIT = '';
+
+function usesExtractSchema(descriptor: PipelineDescriptor | null): boolean {
+  const properties = pluginInputsSchema(descriptor)?.properties;
+  return Boolean(properties && typeof properties === 'object' && 'settings' in properties && 'extract' in properties);
+}
+
+export type LibraryPanelStats = {
+  indexedDocuments: number | null;
+  discoveredDocuments: number | null;
+  skippedDocuments: number | null;
+  pages: number | null;
+  indexedChunks: number | null;
+  sourceChunks: number | null;
+  indexExists: boolean | null;
+  indexFresh: boolean | null;
+  indexBytes: number | null;
+};
+
+/** Counts for the library summary. Inspect fills pages; index status fills coverage. */
+export function libraryPanelStatsFrom(
+  status: LibraryIndexStatus | null | undefined,
+  report: Pick<InspectResult, 'file_count' | 'discovered_file_count' | 'skipped' | 'pages'> | null | undefined,
+): LibraryPanelStats {
+  return {
+    indexedDocuments: report?.file_count ?? status?.file_count ?? null,
+    discoveredDocuments: report?.discovered_file_count ?? status?.discovered ?? null,
+    skippedDocuments: report?.skipped ?? status?.skipped ?? null,
+    pages: report?.pages ?? null,
+    indexedChunks: status?.indexed_chunks ?? null,
+    sourceChunks: status?.source_chunks ?? null,
+    indexExists: status ? status.exists : null,
+    indexFresh: status ? status.fresh : null,
+    indexBytes: status?.index_size_bytes ?? null,
+  };
+}
 
 function sameSpec(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -73,6 +111,7 @@ export function LibraryFolderPanel({
   embeddingProviders,
   embeddingDescriptors,
   saving = false,
+  stats = null,
   indexDetails = null,
   onSavePipeline,
   onSaveEmbedding,
@@ -85,6 +124,8 @@ export function LibraryFolderPanel({
   embeddingProviders: string[];
   embeddingDescriptors: EmbedderDescriptor[];
   saving?: boolean;
+  /** Library totals. Shown on the library root. */
+  stats?: LibraryPanelStats | null;
   /** Index report, shown only for the library root. */
   indexDetails?: ReactNode;
   onSavePipeline: (folderPath: string, parser: string | null, pipelineOptions?: PipelineOptions) => void;
@@ -158,6 +199,17 @@ export function LibraryFolderPanel({
   const savedModel = pipelines.model || DEFAULT_EMBEDDING_MODEL;
   const embeddingDirty = modelValue !== savedModel || !sameOptions(embedderOptions, asPipelineOptions(pipelines.embedder_options));
   const customSelected = embeddingSelectValue(model) === CUSTOM_EMBEDDING_VALUE;
+  const complexInputs = usesExtractSchema(activeDescriptor);
+  const flatFields = complexInputs ? [] : (activeDescriptor?.fields ?? []);
+  const showOcrPacks = activeDescriptor?.capabilities?.ocr_engine === 'tesseract';
+  const showInputs = complexInputs
+    || flatFields.length > 0
+    || Boolean(activeDescriptor?.notes?.some((note) => note.trim()))
+    || showOcrPacks;
+  const inputsLocked = saving || selected === INHERIT;
+  const optionsNote = selected === INHERIT
+    ? `${activeName} is using these settings, set by ${pipelineSourceLabel(state.inherited.ruleFolder)}. Choose a pipeline for this folder to change them.`
+    : `These settings belong to ${activeName}. They change how that pipeline splits pages and reads scanned text.`;
 
   function choose(spec: string) {
     setSelected(spec);
@@ -177,10 +229,13 @@ export function LibraryFolderPanel({
         <h3>{isRoot ? 'Library' : fileName(folderPath)}</h3>
         <p className="sideMuted" title={folderPath}>{folderPath}</p>
       </header>
-      <p className="libraryFolderSummary">
-        PDFs here use <strong>{activeName}</strong>. {sourceLine}
-      </p>
-      <div className="folderPipelineChoices" role="radiogroup" aria-label="PDF pipeline">
+      {isRoot && stats ? <LibraryStats stats={stats} /> : null}
+      <section className="librarySection" aria-labelledby="library-pipeline-heading">
+        <h3 id="library-pipeline-heading">Pipeline</h3>
+        <p className="libraryFolderSummary">
+          PDFs here use <strong>{activeName}</strong>. {sourceLine}
+        </p>
+        <div className="folderPipelineChoices" role="radiogroup" aria-label="PDF pipeline">
         <label className={`folderPipelineChoice${selected === INHERIT ? ' selected' : ''}`}>
           <input
             type="radio"
@@ -216,34 +271,55 @@ export function LibraryFolderPanel({
             </span>
           </label>
         ))}
-      </div>
-      <InputsForm
-        descriptor={activeDescriptor}
-        values={options}
-        disabled={saving || selected === INHERIT}
-        onChange={setOptions}
-      />
-      {selected === INHERIT ? (
-        <p className="sideMuted">Choose a pipeline for this folder to change its inputs.</p>
+        </div>
+      </section>
+      {showInputs ? (
+        <section className="librarySection" aria-labelledby="library-inputs-heading">
+          <h3 id="library-inputs-heading">Ingestion pipeline inputs</h3>
+          <p className="sideMuted">{optionsNote}</p>
+          {complexInputs ? (
+            <InputsForm
+              descriptor={activeDescriptor}
+              values={options}
+              disabled={inputsLocked}
+              onChange={setOptions}
+            />
+          ) : (
+            <PipelineInputs
+              fields={flatFields}
+              values={options}
+              disabled={inputsLocked}
+              onChange={setOptions}
+              ocrExtra={showOcrPacks ? (
+                <OcrLanguagePackManager
+                  language={String(options.ocr_language ?? 'eng')}
+                  disabled={inputsLocked}
+                />
+              ) : null}
+            />
+          )}
+          {complexInputs && showOcrPacks ? (
+            <OcrLanguagePackManager
+              language={String(options.ocr_language ?? 'eng')}
+              disabled={inputsLocked}
+            />
+          ) : null}
+        </section>
       ) : null}
-      {activeDescriptor?.capabilities?.ocr_engine === 'tesseract' ? (
-        <OcrLanguagePackManager
-          language={String(options.ocr_language ?? 'eng')}
-          disabled={saving || selected === INHERIT}
-        />
-      ) : null}
-      <p className="sideMuted">
-        Saving reconverts PDFs here whose pipeline or inputs changed. Subfolders follow this choice unless they set their own.
-      </p>
-      <div className="libraryFolderActions">
-        <button
-          type="button"
-          className="primaryAction"
-          disabled={saving || !pipelineDirty}
-          onClick={() => onSavePipeline(folderPath, selected || null, selected ? options : undefined)}
-        >
-          {saving ? 'Saving…' : 'Save and sync'}
-        </button>
+      <div className="libraryCommit">
+        <p className="sideMuted">
+          Saving reconverts PDFs here whose pipeline or inputs changed. Subfolders follow this choice unless they set their own.
+        </p>
+        <div className="libraryFolderActions">
+          <button
+            type="button"
+            className="primaryAction"
+            disabled={saving || !pipelineDirty}
+            onClick={() => onSavePipeline(folderPath, selected || null, selected ? options : undefined)}
+          >
+            {saving ? 'Saving…' : 'Save and sync'}
+          </button>
+        </div>
       </div>
       {isRoot ? (
         <section className="libraryEmbedding">
@@ -333,4 +409,127 @@ export function LibraryFolderPanel({
 
 function sameOptions(left: PipelineOptions | Record<string, unknown>, right: PipelineOptions | Record<string, unknown>): boolean {
   return stableOptions(left) === stableOptions(right);
+}
+
+function formatCount(value: number | null): string {
+  if (value == null) return '-';
+  return value.toLocaleString();
+}
+
+type StatBar = { value: number; max: number; label: string };
+
+function LibraryStats({ stats }: { stats: LibraryPanelStats }) {
+  const known = stats.indexedDocuments != null
+    || stats.discoveredDocuments != null
+    || stats.pages != null
+    || stats.sourceChunks != null
+    || stats.indexExists != null;
+  if (!known) {
+    return (
+      <section className="libraryStats libraryStats--pending" aria-label="Library stats">
+        <p className="sideMuted">Totals show here once this library has been checked.</p>
+      </section>
+    );
+  }
+
+  const documents = documentsPresentation(stats);
+  const coverage = coveragePresentation(stats);
+  const index = indexPresentation(stats);
+  return (
+    <section className="libraryStats" aria-label="Library stats">
+      <StatCard label="Documents" value={documents.value} detail={documents.detail} bar={documents.bar} />
+      <StatCard label="Pages" value={formatCount(stats.pages)} />
+      <StatCard label="Coverage" value={coverage.value} detail={coverage.detail} bar={coverage.bar} />
+      <StatCard label="Index" value={index.text} detail={index.detail} tone={index.tone} />
+    </section>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  detail = '',
+  bar = null,
+  tone = '',
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  bar?: StatBar | null;
+  tone?: '' | 'good' | 'warn';
+}) {
+  return (
+    <article className="libraryStat">
+      <span className={tone ? `libraryStatValue libraryStatValue--${tone}` : 'libraryStatValue'}>{value}</span>
+      <span className="libraryStatLabel">{label}</span>
+      {detail ? <span className="libraryStatDetail">{detail}</span> : null}
+      {bar ? <StatMeter bar={bar} /> : null}
+    </article>
+  );
+}
+
+function StatMeter({ bar }: { bar: StatBar }) {
+  const width = bar.max > 0 ? Math.max(0, Math.min(100, (bar.value / bar.max) * 100)) : 0;
+  return (
+    <div
+      className="libraryStatBar"
+      role="meter"
+      aria-label={bar.label}
+      aria-valuemin={0}
+      aria-valuemax={bar.max}
+      aria-valuenow={bar.value}
+    >
+      <span style={{ width: `${width}%` }} />
+    </div>
+  );
+}
+
+function documentsPresentation(stats: LibraryPanelStats): { value: string; detail: string; bar: StatBar | null } {
+  const indexed = stats.indexedDocuments;
+  const found = stats.discoveredDocuments;
+  const skipped = stats.skippedDocuments;
+  const parts: string[] = [];
+  if (indexed != null && found != null) {
+    if (found === 0) parts.push('None yet');
+    else if (indexed >= found) parts.push('All searchable');
+    else parts.push(`${formatCount(indexed)} searchable`);
+  } else if (indexed != null) {
+    parts.push('Searchable');
+  }
+  if (skipped != null && skipped > 0) parts.push(`${formatCount(skipped)} skipped`);
+  const bar = indexed != null && found != null && found > 0
+    ? {
+      value: Math.min(indexed, found),
+      max: found,
+      label: `${formatCount(Math.min(indexed, found))} of ${formatCount(found)} documents searchable`,
+    }
+    : null;
+  return { value: formatCount(found ?? indexed), detail: parts.join(' · '), bar };
+}
+
+function coveragePresentation(stats: LibraryPanelStats): { value: string; detail: string; bar: StatBar | null } {
+  const indexed = stats.indexedChunks;
+  const source = stats.sourceChunks;
+  if (source == null || indexed == null || source <= 0) {
+    return { value: '-', detail: source === 0 ? 'No chunks yet' : '', bar: null };
+  }
+  const shown = Math.min(indexed, source);
+  const pct = Math.round((shown / source) * 100);
+  return {
+    value: `${pct}%`,
+    detail: `${formatCount(shown)} of ${formatCount(source)} chunks`,
+    bar: {
+      value: shown,
+      max: source,
+      label: `${formatCount(shown)} of ${formatCount(source)} chunks in the index`,
+    },
+  };
+}
+
+function indexPresentation(stats: LibraryPanelStats): { text: string; detail: string; tone: '' | 'good' | 'warn' } {
+  if (stats.indexExists == null) return { text: '-', detail: '', tone: '' };
+  if (!stats.indexExists) return { text: 'Missing', detail: 'Not built yet', tone: 'warn' };
+  const size = stats.indexBytes == null ? '' : formatBytes(stats.indexBytes);
+  if (stats.indexFresh) return { text: 'Fresh', detail: size, tone: 'good' };
+  return { text: 'Stale', detail: size, tone: 'warn' };
 }

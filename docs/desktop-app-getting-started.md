@@ -79,9 +79,12 @@ PDF pipeline (see [Plugins](#plugins)), making a folder a library first asks
 which one its PDFs should use, before conversion starts. **Use default**
 starts with `pymupdf`. For example, the optional `plans` plugin reads
 lettering drawn as linework and keeps detail titles searchable in drawing
-sets. After that, the right pane shows the library. It names the pipeline
-PDFs use, lists each installed pipeline (and **Library default**), and shows
-that pipeline's inputs. **Save and sync** writes the choice into the
+sets. After that, the right pane shows the library. Totals across the top count
+documents found and how many are searchable, pages, how much of the text is
+in the search index, and whether that index is fresh. **Pipeline** names the pipeline PDFs use and lists each installed pipeline
+(and **Library default**). **Ingestion pipeline inputs** is separate: sizes
+use a stepper, a short set of choices uses buttons, a long list uses a menu,
+and an on or off setting uses a switch. **Save and sync** writes the choice into the
 library's hidden `.vera/library.json` (the same rules `vera library pipeline`
 edits) and reconverts PDFs whose pipeline or inputs changed. The library
 itself also has its embedding model. **Save embedding** reconverts the
@@ -94,9 +97,9 @@ where that was set. A pipeline that also reads other formats, such as
 Docling with Word files, says so. Double-click a library to open the same
 pane. If a document is already open, it stays open; **Library** in the
 viewer switches to the folder's settings. Index counts, freshness, and
-storage sit under **Index** on the library. Convert, for a folder inside a
-library, syncs those saved settings instead of the options on the Convert
-view.
+storage also sit under **Index** on the library, with **Inspect**. Convert,
+for a folder inside a library, syncs those saved settings instead of the
+options on the Convert view.
 
 The library list is stored in `localStorage` (`vera.libraryPaths`).
 
