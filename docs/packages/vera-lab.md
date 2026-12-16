@@ -32,7 +32,7 @@ uv sync --extra dev
 vera-lab manual.pdf -o report.html --parser pymupdf
 vera-lab manual.pdf -o report.html --parser docling --pipeline-option ocr_mode=off
 
-# Compare parsers (sidebar switcher + stats diff)
+# Compare parsers (icon bar switcher + stats diff)
 vera-lab manual.pdf -o compare.html --parser pymupdf --parser docling
 
 # Inspect a written archive (requires an embedded source PDF)
@@ -57,10 +57,16 @@ Useful flags:
 | `--pages 1-5,8` | Page selection |
 | `--max-pages N` | Cap rasterized pages (default 25) |
 
-Open the HTML file in a browser. The page images scroll on their own; the
-file structure and the selection stay in the side pane and scroll separately. File, chunk, map, and Index are separate
-views. Index is one list grouped by `record_type`. The chunk view is one
-row of `chunks`. The map is a separate view of the tables and the links
+Open the HTML file in a browser. A bar across the top lists the archive as
+document icons. Pages, Blocks, Chunks, Figures, and Tables are the extracted
+data. Tables is a filtered view of `viewer_blocks` where `block_type` is
+`table`, plus markdown tables inside chunk text. It is not a separate SQLite
+table. Metadata, Schema, Issues, and Compare (only when two parsers are
+compared) sit after a divider and use the full width. Pages open full width;
+the other extracted types keep the page image beside their list, and a row
+jumps to that record's box on the page. Each view names its backing table,
+such as `chunks.metadata_json` or `attachments` / `viewer_blocks`, and can
+open that node on the schema map. The map draws the tables and the links
 between them: `regions` is stored on the chunk, and `regions.block_id`
 points at one object in the `viewer_blocks` attachment. Keys added by the
 ingest pipeline are listed on that map in amber. Open a box to list every key stored on that object. The file structure uses the stored
@@ -70,9 +76,10 @@ with `metadata_json` and `regions`, then `embeddings`, `attachments`,
 by the ingest pipeline are amber. Scalar fields stay in a key/value
 table. Nested objects stay nested. A long list, such as `ingest_warnings`
 or `title_mismatches`, sits full width under its key. The sheet boxes are `viewer_blocks`, filtered by `block_type`: paragraph,
-heading, table, caption, image, or other. Click a box or an Index row. The selection shows that
+heading, table, caption, image, or other. Click a box on the page. The selection shows that
 chunk's `chunk_id`, its `metadata_json`, and the `viewer_blocks` object
-linked by `regions.block_id`. Success prints the output path; failures print `vera-lab: ...`
+linked by `regions.block_id` without switching icons. Chunks are grouped by
+`record_type`. Success prints the output path; failures print `vera-lab: ...`
 to stderr and exit 1.
 
 ## Constraints

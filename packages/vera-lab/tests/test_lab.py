@@ -248,6 +248,7 @@ def test_stats_token_histogram_and_counts():
     )
     stats = compute_stats(document)
     assert stats["block_count"] == 2
+    assert stats["table_block_count"] == 0
     assert stats["chunk_count"] == 2
     assert stats["blocks_by_type"] == {"heading": 1, "paragraph": 1}
     assert stats["token_count"]["min"] == 10
@@ -282,6 +283,10 @@ def test_live_report_payload_keys(tmp_path: Path):
     }
     assert document["mode"] == "live"
     assert run["rendered_pages"]
+    assert 'id="archive-nav"' in html
+    assert 'data-layout="viewer"' in html
+    assert 'id="inspector"' in html
+    assert 'id="full-stage"' in html
 
 
 def test_archive_round_trip(tmp_path: Path):

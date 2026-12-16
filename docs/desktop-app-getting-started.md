@@ -129,7 +129,9 @@ Checking files overrides the folder scope. Right-clicking a converted document o
 Moving the archive to the Recycle Bin leaves the source file in place. **Layout report** writes a vera-lab HTML
 page for that archive into the folder from **Settings → Layout lab** and opens
 it. The report keeps the archive's own folders under that directory, so two
-files with the same name stay apart. Until that folder is set, the menu item
+files with the same name stay apart. The page lists Pages, Blocks, Chunks,
+Figures, and Tables, plus archive metadata, the SQLite schema, and layout
+issues. Until that folder is set, the menu item
 opens Layout lab settings. The packaged app includes vera-lab.
 
 ## Settings

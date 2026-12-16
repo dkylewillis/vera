@@ -151,49 +151,56 @@ def _render_html(payload: dict[str, Any]) -> str:
       <h1 id="title">vera-lab</h1>
       <div class="meta" id="subtitle"></div>
     </div>
-    <div class="controls">
-      <div class="parser-switch" id="parser-switch"></div>
-      <label><input type="checkbox" data-layer="paragraph" checked /><i class="layer-swatch paragraph"></i>paragraph</label>
-      <label><input type="checkbox" data-layer="heading" checked /><i class="layer-swatch heading"></i>heading</label>
-      <label><input type="checkbox" data-layer="table" checked /><i class="layer-swatch table"></i>table</label>
-      <label><input type="checkbox" data-layer="caption" checked /><i class="layer-swatch caption"></i>caption</label>
-      <label><input type="checkbox" data-layer="image" checked /><i class="layer-swatch image"></i>image</label>
-      <label><input type="checkbox" data-layer="other" checked /><i class="layer-swatch other"></i>other</label>
-    </div>
   </header>
-  <div class="layout">
+  <nav class="archive-nav" id="archive-nav" aria-label="Archive data">
+    <div class="nav-items" id="nav-items"></div>
+    <div class="parser-switch" id="parser-switch"></div>
+  </nav>
+  <div class="workspace" id="workspace" data-layout="viewer">
     <div class="viewer">
-      <nav class="pager" id="pager" aria-label="Pages"></nav>
+      <div class="viewer-toolbar">
+        <nav class="pager" id="pager" aria-label="Pages"></nav>
+        <button type="button" id="outline-toggle" class="outline-toggle" hidden>Outline</button>
+        <div class="layer-controls" id="layer-controls">
+          <label><input type="checkbox" data-layer="paragraph" checked /><i class="layer-swatch paragraph"></i>paragraph</label>
+          <label><input type="checkbox" data-layer="heading" checked /><i class="layer-swatch heading"></i>heading</label>
+          <label><input type="checkbox" data-layer="table" checked /><i class="layer-swatch table"></i>table</label>
+          <label><input type="checkbox" data-layer="caption" checked /><i class="layer-swatch caption"></i>caption</label>
+          <label><input type="checkbox" data-layer="image" checked /><i class="layer-swatch image"></i>image</label>
+          <label><input type="checkbox" data-layer="other" checked /><i class="layer-swatch other"></i>other</label>
+        </div>
+      </div>
       <main class="pages" id="pages"></main>
     </div>
-    <aside class="sidebar">
-      <div class="inspector-tabs" role="tablist">
-        <button type="button" data-tab="chunk" role="tab">chunk</button>
-        <button type="button" data-tab="file" class="active" role="tab" aria-selected="true">File</button>
-        <button type="button" data-tab="map" role="tab">map</button>
-        <button type="button" data-tab="index" role="tab">Index</button>
-      </div>
-      <div class="inspector-body">
-        <div class="tab-panel" data-panel="chunk" hidden>
-          <div class="detail" id="detail">Click a region on the sheet.</div>
-        </div>
-        <div class="tab-panel" data-panel="file">
-          <section data-section="compare" hidden>
-            <div id="compare"></div>
-          </section>
+    <aside class="inspector archive-detail" id="inspector">
+      <div id="inspector-header"></div>
+      <div class="inspector-body" id="inspector-body"></div>
+      <div class="inspector-body" id="selection-detail" hidden></div>
+    </aside>
+    <main class="full-stage archive-detail" id="full-stage">
+      <div id="full-header"></div>
+      <div class="full-body">
+        <div data-full="metadata">
           <div id="archive"></div>
           <p id="counts" class="counts"></p>
-          <div id="issues"></div>
+          <div id="metadata-stats"></div>
         </div>
-        <div class="tab-panel" data-panel="map" hidden>
+        <div data-full="schema" hidden>
+          <div class="schema-tools">
+            <button type="button" id="schema-expand">Expand all</button>
+            <button type="button" id="schema-collapse">Collapse all</button>
+          </div>
           <div id="schema-map"></div>
         </div>
-        <div class="tab-panel" data-panel="index" hidden>
-          <input id="index-filter" class="index-filter" type="search" placeholder="Filter records" />
-          <div id="chunk-index"></div>
+        <div data-full="issues" hidden>
+          <div id="issue-filters"></div>
+          <div id="issues"></div>
+        </div>
+        <div data-full="compare" hidden>
+          <div id="compare"></div>
         </div>
       </div>
-    </aside>
+    </main>
   </div>
   <script>
 window.__VERA_LAB__ = {data_json};

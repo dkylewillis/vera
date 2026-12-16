@@ -2,10 +2,28 @@
   const data = window.__VERA_LAB__;
   if (!data) return;
 
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("embedded") === "1") document.body.classList.add("is-embedded");
+  const theme = params.get("theme");
+  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+
   const state = {
     runIndex: 0,
+    activeView: "pages",
+    previousView: null,
     selected: null,
+    inspectingSelection: false,
+    pagesOutlineOpen: false,
+    viewerScrollTop: 0,
+    pendingPage: null,
     visiblePage: null,
+    blockTypeFilter: "all",
+    blockQuery: "",
+    chunkQuery: "",
+    figureQuery: "",
+    issueSeverityFilter: "all",
+    soloTables: false,
+    tablesCache: new WeakMap(),
   };
 
   const body = document.body;
@@ -72,19 +90,37 @@
   }
 
   function scrollToPage(pageNumber) {
-    const pages = document.getElementById("pages");
-    const card = document.getElementById(`page-${pageNumber}`);
-    if (!pages || !card) return;
-    const top = card.getBoundingClientRect().top - pages.getBoundingClientRect().top + pages.scrollTop;
-    pages.scrollTo({ top: Math.max(0, top - 8), behavior: "smooth" });
+    window.requestAnimationFrame(() => {
+      const pages = document.getElementById("pages");
+      const card = document.getElementById(`page-${pageNumber}`);
+      if (!pages || !card) return;
+      const top = card.getBoundingClientRect().top - pages.getBoundingClientRect().top + pages.scrollTop;
+      pages.scrollTo({ top: Math.max(0, top - 8), behavior: "smooth" });
+    });
+  }
+
+  function cssEscape(value) {
+    const text = String(value);
+    return typeof CSS !== "undefined" && CSS.escape ? CSS.escape(text) : text.replace(/"/g, "");
   }
 
   function select(kind, id) {
     state.selected = { kind, id };
-    document.querySelectorAll(".overlay.selected, .overlay.related, .list button.selected").forEach((element) => {
+    state.inspectingSelection = true;
+    applyLayout();
+    renderStage();
+    highlightSelection();
+    const detail = document.getElementById("selection-detail");
+    if (detail) detail.scrollTop = 0;
+  }
+
+  function highlightSelection() {
+    document.querySelectorAll(".overlay.selected, .overlay.related, .record-card.selected, .figure-card.selected, .table-card.selected").forEach((element) => {
       element.classList.remove("selected", "related");
     });
-    const escaped = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id;
+    if (!state.selected) return;
+    const { kind, id } = state.selected;
+    const escaped = cssEscape(id);
     document.querySelectorAll(`[data-kind="${kind}"][data-id="${escaped}"]`).forEach((element) => {
       element.classList.add("selected");
     });
@@ -98,26 +134,10 @@
     }
     if (kind === "block") linked.delete(id);
     for (const blockId of linked) {
-      const blockKey = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(blockId) : blockId;
-      document.querySelectorAll(`.overlay.block[data-id="${blockKey}"]`).forEach((element) => {
+      document.querySelectorAll(`.overlay.block[data-id="${cssEscape(blockId)}"]`).forEach((element) => {
         element.classList.add(kind === "block" ? "related" : "selected");
       });
     }
-    renderDetail();
-    showTab("chunk");
-    const body = document.querySelector(".inspector-body");
-    if (body) body.scrollTop = 0;
-  }
-
-  function showTab(name) {
-    document.querySelectorAll(".inspector-tabs button").forEach((button) => {
-      const active = button.dataset.tab === name;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-selected", active ? "true" : "false");
-    });
-    document.querySelectorAll(".tab-panel").forEach((panel) => {
-      panel.hidden = panel.dataset.panel !== name;
-    });
   }
 
   function boxArea(bbox) {
@@ -448,9 +468,9 @@
     parent.appendChild(list);
   }
 
-  function renderDetail() {
-    const element = document.getElementById("detail");
+  function renderDetail(element) {
     if (!element) return;
+    element.classList.add("detail");
     const run = currentRun();
     element.replaceChildren();
     if (!state.selected) {
@@ -681,8 +701,538 @@
     syncPager();
   }
 
-  function renderLists() {
-    renderIndex(currentRun());
+  const ICONS = {
+    pages: '<path d="M4 1.5h5.5L13 5v9.5H4z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9.5 1.5V5H13" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+    blocks: '<rect x="2" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+    chunks: '<path d="M3 4h10M3 8h10M3 12h7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
+    figures: '<rect x="2" y="3" width="12" height="10" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="6" cy="7" r="1.2" fill="currentColor"/><path d="M3.5 11.5 6.5 8.5 8.5 10.5 11 7.5 12.5 11.5" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+    tables: '<rect x="2" y="3" width="12" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M2 6.5h12M6.5 6.5V13M10.5 6.5V13" stroke="currentColor" stroke-width="1.2"/>',
+    metadata: '<circle cx="6" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8.1 8H14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
+    schema: '<circle cx="4" cy="4" r="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="12" cy="5" r="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="12" r="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5.3 4.8 10.6 5.3M5.1 5.3 7.1 10.7M11 6.4 8.8 10.6" stroke="currentColor" stroke-width="1.1"/>',
+    issues: '<path d="M8 2.2 14 13.2H2z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 6.2v3.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="11.1" r="0.7" fill="currentColor"/>',
+    compare: '<rect x="2" y="3" width="5" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="3" width="5" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+  };
+
+  const VIEWS = [
+    { id: "pages", tier: "data", label: "Pages", layout: "viewer", backing: "attachments / viewer_pages", schemaNode: "attachments", count: (run) => run.stats.page_count, visible: () => true },
+    { id: "blocks", tier: "data", label: "Blocks", layout: "split", backing: "attachments / viewer_blocks", schemaNode: "attachments", schemaNest: "viewer_blocks", count: (run) => run.stats.block_count, visible: () => true },
+    { id: "chunks", tier: "data", label: "Chunks", layout: "split", backing: "chunks · chunks.metadata_json", schemaNode: "chunks", schemaNest: "metadata_json", count: (run) => run.stats.chunk_count, visible: () => true },
+    { id: "figures", tier: "data", label: "Figures", layout: "split", backing: 'attachments + chunk_attachments (role="figure")', schemaNode: "attachments", count: (run) => run.stats.figure_count, visible: () => true },
+    { id: "tables", tier: "data", label: "Tables", layout: "split", isFilter: true, backing: 'viewer_blocks (block_type="table") · filtered view', schemaNode: "attachments", schemaNest: "viewer_blocks", count: (run) => extractTables(run).length, visible: () => true },
+    { id: "metadata", tier: "archive", label: "Metadata", layout: "full", backing: "vera_metadata · archive_metadata", schemaNode: "vera_metadata", schemaNest: "archive_metadata", count: (run) => metadataKeyCount(run), visible: () => true },
+    { id: "schema", tier: "archive", label: "Schema", layout: "full", backing: "SQLite archive schema (vera-spec v0.2)", count: (run) => Object.keys((run.document.schema || {}).tables || {}).length || 6, visible: () => true },
+    { id: "issues", tier: "archive", label: "Issues", layout: "full", backing: "Lint diagnostics (vera_lab.lint)", count: (run) => run.issues.length, visible: () => true },
+    { id: "compare", tier: "archive", label: "Compare", layout: "full", backing: "Cross-run aggregate stats", count: () => data.runs.length, visible: () => data.runs.length >= 2 },
+  ];
+
+  function iconSvg(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("class", "nav-icon");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = ICONS[name] || ICONS.pages;
+    return svg;
+  }
+
+  function viewById(id) {
+    return VIEWS.find((view) => view.id === id) || VIEWS[0];
+  }
+
+  function viewCount(view, run) {
+    return view.count(run, data);
+  }
+
+  function metadataKeyCount(run) {
+    const schema = run.document.schema || {};
+    return Object.keys(schema.format_keys || {}).length
+      + Object.keys(schema.convert_keys || {}).length
+      + Object.keys(schema.caller_keys || {}).length
+      + (schema.base_chunk_keys || []).length
+      + ((schema.pipeline || {}).keys || []).length;
+  }
+
+  function blockTypeClass(blockType) {
+    return ["heading", "paragraph", "table", "caption", "image"].includes(blockType) ? blockType : "other";
+  }
+
+  function splitPipeRow(line) {
+    let text = line.trim();
+    if (text.startsWith("|")) text = text.slice(1);
+    if (text.endsWith("|")) text = text.slice(0, -1);
+    return text.split("|").map((cell) => cell.trim());
+  }
+
+  function isSeparatorRow(line) {
+    const cells = splitPipeRow(line);
+    return cells.length >= 2 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+  }
+
+  function findMarkdownTable(text) {
+    const lines = String(text || "").split(/\r?\n/);
+    for (let index = 0; index < lines.length - 2; index += 1) {
+      const header = lines[index].trim();
+      const separator = lines[index + 1].trim();
+      const dataRow = lines[index + 2].trim();
+      if (!header.includes("|") || !dataRow.includes("|") || !isSeparatorRow(separator)) continue;
+      const headerCells = splitPipeRow(header);
+      if (headerCells.length < 2) continue;
+      const rows = [headerCells];
+      for (let cursor = index + 2; cursor < lines.length; cursor += 1) {
+        const line = lines[cursor].trim();
+        if (!line.includes("|")) break;
+        const cells = splitPipeRow(line);
+        if (cells.length < 2) break;
+        rows.push(cells);
+      }
+      if (rows.length >= 2) return rows;
+    }
+    return null;
+  }
+
+  function extractTables(run) {
+    const cached = state.tablesCache.get(run);
+    if (cached) return cached;
+    const items = [];
+    const tableBlockIds = new Set();
+    for (const block of run.document.blocks) {
+      if (block.block_type !== "table") continue;
+      tableBlockIds.add(block.block_id);
+      items.push({ origin: "block", block, chunk: null, rows: findMarkdownTable(block.text) });
+    }
+    for (const chunk of run.document.chunks) {
+      const ownsTable = (chunk.block_ids || []).some((id) => tableBlockIds.has(id))
+        || (chunk.regions || []).some((region) => tableBlockIds.has(region.block_id));
+      if (ownsTable) continue;
+      const rows = findMarkdownTable(chunk.text);
+      if (!rows) continue;
+      items.push({ origin: "markdown", block: null, chunk, rows });
+    }
+    state.tablesCache.set(run, items);
+    return items;
+  }
+
+  function viewerVisible(layout) {
+    return layout === "viewer" || layout === "split";
+  }
+
+  function effectiveLayout() {
+    const view = viewById(state.activeView);
+    if (view.id === "pages") return state.inspectingSelection || state.pagesOutlineOpen ? "split" : "viewer";
+    return view.layout;
+  }
+
+  function rememberScroll() {
+    const workspace = document.getElementById("workspace");
+    const pages = document.getElementById("pages");
+    if (!workspace || !pages || !viewerVisible(workspace.dataset.layout)) return;
+    state.viewerScrollTop = pages.scrollTop;
+  }
+
+  function updateNavActive() {
+    document.querySelectorAll(".nav-item").forEach((button) => {
+      const active = button.dataset.view === state.activeView;
+      button.classList.toggle("active", active);
+      if (active) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+  }
+
+  function applyLayout() {
+    const workspace = document.getElementById("workspace");
+    if (!workspace) return;
+    const next = effectiveLayout();
+    const prev = workspace.dataset.layout || "viewer";
+    workspace.dataset.layout = next;
+    const outline = document.getElementById("outline-toggle");
+    if (outline) {
+      outline.hidden = state.activeView !== "pages" || next === "full";
+      outline.classList.toggle("active", state.pagesOutlineOpen);
+      outline.setAttribute("aria-pressed", state.pagesOutlineOpen ? "true" : "false");
+    }
+    const layers = document.getElementById("layer-controls");
+    if (layers) layers.hidden = next === "full";
+    document.body.classList.toggle("solo-tables", Boolean(state.soloTables) && state.activeView === "tables");
+    const pending = state.pendingPage;
+    state.pendingPage = null;
+    if (!viewerVisible(prev) && viewerVisible(next) && !pending) {
+      const top = state.viewerScrollTop;
+      window.requestAnimationFrame(() => {
+        const pages = document.getElementById("pages");
+        if (pages) pages.scrollTop = top;
+      });
+    }
+    updateNavActive();
+  }
+
+  function setActiveView(viewId) {
+    if (viewId === state.activeView) {
+      if (state.inspectingSelection) closeSelection(false);
+      return;
+    }
+    state.inspectingSelection = false;
+    if (viewId !== "pages") state.pagesOutlineOpen = false;
+    rememberScroll();
+    state.activeView = viewId;
+    applyLayout();
+    renderStage();
+    highlightSelection();
+  }
+
+  function closeSelection(clear) {
+    state.inspectingSelection = false;
+    if (clear) {
+      state.selected = null;
+      if (state.activeView === "pages") state.pagesOutlineOpen = false;
+    }
+    applyLayout();
+    renderStage();
+    highlightSelection();
+  }
+
+  function jumpToSpatialTarget(kind, id, pageNumber) {
+    const current = viewById(state.activeView);
+    if (current.layout === "full") {
+      const next = kind === "chunk" ? "chunks" : kind === "figure" ? "figures" : "blocks";
+      rememberScroll();
+      state.activeView = next;
+      state.pagesOutlineOpen = false;
+    }
+    if (pageNumber) state.pendingPage = pageNumber;
+    select(kind, id);
+    if (pageNumber) scrollToPage(pageNumber);
+  }
+
+  function jumpFromIssue(issue) {
+    const run = currentRun();
+    if (issue.subject_id) {
+      const block = run.document.blocks.find((item) => item.block_id === issue.subject_id);
+      if (block) {
+        jumpToSpatialTarget("block", block.block_id, issue.page_number || block.page_number);
+        return;
+      }
+      const chunk = run.document.chunks.find((item) => item.chunk_id === issue.subject_id);
+      if (chunk) {
+        jumpToSpatialTarget("chunk", chunk.chunk_id, issue.page_number || chunk.page_start);
+        return;
+      }
+      const figure = run.document.figures.find((item) => item.block_id === issue.subject_id);
+      if (figure) {
+        jumpToSpatialTarget("figure", figure.block_id, issue.page_number || figure.page_number);
+        return;
+      }
+    }
+    if (issue.page_number) {
+      rememberScroll();
+      state.activeView = "pages";
+      state.inspectingSelection = false;
+      state.pagesOutlineOpen = false;
+      state.pendingPage = issue.page_number;
+      applyLayout();
+      renderStage();
+      scrollToPage(issue.page_number);
+    }
+  }
+
+  function jumpToSchemaNode(tableId, nestId) {
+    if (state.activeView !== "schema") state.previousView = state.activeView;
+    state.inspectingSelection = false;
+    state.pagesOutlineOpen = false;
+    rememberScroll();
+    state.activeView = "schema";
+    applyLayout();
+    renderStage();
+    const root = document.getElementById("schema-map");
+    const table = root?.querySelector(`.map-box[data-schema-node="${cssEscape(tableId)}"]`);
+    let target = table;
+    if (table) table.open = true;
+    if (table && nestId) {
+      const nest = table.querySelector(`[data-schema-node="${cssEscape(nestId)}"]`);
+      if (nest) {
+        nest.open = true;
+        target = nest;
+      }
+    }
+    if (!target) return;
+    target.classList.add("schema-highlight");
+    target.scrollIntoView({ block: "nearest" });
+    window.setTimeout(() => target.classList.remove("schema-highlight"), 1600);
+  }
+
+  function renderNav() {
+    const root = document.getElementById("nav-items");
+    if (!root) return;
+    root.replaceChildren();
+    const run = currentRun();
+    for (const tier of ["data", "archive"]) {
+      const views = VIEWS.filter((view) => view.tier === tier && view.visible());
+      if (!views.length) continue;
+      if (tier === "archive") {
+        const divider = document.createElement("span");
+        divider.className = "nav-divider";
+        divider.setAttribute("aria-hidden", "true");
+        root.append(divider);
+      }
+      const group = document.createElement("div");
+      group.className = "nav-group";
+      for (const view of views) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "nav-item";
+        if (view.isFilter) button.classList.add("is-filter");
+        button.dataset.view = view.id;
+        const count = viewCount(view, run);
+        if (!count) button.classList.add("is-empty");
+        const label = document.createElement("span");
+        label.className = "nav-label";
+        label.textContent = view.label;
+        const badge = document.createElement("span");
+        badge.className = "nav-badge";
+        if (view.id === "issues") {
+          if (run.issues.some((issue) => issue.severity === "error")) badge.classList.add("error");
+          else if (run.issues.length) badge.classList.add("warn");
+        }
+        badge.textContent = String(count);
+        button.append(iconSvg(view.id), label, badge);
+        button.addEventListener("click", () => setActiveView(view.id));
+        group.append(button);
+      }
+      root.append(group);
+    }
+    updateNavActive();
+  }
+
+  function renderViewHeader(container, view, run) {
+    if (!container) return;
+    container.replaceChildren();
+    container.className = "view-header";
+    const heading = document.createElement("div");
+    heading.className = "view-heading";
+    const line = document.createElement("div");
+    line.className = "view-title-line";
+    const title = document.createElement("h2");
+    title.textContent = view.label;
+    const count = document.createElement("span");
+    count.className = "view-count";
+    count.textContent = String(viewCount(view, run));
+    line.append(title, count);
+    const subtitle = document.createElement("div");
+    subtitle.className = "view-subtitle";
+    subtitle.append(document.createTextNode(view.backing));
+    if (view.isFilter) {
+      const pill = document.createElement("span");
+      pill.className = "filter-pill";
+      pill.textContent = "filtered view";
+      subtitle.append(pill);
+    }
+    heading.append(line, subtitle);
+    const actions = document.createElement("div");
+    actions.className = "view-actions";
+    if (view.id === "schema" && state.previousView) {
+      const back = document.createElement("button");
+      back.type = "button";
+      back.className = "text-btn";
+      back.textContent = `← ${viewById(state.previousView).label}`;
+      back.addEventListener("click", () => {
+        const target = state.previousView;
+        state.previousView = null;
+        setActiveView(target);
+      });
+      actions.append(back);
+    }
+    if (view.schemaNode) {
+      const jump = document.createElement("button");
+      jump.type = "button";
+      jump.className = "schema-jump-btn";
+      jump.textContent = "View in Schema →";
+      jump.addEventListener("click", () => jumpToSchemaNode(view.schemaNode, view.schemaNest));
+      actions.append(jump);
+    }
+    container.append(heading, actions);
+  }
+
+  function selectionSchemaTarget() {
+    const kind = state.selected?.kind;
+    if (kind === "chunk") return { node: "chunks", nest: "metadata_json" };
+    if (kind === "block" || kind === "figure") return { node: "attachments", nest: "viewer_blocks" };
+    return null;
+  }
+
+  function selectionTitle() {
+    const selected = state.selected;
+    if (!selected) return "Selection";
+    const run = currentRun();
+    if (selected.kind === "block") {
+      const block = run.document.blocks.find((item) => item.block_id === selected.id);
+      return block ? `${block.block_type} · ${block.block_id}` : selected.id;
+    }
+    if (selected.kind === "figure") {
+      const figure = run.document.figures.find((item) => item.block_id === selected.id);
+      return figure?.caption || figure?.filename || selected.id;
+    }
+    return selected.id;
+  }
+
+  function renderSelectionBar(container) {
+    container.replaceChildren();
+    container.className = "selection-bar";
+    const title = document.createElement("h2");
+    title.textContent = selectionTitle();
+    const actions = document.createElement("div");
+    actions.className = "selection-actions";
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "text-btn";
+    const view = viewById(state.activeView);
+    back.textContent = state.activeView === "pages" && !state.pagesOutlineOpen ? "Close" : `← ${view.label}`;
+    back.addEventListener("click", () => closeSelection(false));
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "text-btn";
+    clear.textContent = "Clear";
+    clear.addEventListener("click", () => closeSelection(true));
+    actions.append(back, clear);
+    const target = selectionSchemaTarget();
+    if (target) {
+      const jump = document.createElement("button");
+      jump.type = "button";
+      jump.className = "schema-jump-btn";
+      jump.textContent = "View in Schema →";
+      jump.addEventListener("click", () => jumpToSchemaNode(target.node, target.nest));
+      actions.append(jump);
+    }
+    container.append(title, actions);
+  }
+
+  function searchInput(placeholder, value, onInput) {
+    const input = document.createElement("input");
+    input.className = "index-filter";
+    input.type = "search";
+    input.placeholder = placeholder;
+    input.value = value;
+    input.addEventListener("input", () => onInput(input.value));
+    return input;
+  }
+
+  function hideEmptyGroups(root) {
+    root.querySelectorAll(".index-group").forEach((group) => {
+      const cards = [...group.querySelectorAll(".record-card, .figure-card, .table-card")];
+      group.hidden = cards.length > 0 && cards.every((card) => card.hidden);
+    });
+  }
+
+  function filterRecords(root, query) {
+    const needle = query.trim().toLowerCase();
+    root.querySelectorAll(".record-card, .figure-card, .table-card").forEach((card) => {
+      const queryMatch = !needle || (card.dataset.search || "").includes(needle);
+      const typeMatch = !card.dataset.type || state.blockTypeFilter === "all" || card.dataset.type === state.blockTypeFilter;
+      card.hidden = !queryMatch || !typeMatch;
+    });
+    hideEmptyGroups(root);
+  }
+
+  function renderPagesOutline(root, run) {
+    const ocr = ocrPages(run);
+    if (!data.selected_pages.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-view";
+      empty.textContent = "No pages were rasterized for this report.";
+      root.append(empty);
+      return;
+    }
+    const list = document.createElement("div");
+    list.className = "list";
+    for (const pageNumber of data.selected_pages) {
+      const dims = pageDims(pageNumber, run);
+      const blocks = run.document.blocks.filter((block) => block.page_number === pageNumber).length;
+      const chunks = run.document.chunks.filter((chunk) => pageNumber >= chunk.page_start && pageNumber <= chunk.page_end).length;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "record-card";
+      const title = document.createElement("div");
+      title.textContent = [`Page ${pageNumber}`, pageCaption(run, pageNumber)].filter(Boolean).join(" · ");
+      const meta = document.createElement("div");
+      meta.className = "meta-line";
+      meta.textContent = [
+        pageSizeLabel(dims.width, dims.height),
+        ocr.has(Number(pageNumber)) ? "OCR" : "",
+        `${blocks} blocks`,
+        `${chunks} chunks`,
+      ].filter(Boolean).join(" · ");
+      button.append(title, meta);
+      button.addEventListener("click", () => scrollToPage(pageNumber));
+      list.append(button);
+    }
+    root.append(list);
+  }
+
+  function renderBlocksView(root, run) {
+    const counts = { all: run.document.blocks.length };
+    for (const block of run.document.blocks) {
+      const type = blockTypeClass(block.block_type);
+      counts[type] = (counts[type] || 0) + 1;
+    }
+    const chips = document.createElement("div");
+    chips.className = "chip-row";
+    for (const type of ["all", "paragraph", "heading", "table", "caption", "image", "other"]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `chip-btn${state.blockTypeFilter === type ? " active" : ""}`;
+      button.textContent = `${type} ${counts[type] || 0}`;
+      button.addEventListener("click", () => {
+        state.blockTypeFilter = type;
+        root.replaceChildren();
+        renderBlocksView(root, run);
+      });
+      chips.append(button);
+    }
+    const list = document.createElement("div");
+    list.className = "list";
+    const byPage = new Map();
+    for (const block of run.document.blocks) {
+      if (!byPage.has(block.page_number)) byPage.set(block.page_number, []);
+      byPage.get(block.page_number).push(block);
+    }
+    for (const [pageNumber, blocks] of byPage) {
+      const group = document.createElement("section");
+      group.className = "index-group";
+      const label = document.createElement("h4");
+      label.className = "index-label";
+      label.textContent = `Page ${pageNumber}`;
+      group.append(label);
+      for (const block of blocks) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "record-card";
+        button.dataset.kind = "block";
+        button.dataset.id = block.block_id;
+        button.dataset.type = blockTypeClass(block.block_type);
+        button.dataset.search = [block.block_id, block.block_type, block.text].filter(Boolean).join(" ").toLowerCase();
+        const title = document.createElement("div");
+        title.textContent = `${block.block_type} · ${block.block_id}`;
+        const meta = document.createElement("div");
+        meta.className = "meta-line";
+        meta.textContent = (block.text || "").replace(/\s+/g, " ").slice(0, 90);
+        button.append(title, meta);
+        if (!block.bbox) {
+          const missing = document.createElement("div");
+          missing.className = "no-bbox";
+          missing.textContent = "no bbox";
+          button.append(missing);
+        }
+        button.addEventListener("click", () => jumpToSpatialTarget("block", block.block_id, block.page_number));
+        group.append(button);
+      }
+      list.append(group);
+    }
+    root.append(
+      chips,
+      searchInput("Filter blocks", state.blockQuery, (value) => {
+        state.blockQuery = value;
+        filterRecords(root, value);
+      }),
+      list,
+    );
+    filterRecords(root, state.blockQuery);
   }
 
   function chunkSearchText(chunk) {
@@ -698,10 +1248,7 @@
     ].filter(Boolean).join(" ").toLowerCase();
   }
 
-  function renderIndex(run) {
-    const root = document.getElementById("chunk-index");
-    if (!root) return;
-    root.replaceChildren();
+  function renderChunksView(root, run) {
     const groups = new Map();
     for (const chunk of run.document.chunks) {
       const recordType = chunk.metadata?.record_type || "chunk";
@@ -709,6 +1256,7 @@
       groups.get(recordType).push(chunk);
     }
     const ordered = [...groups.entries()].sort((left, right) => right[1].length - left[1].length);
+    const list = document.createElement("div");
     for (const [recordType, chunks] of ordered) {
       const group = document.createElement("section");
       group.className = "index-group";
@@ -719,58 +1267,260 @@
       count.textContent = String(chunks.length);
       summary.appendChild(count);
       group.appendChild(summary);
-      const list = document.createElement("div");
-      list.className = "list";
       for (const chunk of chunks) {
         const button = document.createElement("button");
         button.type = "button";
+        button.className = "record-card";
         button.dataset.kind = "chunk";
         button.dataset.id = chunk.chunk_id;
         button.dataset.search = chunkSearchText(chunk);
         const metadata = chunk.metadata || {};
-        button.textContent = [
+        const title = document.createElement("div");
+        title.textContent = [
           metadata.cd_sheet_number,
           metadata.record_label || metadata.cd_detail_title || chunk.chunk_id,
         ].filter(Boolean).join(" · ");
-        button.addEventListener("click", () => {
-          select("chunk", chunk.chunk_id);
-          scrollToPage(chunk.page_start);
-        });
-        list.appendChild(button);
+        const meta = document.createElement("div");
+        meta.className = "meta-line";
+        const pages = chunk.page_start === chunk.page_end
+          ? `p. ${chunk.page_start}`
+          : `p. ${chunk.page_start}–${chunk.page_end}`;
+        meta.textContent = `${pages} · ${chunk.token_count} tokens`;
+        button.append(title, meta);
+        button.addEventListener("click", () => jumpToSpatialTarget("chunk", chunk.chunk_id, chunk.page_start));
+        group.appendChild(button);
       }
-      group.appendChild(list);
-      root.appendChild(group);
+      list.appendChild(group);
     }
+    root.append(
+      searchInput("Filter records", state.chunkQuery, (value) => {
+        state.chunkQuery = value;
+        filterRecords(root, value);
+      }),
+      list,
+    );
+    filterRecords(root, state.chunkQuery);
   }
 
-  function filterIndex(query) {
-    const needle = query.trim().toLowerCase();
-    document.querySelectorAll("#chunk-index .index-group").forEach((group) => {
-      let shown = 0;
-      group.querySelectorAll("button").forEach((button) => {
-        const match = !needle || (button.dataset.search || "").includes(needle);
-        button.hidden = !match;
-        if (match) shown += 1;
-      });
-      group.hidden = shown === 0;
+  function renderFiguresView(root, run) {
+    if (!run.document.figures.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-view";
+      empty.textContent = "This archive has no stored figures.";
+      root.append(empty);
+      return;
+    }
+    const grid = document.createElement("div");
+    grid.className = "figure-grid";
+    for (const figure of run.document.figures) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "figure-card";
+      card.dataset.kind = "figure";
+      card.dataset.id = figure.block_id;
+      card.dataset.search = [figure.block_id, figure.caption, figure.filename, figure.mime_type].filter(Boolean).join(" ").toLowerCase();
+      const title = document.createElement("div");
+      title.textContent = figure.caption || figure.filename || figure.block_id;
+      const meta = document.createElement("div");
+      meta.className = "meta-line";
+      meta.textContent = [`p. ${figure.page_number}`, figure.mime_type].filter(Boolean).join(" · ");
+      card.append(title, meta);
+      if (figure.data_url) {
+        const image = document.createElement("img");
+        image.src = figure.data_url;
+        image.alt = figure.filename || figure.block_id;
+        card.append(image);
+      }
+      card.addEventListener("click", () => jumpToSpatialTarget("figure", figure.block_id, figure.page_number));
+      grid.append(card);
+    }
+    root.append(
+      searchInput("Filter figures", state.figureQuery, (value) => {
+        state.figureQuery = value;
+        filterRecords(root, value);
+      }),
+      grid,
+    );
+    filterRecords(root, state.figureQuery);
+  }
+
+  function renderTablePreview(parent, rows, fallback) {
+    if (!rows) {
+      const pre = document.createElement("pre");
+      pre.className = "body";
+      pre.textContent = fallback || "";
+      parent.append(pre);
+      return;
+    }
+    const table = document.createElement("table");
+    table.className = "md-preview";
+    const head = document.createElement("tr");
+    for (const cell of rows[0]) {
+      const th = document.createElement("th");
+      th.textContent = cell;
+      head.append(th);
+    }
+    table.append(head);
+    for (const row of rows.slice(1, 5)) {
+      const tr = document.createElement("tr");
+      for (const cell of row) {
+        const td = document.createElement("td");
+        td.textContent = cell;
+        tr.append(td);
+      }
+      table.append(tr);
+    }
+    parent.append(table);
+  }
+
+  function renderTablesView(root, run) {
+    const items = extractTables(run);
+    const callout = document.createElement("p");
+    callout.className = "callout";
+    callout.textContent = "Filtered from viewer_blocks (block_type=\"table\") and markdown tables in chunks.text — not a separate SQLite table.";
+    const solo = document.createElement("button");
+    solo.type = "button";
+    solo.className = `chip-btn${state.soloTables ? " active" : ""}`;
+    solo.textContent = "Solo table overlays";
+    solo.addEventListener("click", () => {
+      state.soloTables = !state.soloTables;
+      document.body.classList.toggle("solo-tables", state.soloTables && state.activeView === "tables");
+      solo.classList.toggle("active", state.soloTables);
     });
+    root.append(callout, solo);
+    if (!items.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-view";
+      empty.textContent = "No table blocks or markdown tables were extracted.";
+      root.append(empty);
+      return;
+    }
+    const list = document.createElement("div");
+    list.className = "list";
+    for (const item of items) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "table-card";
+      const block = item.block;
+      const chunk = item.chunk;
+      const pageNumber = block ? block.page_number : chunk.page_start;
+      const id = block ? block.block_id : chunk.chunk_id;
+      const kind = block ? "block" : "chunk";
+      card.dataset.kind = kind;
+      card.dataset.id = id;
+      card.dataset.search = [id, block?.text, chunk?.text, item.origin].filter(Boolean).join(" ").toLowerCase();
+      const title = document.createElement("div");
+      title.textContent = block ? `Table · ${block.block_id}` : `Markdown table · ${chunk.chunk_id}`;
+      const meta = document.createElement("div");
+      meta.className = "meta-line";
+      meta.textContent = `p. ${pageNumber} · ${item.origin === "block" ? "viewer_blocks" : "chunks.text markdown"}`;
+      card.append(title, meta);
+      renderTablePreview(card, item.rows, block?.text || chunk?.text);
+      card.addEventListener("click", () => jumpToSpatialTarget(kind, id, pageNumber));
+      list.append(card);
+    }
+    root.append(list);
+  }
+
+  function renderInspector() {
+    const header = document.getElementById("inspector-header");
+    const body = document.getElementById("inspector-body");
+    const detail = document.getElementById("selection-detail");
+    const view = viewById(state.activeView);
+    const run = currentRun();
+    if (state.inspectingSelection && state.selected) {
+      renderSelectionBar(header);
+      body.hidden = true;
+      detail.hidden = false;
+      renderDetail(detail);
+      return;
+    }
+    renderViewHeader(header, view, run);
+    detail.hidden = true;
+    detail.replaceChildren();
+    body.hidden = false;
+    body.replaceChildren();
+    if (view.id === "pages") renderPagesOutline(body, run);
+    else if (view.id === "blocks") renderBlocksView(body, run);
+    else if (view.id === "chunks") renderChunksView(body, run);
+    else if (view.id === "figures") renderFiguresView(body, run);
+    else if (view.id === "tables") renderTablesView(body, run);
+  }
+
+  function renderFull() {
+    const view = viewById(state.activeView);
+    const run = currentRun();
+    renderViewHeader(document.getElementById("full-header"), view, run);
+    document.querySelectorAll("[data-full]").forEach((panel) => {
+      panel.hidden = panel.dataset.full !== view.id;
+    });
+    if (view.id === "metadata") {
+      renderArchive();
+      renderStats();
+      renderMetadataStats();
+    } else if (view.id === "schema") renderMap();
+    else if (view.id === "issues") renderIssues();
+    else if (view.id === "compare") renderCompare();
+  }
+
+  function renderStage() {
+    if (effectiveLayout() === "full") renderFull();
+    else if (effectiveLayout() === "split") renderInspector();
   }
 
   function renderIssues() {
     const run = currentRun();
+    const filters = document.getElementById("issue-filters");
     const root = document.getElementById("issues");
-    if (!root) return;
+    if (!root || !filters) return;
+    filters.replaceChildren();
+    const chips = document.createElement("div");
+    chips.className = "chip-row issue-tools";
+    for (const [id, label] of [["all", "All"], ["error", "Errors"], ["warning", "Warnings"]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `chip-btn${state.issueSeverityFilter === id ? " active" : ""}`;
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        state.issueSeverityFilter = id;
+        renderIssues();
+      });
+      chips.append(button);
+    }
+    filters.append(chips);
     root.replaceChildren();
-    if (!run.issues.length) return;
-    const count = document.createElement("p");
-    count.className = "issue-count";
-    count.textContent = `${run.issues.length} issue${run.issues.length === 1 ? "" : "s"}`;
-    root.appendChild(count);
-    for (const issue of run.issues) {
+    const issues = run.issues.filter((issue) => (
+      state.issueSeverityFilter === "all" || issue.severity === state.issueSeverityFilter
+    ));
+    if (!run.issues.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-view";
+      empty.textContent = "No layout issues detected.";
+      root.append(empty);
+      return;
+    }
+    if (!issues.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-view";
+      empty.textContent = "No issues match this filter.";
+      root.append(empty);
+      return;
+    }
+    for (const issue of issues) {
       const row = document.createElement("div");
       row.className = `issue ${issue.severity}`;
-      row.textContent = `[${issue.code}] ${issue.message}`;
-      root.appendChild(row);
+      const text = document.createElement("div");
+      text.textContent = `[${issue.code}] ${issue.message}`;
+      row.append(text);
+      if (issue.subject_id || issue.page_number) {
+        const jump = document.createElement("button");
+        jump.type = "button";
+        jump.className = "text-btn";
+        jump.textContent = "Show on page";
+        jump.addEventListener("click", () => jumpFromIssue(issue));
+        row.append(jump);
+      }
+      root.append(row);
     }
   }
 
@@ -786,6 +1536,48 @@
       `${stats.chunk_count} chunks`,
       `${stats.figure_count} figures`,
     ].join(" · ");
+  }
+
+  function renderMetadataStats() {
+    const root = document.getElementById("metadata-stats");
+    if (!root) return;
+    const stats = currentRun().stats;
+    root.replaceChildren();
+    const entries = Object.entries(stats.blocks_by_type || {});
+    if (entries.length) {
+      const total = entries.reduce((sum, [, count]) => sum + count, 0) || 1;
+      const bar = document.createElement("div");
+      bar.className = "type-bar";
+      const legend = document.createElement("div");
+      legend.className = "legend";
+      for (const [type, count] of entries) {
+        const known = ["heading", "paragraph", "table", "caption", "image"].includes(type);
+        const color = known ? `var(--${type})` : "var(--muted)";
+        const span = document.createElement("span");
+        span.style.width = `${(count / total) * 100}%`;
+        span.style.background = color;
+        bar.append(span);
+        const item = document.createElement("span");
+        const swatchMark = document.createElement("i");
+        swatchMark.style.background = color;
+        item.append(swatchMark, document.createTextNode(`${type} ${count}`));
+        legend.append(item);
+      }
+      root.append(bar, legend);
+    }
+    const histogram = (stats.token_count && stats.token_count.histogram) || [];
+    if (!histogram.length) return;
+    const max = Math.max(...histogram.map((bucket) => bucket.count));
+    const plot = document.createElement("div");
+    plot.className = "histogram";
+    for (const bucket of histogram) {
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      bar.style.height = `${max ? (bucket.count / max) * 100 : 0}%`;
+      bar.title = `${bucket.start}–${bucket.end}: ${bucket.count}`;
+      plot.append(bar);
+    }
+    root.append(plot);
   }
 
   function swatch(origin) {
@@ -804,9 +1596,10 @@
     return parts.join(" · ");
   }
 
-  function mapDisclosure(className, title, titleClass) {
+  function mapDisclosure(className, title, titleClass, nodeId) {
     const box = document.createElement("details");
     box.className = className;
+    if (nodeId) box.dataset.schemaNode = nodeId;
     const summary = document.createElement("summary");
     summary.className = titleClass;
     summary.textContent = title;
@@ -815,7 +1608,7 @@
   }
 
   function mapBox(title, columns) {
-    const box = mapDisclosure("map-box", title, "map-title");
+    const box = mapDisclosure("map-box", title, "map-title", title);
     mapCols(box, columns, "default");
     return box;
   }
@@ -838,6 +1631,7 @@
       origin === "pipeline" ? "map-nest pipeline" : "map-nest",
       title,
       keyClass(origin),
+      title,
     );
     mapCols(nest, columns, origin);
     parent.appendChild(nest);
@@ -968,29 +1762,53 @@
     }
   }
 
+  function compareValue(run, key) {
+    if (key === "issues") return run.issues.length;
+    if (key === "table_count") {
+      const stats = run.stats || {};
+      if (stats.table_block_count != null) return stats.table_block_count;
+      return (stats.blocks_by_type || {}).table || 0;
+    }
+    if (key === "blocks_by_type") {
+      return Object.entries(run.stats.blocks_by_type || {}).map(([name, count]) => `${name} ${count}`).join(", ");
+    }
+    return run.stats[key];
+  }
+
   function renderCompare() {
     const root = document.getElementById("compare");
-    const section = root?.closest("section");
     if (!root) return;
-    if (data.runs.length < 2) {
-      root.replaceChildren();
-      if (section) section.hidden = true;
-      return;
+    root.replaceChildren();
+    if (data.runs.length < 2) return;
+    const keys = ["page_count", "block_count", "chunk_count", "figure_count", "table_count", "blocks_by_type", "issues"];
+    const table = document.createElement("table");
+    table.className = "compare-table";
+    const head = document.createElement("tr");
+    const metric = document.createElement("th");
+    metric.textContent = "Metric";
+    head.append(metric);
+    for (const run of data.runs) {
+      const cell = document.createElement("th");
+      cell.textContent = run.label;
+      head.append(cell);
     }
-    if (section) section.hidden = false;
-    const keys = ["page_count", "block_count", "chunk_count", "figure_count"];
-    let html = "<table class='compare-table'><thead><tr><th>Metric</th>";
-    for (const run of data.runs) html += `<th>${run.label}</th>`;
-    html += "</tr></thead><tbody>";
+    const thead = document.createElement("thead");
+    thead.append(head);
+    const tbody = document.createElement("tbody");
     for (const key of keys) {
-      html += `<tr><td>${key}</td>`;
-      for (const run of data.runs) html += `<td>${run.stats[key]}</td>`;
-      html += "</tr>";
+      const row = document.createElement("tr");
+      const label = document.createElement("td");
+      label.textContent = key;
+      row.append(label);
+      for (const run of data.runs) {
+        const cell = document.createElement("td");
+        cell.textContent = String(compareValue(run, key) ?? "");
+        row.append(cell);
+      }
+      tbody.append(row);
     }
-    html += "<tr><td>issues</td>";
-    for (const run of data.runs) html += `<td>${run.issues.length}</td>`;
-    html += "</tr></tbody></table>";
-    root.innerHTML = html;
+    table.append(thead, tbody);
+    root.append(table);
   }
 
   function renderHeader() {
@@ -1016,7 +1834,9 @@
       button.addEventListener("click", () => {
         state.runIndex = index;
         state.selected = null;
+        state.inspectingSelection = false;
         state.visiblePage = null;
+        state.viewerScrollTop = 0;
         renderAll();
       });
       switcher.appendChild(button);
@@ -1037,24 +1857,34 @@
 
   function renderAll() {
     renderHeader();
-    renderArchive();
-    renderMap();
+    renderNav();
     renderPager();
     renderPages();
-    renderLists();
-    renderIssues();
-    renderStats();
-    renderCompare();
-    renderDetail();
+    applyLayout();
+    renderStage();
+    highlightSelection();
   }
 
-  document.querySelectorAll(".inspector-tabs button").forEach((button) => {
-    button.addEventListener("click", () => showTab(button.dataset.tab));
-  });
-  const indexFilter = document.getElementById("index-filter");
-  if (indexFilter) {
-    indexFilter.addEventListener("input", () => filterIndex(indexFilter.value));
+  const outlineToggle = document.getElementById("outline-toggle");
+  if (outlineToggle) {
+    outlineToggle.addEventListener("click", () => {
+      state.pagesOutlineOpen = !state.pagesOutlineOpen;
+      if (state.pagesOutlineOpen) state.inspectingSelection = false;
+      if (state.activeView !== "pages") state.activeView = "pages";
+      applyLayout();
+      renderStage();
+      highlightSelection();
+    });
   }
+  document.getElementById("schema-expand")?.addEventListener("click", () => {
+    document.querySelectorAll("#schema-map details").forEach((node) => { node.open = true; });
+  });
+  document.getElementById("schema-collapse")?.addEventListener("click", () => {
+    document.querySelectorAll("#schema-map details").forEach((node) => { node.open = false; });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.inspectingSelection) closeSelection(false);
+  });
 
   document.querySelectorAll("[data-layer]").forEach((input) => {
     input.addEventListener("change", () => {

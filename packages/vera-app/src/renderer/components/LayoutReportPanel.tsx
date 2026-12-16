@@ -81,7 +81,7 @@ export function LayoutReportPanel({
         <div className="layoutReportStateCard">
           <h3>Layout report</h3>
           <p>
-            Generate an interactive block, chunk, and figure layout report for{' '}
+            Generate an interactive report of pages, blocks, chunks, figures, tables, and archive schema for{' '}
             <strong>{documentLabel || 'this archive'}</strong>.
           </p>
           <button type="button" className="layoutReportActionBtn" onClick={() => onBuild(false)}>
@@ -92,7 +92,12 @@ export function LayoutReportPanel({
     );
   }
 
-  const iframeSrc = `${entry.url}${entry.url.includes('?') ? '&' : '?'}v=${entry.version}`;
+  const theme =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
+  const iframeSrc = `${entry.url}${entry.url.includes('?') ? '&' : '?'}v=${entry.version}&embedded=1&theme=${theme}`;
 
   return (
     <div className="layoutReportView">

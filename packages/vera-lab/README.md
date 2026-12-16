@@ -32,17 +32,18 @@ vera-lab manual.pdf -o compare.html --parser pymupdf --parser docling
 vera-lab manual.vera -o archive.html
 ```
 
-Open the HTML file in a browser. The page and the side pane scroll separately.
-The map tab draws the tables, the links between them, and the keys added
-by the ingest pipeline. Open a box to list every key stored on that object.
-The side pane follows the file: `vera_metadata`, `archive_metadata`,
-`chunks` / `metadata_json`, then the other tables. Default keys are blue
-and keys added by the ingest pipeline are amber. Scalar fields stay in
-a key/value table. Nested objects stay nested, and a long list sits full
-width under its key.
-Clicking a detail, block, or figure shows that chunk's `metadata_json`
-and the `viewer_blocks` object linked by `regions.block_id`. The sheet
-boxes follow `block_type`: paragraph, heading, table, caption, image, or other.
+Open the HTML file in a browser. A bar across the top lists the archive as
+document icons: Pages, Blocks, Chunks, Figures, and Tables (a filtered view
+of `viewer_blocks` and markdown in chunk text, not its own SQLite table),
+then Metadata, Schema, Issues, and Compare when more than one parser ran.
+Pages open full width. Blocks, chunks, figures, and tables keep the page
+viewer beside a list, and each row can jump to its box on the page. Metadata,
+schema, issues, and parser comparison use the full width. Each view names
+the SQLite table behind it and can jump to that table on the schema map.
+Clicking a box on the page opens that chunk's `metadata_json` and the linked
+`viewer_blocks` row without leaving the current icon. Default keys are blue
+and keys added by the ingest pipeline are amber. The sheet boxes follow
+`block_type`: paragraph, heading, table, caption, image, or other.
 
 Constraints: live mode does not write embeddings or an archive; archive mode
 needs an embedded source PDF (`--store-original` defaults to true);

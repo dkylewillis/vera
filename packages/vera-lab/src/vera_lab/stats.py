@@ -28,6 +28,7 @@ def compute_stats(document: LabDocument) -> dict[str, Any]:
         "block_count": len(document.blocks),
         "chunk_count": len(document.chunks),
         "figure_count": len(document.figures),
+        "table_block_count": blocks_by_type.get("table", 0),
         "blocks_by_type": dict(sorted(blocks_by_type.items())),
         "chunks_per_page": {str(page): count for page, count in sorted(chunks_per_page.items())},
         "token_count": {

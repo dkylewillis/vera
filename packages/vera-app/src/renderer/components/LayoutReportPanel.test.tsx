@@ -80,7 +80,7 @@ describe('LayoutReportPanel', () => {
     );
 
     expect(html).toContain('<iframe');
-    expect(html).toContain('src="vera-source://cache/layout-lab/proposal.lab.html?v=42"');
+    expect(html).toContain('src="vera-source://cache/layout-lab/proposal.lab.html?v=42&amp;embedded=1&amp;theme=');
     expect(html).toContain('12 pages');
     expect(html).toContain('Rebuild');
     expect(html).toContain('Open in browser');
