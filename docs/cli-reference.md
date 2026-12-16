@@ -320,9 +320,13 @@ files, move renamed archives, and trash archives whose sources are gone.
 `--dry-run` plans without writing. A missing folder, or a disappearance of
 more than 20% of archives and more than 5 files, sets `needs_confirmation`
 until `--confirm-deletes`. `--reconvert` rebuilds unchanged sources too.
-The JSON report includes `held_convert_count`, `held_conversion_reason`, and
-`pending_converts`. This command leaves them empty; the desktop app's
-background sync fills them when a batch is large or would call a paid API.
+The JSON report includes `held_convert_count`, `held_reconvert_count`,
+`held_conversion_reason`, and `pending_converts`. This command leaves the
+counts at `0`; the desktop app's background sync fills them when a batch is
+large or would call a paid API. `held_reconvert_count` is how many of those
+held files already have an archive and are waiting because the pipeline
+settings changed. Holding a conversion keeps that file's row in
+`.vera/state.json`.
 
 ## `vera library pipeline DIRECTORY`
 
@@ -336,11 +340,13 @@ match within one folder name, and leaving it out means the whole library.
 `--parser` sets the rule. `--clear` removes it and cannot be combined with
 `--parser`. The deepest matching rule wins. A rule only changes formats its
 pipeline reads. Nothing converts until the next `vera library sync`, which
-reconverts the affected files with `"reason": "pipeline"`. Saving
+reconverts the affected files with `"reason": "pipeline"`. Changing
 `--pipeline-option` values records a fingerprint on the rule and the next
-sync reconverts the files that rule covers. A rule that already had options
-and was synced before fingerprints existed is left alone until it is saved
-again. Rules may include `options_token`, that fingerprint. Exit 1 for an
+sync reconverts the files that rule covers. Saving the same parser and the
+same inputs again keeps the fingerprint the rule already has, including when
+it has none. Rules may include `options_token`, that fingerprint. A retired
+pipeline name such as `plansheet` matches archives and rules that now say
+`vision`. Exit 1 for an
 unknown pipeline, a folder outside the library, or an unmanaged folder.
 
 ## `vera library status DIRECTORY`

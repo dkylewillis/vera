@@ -685,6 +685,26 @@ def test_library_pipeline_actions_store_folder_rules(tmp_path):
             },
         ]
 
+        silent = handle(
+            {
+                "id": "silent",
+                "action": "library_set_pipeline",
+                "path": str(tmp_path),
+                "folder": "",
+                "parser": "altpdf",
+                "pipeline_options": {"chunk_size": 900},
+                "record_options_token": False,
+            }
+        )
+        assert silent["ok"] is True, silent
+        assert silent["result"]["rules"] == [
+            {
+                "folder": "",
+                "parser": "altpdf",
+                "pipeline_options": {"chunk_size": 900},
+            },
+        ]
+
         set_rule = handle(
             {"id": "set", "action": "library_set_pipeline", "path": str(plans), "parser": "pymupdf"}
         )

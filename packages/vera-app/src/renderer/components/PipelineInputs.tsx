@@ -7,13 +7,13 @@ const GROUP_ORDER = ['text', 'ocr', 'other'] as const;
 type InputGroupId = (typeof GROUP_ORDER)[number];
 
 const GROUP_LABEL: Record<Exclude<InputGroupId, 'other'>, string> = {
-  text: 'Text',
+  text: 'Chunking',
   ocr: 'OCR',
 };
 
 const GROUP_HINT: Record<Exclude<InputGroupId, 'other'>, string> = {
-  text: 'How much of a page stays together in one searchable piece.',
-  ocr: 'How scanned pages are read.',
+  text: 'How pages are divided into searchable chunks.',
+  ocr: 'How image-based or scanned pages are read.',
 };
 
 /** Chunking, OCR, and everything else stay in their own groups. */
@@ -35,8 +35,10 @@ export function usesSegmentedChoices(field: PipelineFieldDescriptor): boolean {
 }
 
 /**
- * Flat pipeline settings, grouped by what they change.
- * A complex extract schema stays on InputsForm; this is the field list.
+ * Flat pipeline settings, grouped by concern, with input controls matched to
+ * each field's type (steppers + range for sizes, segmented controls for short
+ * enums, menus for long lists, switches for booleans).
+ * Complex extract schemas stay on InputsForm.
  */
 export function PipelineInputs({
   fields,
@@ -58,9 +60,8 @@ export function PipelineInputs({
     list.push(field);
     groups.set(id, list);
   }
-  const ocrMode = fields.some((field) => field.key === 'ocr_mode')
-    ? String(shownValue(fields.find((field) => field.key === 'ocr_mode') as PipelineFieldDescriptor, values))
-    : '';
+  const ocrModeField = fields.find((field) => field.key === 'ocr_mode');
+  const ocrMode = ocrModeField ? String(shownValue(ocrModeField, values)) : '';
   const ocrOff = ocrMode === 'off';
 
   function update(key: string, value: JsonValue) {
@@ -71,26 +72,35 @@ export function PipelineInputs({
   if (ordered.length === 0) return null;
 
   return (
-    <div className="pipelineInputs">
+    <div className={disabled ? 'pipelineInputs is-readonly' : 'pipelineInputs'}>
       {ordered.map((id) => {
         const groupFields = groups.get(id) ?? [];
         const label = id === 'other'
-          ? (groupFields.length > 1 ? 'More' : '')
+          ? (ordered.length > 1 ? 'More options' : '')
           : GROUP_LABEL[id];
         return (
-          <fieldset key={id} className="inputGroup">
+          <fieldset key={id} className="pipelineInputGroup">
             {label ? <legend>{label}</legend> : null}
-            {id !== 'other' ? <p className="inputGroupHint">{GROUP_HINT[id]}</p> : null}
-            {groupFields.map((field) => (
-              <FieldControl
-                key={field.key}
-                field={field}
-                value={shownValue(field, values)}
-                disabled={disabled || (id === 'ocr' && field.key !== 'ocr_mode' && ocrOff)}
-                onChange={(next) => update(field.key, next)}
-              />
-            ))}
-            {id === 'ocr' ? ocrExtra : null}
+            {label && id !== 'other' ? <p className="pipelineInputGroupHint">{GROUP_HINT[id]}</p> : null}
+            <div className="pipelineInputRows">
+              {groupFields.map((field) => {
+                const muted = id === 'ocr' && field.key !== 'ocr_mode' && ocrOff;
+                const value = shownValue(field, values);
+                const modified = isModifiedFromDefault(field, value);
+                return (
+                  <FieldControl
+                    key={field.key}
+                    field={field}
+                    value={value}
+                    disabled={disabled || muted}
+                    muted={muted}
+                    modified={modified}
+                    onChange={(next) => update(field.key, next)}
+                  />
+                );
+              })}
+            </div>
+            {id === 'ocr' && ocrExtra ? <div className="pipelineInputExtra">{ocrExtra}</div> : null}
           </fieldset>
         );
       })}
@@ -107,28 +117,57 @@ function shownValue(field: PipelineFieldDescriptor, values: PipelineOptions): Js
   return field.choices?.[0]?.value ?? '';
 }
 
+function isModifiedFromDefault(field: PipelineFieldDescriptor, value: JsonValue): boolean {
+  if (field.default === undefined || field.default === null) return false;
+  return value !== field.default;
+}
+
+function FieldLabel({
+  id,
+  label,
+  description,
+  modified,
+}: {
+  id?: string;
+  label: string;
+  description?: string;
+  modified: boolean;
+}) {
+  return (
+    <span className="pipelineSettingCopy">
+      <span className="pipelineSettingLabelRow">
+        <span className="pipelineSettingLabel" id={id}>{label}</span>
+        {modified ? <span className="pipelineModifiedBadge">Custom</span> : null}
+      </span>
+      {description ? <span className="pipelineSettingHint">{description}</span> : null}
+    </span>
+  );
+}
+
 function FieldControl({
   field,
   value,
   disabled,
+  muted,
+  modified,
   onChange,
 }: {
   field: PipelineFieldDescriptor;
   value: JsonValue;
   disabled: boolean;
+  muted: boolean;
+  modified: boolean;
   onChange: (next: JsonValue) => void;
 }) {
+  const rowState = muted ? ' is-muted' : '';
   if (field.type === 'boolean') {
     return (
-      <label className="settingRow settingRow--switch">
-        <span className="settingCopy">
-          <span className="settingLabel">{field.label}</span>
-          {field.description ? <span className="settingHint">{field.description}</span> : null}
-        </span>
+      <label className={`pipelineSettingRow pipelineSettingRow--switch${rowState}`}>
+        <FieldLabel label={field.label} description={field.description} modified={modified} />
         <input
           type="checkbox"
           role="switch"
-          className="switch"
+          className="pipelineSwitch"
           aria-label={field.label}
           checked={value === true}
           disabled={disabled}
@@ -139,18 +178,27 @@ function FieldControl({
   }
   if (field.type === 'integer' || field.type === 'number') {
     return (
-      <QuantitySetting field={field} value={value} disabled={disabled} onChange={onChange} />
+      <QuantitySetting
+        field={field}
+        value={value}
+        disabled={disabled}
+        muted={muted}
+        modified={modified}
+        onChange={onChange}
+      />
     );
   }
   if (field.type === 'enum' && usesSegmentedChoices(field)) {
     const selected = String(value ?? '');
     return (
-      <div className="settingRow settingRow--stack">
-        <span className="settingCopy">
-          <span className="settingLabel" id={`${field.key}-label`}>{field.label}</span>
-          {field.description ? <span className="settingHint">{field.description}</span> : null}
-        </span>
-        <div className="segmented" role="radiogroup" aria-labelledby={`${field.key}-label`}>
+      <div className={`pipelineSettingRow pipelineSettingRow--stack${rowState}`}>
+        <FieldLabel
+          id={`${field.key}-label`}
+          label={field.label}
+          description={field.description}
+          modified={modified}
+        />
+        <div className="pipelineSegmented" role="radiogroup" aria-labelledby={`${field.key}-label`}>
           {(field.choices ?? []).map((choice) => (
             <label key={choice.value} className={selected === choice.value ? 'is-selected' : ''}>
               <input
@@ -170,13 +218,19 @@ function FieldControl({
   }
   if (field.type === 'enum' && (field.choices?.length ?? 0) > 0) {
     return (
-      <EnumSetting field={field} value={value} disabled={disabled} onChange={onChange} />
+      <EnumSetting
+        field={field}
+        value={value}
+        disabled={disabled}
+        muted={muted}
+        modified={modified}
+        onChange={onChange}
+      />
     );
   }
   return (
-    <label className="settingRow settingRow--stack">
-      <span className="settingLabel">{field.label}</span>
-      {field.description ? <span className="settingHint">{field.description}</span> : null}
+    <label className={`pipelineSettingRow pipelineSettingRow--stack${rowState}`}>
+      <FieldLabel label={field.label} description={field.description} modified={modified} />
       <input
         type="text"
         aria-label={field.label}
@@ -193,11 +247,15 @@ function EnumSetting({
   field,
   value,
   disabled,
+  muted,
+  modified,
   onChange,
 }: {
   field: PipelineFieldDescriptor;
   value: JsonValue;
   disabled: boolean;
+  muted: boolean;
+  modified: boolean;
   onChange: (next: JsonValue) => void;
 }) {
   const choices = field.choices ?? [];
@@ -205,11 +263,8 @@ function EnumSetting({
   const known = choices.some((choice) => choice.value === current);
   const custom = Boolean(field.allow_custom) && !known;
   return (
-    <label className="settingRow settingRow--stack">
-      <span className="settingCopy">
-        <span className="settingLabel">{field.label}</span>
-        {field.description ? <span className="settingHint">{field.description}</span> : null}
-      </span>
+    <label className={`pipelineSettingRow pipelineSettingRow--stack${muted ? ' is-muted' : ''}`}>
+      <FieldLabel label={field.label} description={field.description} modified={modified} />
       <select
         aria-label={field.label}
         value={custom ? CUSTOM : current}
@@ -247,11 +302,15 @@ function QuantitySetting({
   field,
   value,
   disabled,
+  muted,
+  modified,
   onChange,
 }: {
   field: PipelineFieldDescriptor;
   value: JsonValue;
   disabled: boolean;
+  muted: boolean;
+  modified: boolean;
   onChange: (next: JsonValue) => void;
 }) {
   const numeric = typeof value === 'number' && Number.isFinite(value) ? value : Number(field.default ?? field.minimum ?? 0);
@@ -263,6 +322,7 @@ function QuantitySetting({
   const step = field.step != null && field.step > 0 ? field.step : 1;
   const atMin = field.minimum != null && numeric <= field.minimum;
   const atMax = field.maximum != null && numeric >= field.maximum;
+  const hasRange = field.minimum != null && field.maximum != null && field.maximum > field.minimum;
 
   function commit(next: number) {
     const clamped = clampNumber(field, next);
@@ -270,49 +330,83 @@ function QuantitySetting({
     if (clamped !== numeric) onChange(clamped);
   }
 
+  function commitText() {
+    const parsed = field.type === 'integer' ? parseInt(text, 10) : Number(text);
+    if (!Number.isFinite(parsed)) {
+      setText(String(numeric));
+      return;
+    }
+    commit(parsed);
+  }
+
   return (
-    <div className="settingRow">
-      <span className="settingCopy">
-        <span className="settingLabel" id={`${field.key}-label`}>{field.label}</span>
-        {field.description ? <span className="settingHint">{field.description}</span> : null}
-      </span>
-      <span className="quantityControl">
-        <button
-          type="button"
-          aria-label={`Decrease ${field.label}`}
-          disabled={disabled || atMin}
-          onClick={() => commit(numeric - step)}
-        >
-          −
-        </button>
-        <input
-          type="number"
-          aria-labelledby={`${field.key}-label`}
-          min={field.minimum ?? undefined}
-          max={field.maximum ?? undefined}
-          step={step}
-          value={text}
-          disabled={disabled}
-          onChange={(event) => setText(event.target.value)}
-          onBlur={() => {
-            const parsed = field.type === 'integer' ? parseInt(text, 10) : Number(text);
-            if (!Number.isFinite(parsed)) {
-              setText(String(numeric));
-              return;
-            }
-            commit(parsed);
-          }}
+    <div className={`pipelineSettingRow pipelineSettingRow--quantity${muted ? ' is-muted' : ''}`}>
+      <div className="pipelineQuantityHead">
+        <FieldLabel
+          id={`${field.key}-label`}
+          label={field.label}
+          description={field.description}
+          modified={modified}
         />
-        <button
-          type="button"
-          aria-label={`Increase ${field.label}`}
-          disabled={disabled || atMax}
-          onClick={() => commit(numeric + step)}
-        >
-          +
-        </button>
-        {field.unit ? <span className="quantityUnit">{field.unit}</span> : null}
-      </span>
+        <span className="pipelineStepper">
+          <button
+            type="button"
+            className="pipelineStepperBtn"
+            aria-label={`Decrease ${field.label}`}
+            disabled={disabled || atMin}
+            onClick={() => commit(numeric - step)}
+          >
+            −
+          </button>
+          <input
+            type="number"
+            className="pipelineStepperInput"
+            aria-labelledby={`${field.key}-label`}
+            min={field.minimum ?? undefined}
+            max={field.maximum ?? undefined}
+            step={step}
+            value={text}
+            disabled={disabled}
+            onChange={(event) => setText(event.target.value)}
+            onBlur={commitText}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                commitText();
+              } else if (event.key === 'Escape') {
+                setText(String(numeric));
+              }
+            }}
+          />
+          {field.unit ? <span className="pipelineStepperUnit">{field.unit}</span> : null}
+          <button
+            type="button"
+            className="pipelineStepperBtn"
+            aria-label={`Increase ${field.label}`}
+            disabled={disabled || atMax}
+            onClick={() => commit(numeric + step)}
+          >
+            +
+          </button>
+        </span>
+      </div>
+      {hasRange && !disabled ? (
+        <div className="pipelineRangeRow">
+          <span className="pipelineRangeBound">{field.minimum}</span>
+          <input
+            type="range"
+            className="pipelineRange"
+            aria-label={`${field.label} range`}
+            min={field.minimum as number}
+            max={field.maximum as number}
+            step={step}
+            value={clampNumber(field, numeric)}
+            disabled={disabled}
+            onChange={(event) => commit(Number(event.target.value))}
+          />
+          <span className="pipelineRangeBound">{field.maximum}</span>
+        </div>
+      ) : null}
     </div>
   );
 }

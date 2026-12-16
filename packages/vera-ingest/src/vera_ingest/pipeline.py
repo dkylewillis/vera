@@ -209,6 +209,28 @@ def format_ingest_pipeline_spec(provider: str, variant: str = "") -> str:
     return f"{key}:{normalized_variant}"
 
 
+def canonical_ingest_pipeline_spec(spec: str | None) -> str:
+    """Return a comparable pipeline spec, mapping retired provider names.
+
+    ``plansheet`` becomes ``vision`` when ``plansheet`` itself is not an
+    installed provider. A provider that is still installed keeps its name.
+    The replacement does not have to be installed in this process, so a
+    pipeline that runs in a separate environment still matches archives
+    stamped with the retired name.
+    """
+    if spec is None or not str(spec).strip():
+        return ""
+    provider, variant = parse_ingest_pipeline_spec(spec)
+    _ensure_entry_points_loaded()
+    with _REGISTRY_LOCK:
+        record = _PROVIDERS.get(provider)
+        if record is None or not record.installed:
+            renamed = _LEGACY_PROVIDERS.get(provider)
+            if renamed is not None:
+                provider = renamed
+    return format_ingest_pipeline_spec(provider, variant)
+
+
 def register_ingest_pipeline(
     provider: str,
     factory: Callable[[str], IngestPipeline] | None = None,

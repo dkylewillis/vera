@@ -19,6 +19,7 @@ from vera_lab.model import (
     display_metadata,
     json_safe,
 )
+from vera_lab.render import compact_image_data_url
 from vera_lab.schema import build_key_schema
 
 
@@ -97,8 +98,7 @@ def load_archive_document(archive_path: str | Path) -> LabDocument:
             data = row.get("data")
             data_url = None
             if data is not None:
-                mime = row.get("mime_type") or "application/octet-stream"
-                data_url = f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+                data_url = compact_image_data_url(data, row.get("mime_type"))
             page_number = int(row["page_number"]) if row.get("page_number") is not None else 1
             width, height = page_dimensions.get(page_number, (None, None))
             lab_figures.append(

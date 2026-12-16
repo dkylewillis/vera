@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VERA Direct Search — Progressive Disclosure Mockups (Options A, B, C)</title>
+<style>
+  :root {
+    --bg-page: #eef1f6;
+    --bg-app: #f5f6f8;
+    --bg-surface: #ffffff;
+    --bg-surface-2: #f3f5f8;
+    --bg-surface-3: #eaeef3;
+    --bg-input: #ffffff;
+    --bg-user-bubble: #2563eb;
+
+    --text-strong: #0f172a;
+    --text: #1f2937;
+    --text-muted: #64748b;
+    --text-faint: #94a3b8;
+    --text-on-accent: #ffffff;
+
+    --border: #dfe3ea;
+    --border-strong: #c9d0db;
+    --border-faint: #e9ecf1;
+
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #e8f0fe;
+    --accent-soft-border: #c4dafd;
+    --accent-text: #1a56db;
+
+    --good: #0e9f6e;
+    --good-soft: #def7ec;
+
+    --radius-sm: 5px;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-card: 0 8px 28px rgba(15, 23, 42, 0.07);
+    --shadow-popover: 0 14px 36px rgba(15, 23, 42, 0.16);
+    --ring: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  }
+
+  [data-theme="dark"] {
+    --bg-page: #111317;
+    --bg-app: #181818;
+    --bg-surface: #1d1f24;
+    --bg-surface-2: #24272d;
+    --bg-surface-3: #2d3139;
+    --bg-input: #22252b;
+    --bg-user-bubble: #2563eb;
+
+    --text-strong: #f1f5f9;
+    --text: #d4d8df;
+    --text-muted: #98a2b3;
+    --text-faint: #6b7280;
+
+    --border: #2f343d;
+    --border-strong: #3e4551;
+    --border-faint: #272b33;
+
+    --accent-soft: #1b2840;
+    --accent-soft-border: #2a3f63;
+    --accent-text: #7fb0ff;
+
+    --good-soft: #112a20;
+
+    --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.35);
+    --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: Inter, "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg-page);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    padding: 24px 24px 40px;
+  }
+
+  /* Page header */
+  .page-header {
+    max-width: 1560px;
+    margin: 0 auto 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .page-title-block h1 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    font-weight: 650;
+    color: var(--text-strong);
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .vera-badge {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border: 1px solid var(--accent-soft-border);
+  }
+
+  .page-title-block p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+    max-width: 760px;
+    line-height: 1.45;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tool-group {
+    display: inline-flex;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .tool-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tool-btn:hover { color: var(--text-strong); }
+  .tool-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  /* 3-column mockup grid */
+  .grid {
+    max-width: 1560px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 1220px) {
+    .grid { grid-template-columns: 1fr; max-width: 560px; }
+  }
+
+  /* Mockup column wrapper */
+  .mockup-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mockup-meta {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 0 2px;
+  }
+
+  .option-letter {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--text-on-accent);
+    font-weight: 700;
+    font-size: 14px;
+    display: grid;
+    place-items: center;
+    box-shadow: var(--shadow-sm);
+    margin-top: 1px;
+  }
+
+  .mockup-meta h2 {
+    margin: 0 0 3px;
+    font-size: 14.5px;
+    font-weight: 650;
+    color: var(--text-strong);
+    letter-spacing: -0.01em;
+  }
+
+  .mockup-meta p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  /* Simulated VERA center pane */
+  .pane {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    height: 760px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .pane-header {
+    height: 44px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--border-faint);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-surface);
+    flex-shrink: 0;
+  }
+
+  .mode-tabs {
+    display: inline-flex;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .mode-tab {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 11px;
+    border-radius: 5px;
+    color: var(--text-muted);
+    user-select: none;
+  }
+
+  .mode-tab.active {
+    background: var(--bg-surface);
+    color: var(--text-strong);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .pane-scope-pill {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-faint);
+  }
+
+  .scope-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--good);
+  }
+
+  /* Scrollable thread area */
+  .thread {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 16px 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--text-muted);
+    gap: 8px;
+    padding: 24px;
+  }
+
+  .empty-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-faint);
+    display: grid;
+    place-items: center;
+    color: var(--text-muted);
+  }
+
+  .empty-state strong {
+    font-size: 14px;
+    color: var(--text-strong);
+    font-weight: 600;
+  }
+
+  .empty-state span {
+    font-size: 12.5px;
+    max-width: 260px;
+    line-height: 1.45;
+  }
+
+  /* Query bubble */
+  .query-bubble {
+    align-self: flex-end;
+    background: var(--bg-user-bubble);
+    color: var(--text-on-accent);
+    padding: 8px 13px;
+    border-radius: 14px 14px 4px 14px;
+    font-size: 13px;
+    line-height: 1.4;
+    max-width: 88%;
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Results header */
+  .results-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .results-count {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  /* Option C refinement chips row */
+  .refinement-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0 4px;
+    position: relative;
+  }
+
+  .chip-wrap {
+    position: relative;
+  }
+
+  .refine-chip {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--bg-surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+  }
+
+  .refine-chip:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-surface-3);
+  }
+
+  .refine-chip.customized {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-text);
+  }
+
+  .refine-chip .chip-key {
+    color: var(--text-muted);
+    font-weight: 450;
+  }
+
+  .refine-chip.customized .chip-key {
+    color: var(--accent-text);
+    opacity: 0.8;
+  }
+
+  .refine-reset {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 11.5px;
+    padding: 4px 6px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .refine-reset:hover { color: var(--text-strong); }
+
+  /* Mini dropdown menu for Option C chips */
+  .chip-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 30;
+    min-width: 210px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: var(--shadow-popover);
+    padding: 6px;
+    display: none;
+  }
+
+  .chip-menu.open { display: block; }
+
+  .chip-menu-title {
+    font-size: 10.5px;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    padding: 4px 8px 6px;
+  }
+
+  .chip-option {
+    width: 100%;
+    text-align: left;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 12.5px;
+    padding: 7px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .chip-option:hover { background: var(--bg-surface-2); }
+  .chip-option.active {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .chip-option strong {
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .chip-option small {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .chip-option.active small { color: var(--accent-text); opacity: 0.85; }
+
+  .chip-menu-divider {
+    height: 1px;
+    background: var(--border-faint);
+    margin: 6px 4px;
+  }
+
+  /* Result cards */
+  .results-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .result-card {
+    width: 100%;
+    text-align: left;
+    appearance: none;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    cursor: pointer;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+    color: inherit;
+    font: inherit;
+  }
+
+  .result-card:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-surface-2);
+  }
+
+  .result-card.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .result-rank {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 650;
+    display: grid;
+    place-items: center;
+    margin-top: 1px;
+  }
+
+  .result-card.active .result-rank {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-on-accent);
+  }
+
+  .result-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .result-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .rel-dots {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+  }
+
+  .rel-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--border-strong);
+  }
+
+  .rel-dot.on { background: var(--accent); }
+
+  .fig-pill {
+    font-size: 10.5px;
+    font-weight: 550;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--bg-surface-3);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .result-heading {
+    font-size: 12.8px;
+    font-weight: 620;
+    color: var(--text-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .result-snippet {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .result-snippet mark {
+    background: rgba(37, 99, 235, 0.16);
+    color: inherit;
+    padding: 0 2px;
+    border-radius: 3px;
+  }
+
+  .result-context-note {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    padding-left: 8px;
+    border-left: 2px solid var(--border-strong);
+  }
+
+  /* Bottom composer container */
+  .composer-wrap {
+    padding: 10px 14px 14px;
+    border-top: 1px solid var(--border-faint);
+    background: var(--bg-surface);
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .composer-scope {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-bottom: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 5px 6px 5px 12px;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+
+  .search-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: var(--ring);
+  }
+
+  .search-input {
+    flex: 1 1 auto;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text-strong);
+    font: inherit;
+    font-size: 13px;
+    min-width: 0;
+    padding: 4px 0;
+  }
+
+  .search-input::placeholder { color: var(--text-faint); }
+
+  .send-btn {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--accent);
+    color: var(--text-on-accent);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+
+  .send-btn:hover { background: var(--accent-hover); }
+
+  /* Option A: Filters & Options trigger + Popover */
+  .optA-trigger {
+    flex: 0 0 auto;
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--bg-surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 550;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    position: relative;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+
+  .optA-trigger:hover {
+    background: var(--bg-surface-3);
+    border-color: var(--border-strong);
+  }
+
+  .optA-trigger.open,
+  .optA-trigger.customized {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-text);
+  }
+
+  .custom-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: none;
+  }
+
+  .optA-trigger.customized .custom-dot { display: inline-block; }
+
+  .popover {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    right: 14px;
+    width: 320px;
+    max-width: calc(100% - 28px);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: var(--shadow-popover);
+    padding: 13px;
+    z-index: 40;
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .popover.open { display: flex; }
+
+  .popover-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .popover-head strong {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--text-strong);
+  }
+
+  .link-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 550;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+  }
+
+  .link-btn:hover { background: var(--accent-soft); }
+
+  /* Shared clean form primitives */
+  .field-block {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .field-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-strong);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .field-hint {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 5px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .seg-btn:hover { color: var(--text-strong); }
+  .seg-btn.active {
+    background: var(--bg-surface);
+    color: var(--text-strong);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 2px;
+    cursor: pointer;
+  }
+
+  .switch-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .switch-copy span {
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--text-strong);
+  }
+
+  .switch-copy small {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .switch {
+    position: relative;
+    width: 34px;
+    height: 19px;
+    flex-shrink: 0;
+  }
+
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--border-strong);
+    transition: background 140ms ease;
+  }
+
+  .switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    transition: transform 140ms ease;
+  }
+
+  .switch input:checked + .switch-track { background: var(--accent); }
+  .switch input:checked + .switch-track::after { transform: translateX(15px); }
+
+  /* Secondary Advanced disclosure inside Option A popover */
+  .adv-disclosure {
+    border-top: 1px solid var(--border-faint);
+    padding-top: 9px;
+  }
+
+  .adv-disclosure summary {
+    list-style: none;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    user-select: none;
+  }
+
+  .adv-disclosure summary::-webkit-details-marker { display: none; }
+  .adv-disclosure summary:hover { color: var(--text-strong); }
+
+  .adv-chevron {
+    transition: transform 140ms ease;
+  }
+
+  .adv-disclosure[open] .adv-chevron {
+    transform: rotate(90deg);
+  }
+
+  .num-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .num-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .num-field label {
+    font-size: 11px;
+    font-weight: 550;
+    color: var(--text-muted);
+  }
+
+  .num-field input {
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+    color: var(--text-strong);
+    font: inherit;
+    font-size: 12.5px;
+  }
+
+  .num-field input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--ring);
+  }
+
+  /* Option B: Quiet one-line summary + inline expandable panel */
+  .optB-summary-row {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+  }
+
+  .optB-summary-text {
+    font-size: 11.8px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .optB-summary-text strong {
+    font-weight: 550;
+    color: var(--text);
+  }
+
+  .optB-customize-btn {
+    flex: 0 0 auto;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
+    font: inherit;
+    font-size: 11.8px;
+    font-weight: 550;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .optB-customize-btn:hover { background: var(--accent-soft); }
+
+  .optB-drawer {
+    display: none;
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .optB-drawer.open { display: flex; }
+
+  .optB-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .optB-drawer-head span {
+    font-size: 11.5px;
+    font-weight: 650;
+    color: var(--text-strong);
+  }
+
+  /* Subtle footer note under each pane */
+  .tradeoff-note {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-muted);
+  }
+
+  .tradeoff-note strong {
+    color: var(--text-strong);
+    font-weight: 600;
+  }
+
+  /* Bare state caption for Option C */
+  .optC-quiet-hint {
+    margin-top: 7px;
+    font-size: 11px;
+    color: var(--text-faint);
+    text-align: center;
+    min-height: 15px;
+  }
+</style>
+</head>
+<body>
+
+<header class="page-header">
+  <div class="page-title-block">
+    <h1>
+      <span class="vera-badge">VERA · Feature 1</span>
+      Direct Search — Progressive Disclosure Mockups
+    </h1>
+    <p>
+      Comparing three ways to replace the always-visible <code>Mode / Results / Context / Figures</code> bar with sensible defaults (Smart match · 10 passages · Figures on) while keeping full control one layer deep. Every mockup below is interactive—click buttons, toggles, disclosures, and chips to test each flow.
+    </p>
+  </div>
+
+  <div class="toolbar">
+    <div class="tool-group" role="group" aria-label="View state">
+      <button type="button" class="tool-btn active" id="btnStateResults">With Results</button>
+      <button type="button" class="tool-btn" id="btnStateEmpty">Before Search</button>
+    </div>
+    <div class="tool-group" role="group" aria-label="Disclosure state">
+      <button type="button" class="tool-btn active" id="btnDiscCollapsed">Default (Collapsed)</button>
+      <button type="button" class="tool-btn" id="btnDiscOpen">Inspect Expanded</button>
+    </div>
+    <div class="tool-group" role="group" aria-label="Theme">
+      <button type="button" class="tool-btn active" id="btnThemeLight">Light</button>
+      <button type="button" class="tool-btn" id="btnThemeDark">Dark</button>
+    </div>
+  </div>
+</header>
+
+<main class="grid">
+
+  <!-- ==================== OPTION A ==================== -->
+  <section class="mockup-col" aria-label="Option A mockup">
+    <div class="mockup-meta">
+      <span class="option-letter">A</span>
+      <div>
+        <h2>Option A · Minimal Bar + "Filters &amp; Options" Popover</h2>
+        <p>One compact button opens plain-language match &amp; depth presets; exact numbers stay tucked inside a secondary <strong>Advanced</strong> disclosure.</p>
+      </div>
+    </div>
+
+    <div class="pane" id="paneA">
+      <div class="pane-header">
+        <div class="mode-tabs">
+          <span class="mode-tab">Chat</span>
+          <span class="mode-tab active">Search</span>
+        </div>
+        <span class="pane-scope-pill"><span class="scope-dot"></span>Municipal Standards</span>
+      </div>
+
+      <div class="thread" id="threadA"></div>
+
+      <div class="composer-wrap">
+        <div class="composer-scope">
+          <span>All documents in “Municipal Standards”</span>
+        </div>
+
+        <!-- Popover anchored above search bar -->
+        <div class="popover" id="popoverA" role="dialog" aria-label="Search filters and options">
+          <div class="popover-head">
+            <strong>Search options</strong>
+            <button type="button" class="link-btn" id="resetA">Reset defaults</button>
+          </div>
+
+          <div class="field-block">
+            <div class="field-label">
+              <span>Match style</span>
+              <span class="field-hint" id="matchHintA">Meaning + exact terms</span>
+            </div>
+            <div class="segmented" data-group="match" data-opt="A">
+              <button type="button" class="seg-btn active" data-val="smart">Smart</button>
+              <button type="button" class="seg-btn" data-val="exact">Exact</button>
+              <button type="button" class="seg-btn" data-val="meaning">Meaning</button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <div class="field-label">
+              <span>Search depth</span>
+              <span class="field-hint" id="depthHintA">10 results · 1 context</span>
+            </div>
+            <div class="segmented" data-group="depth" data-opt="A">
+              <button type="button" class="seg-btn" data-val="focused">Focused</button>
+              <button type="button" class="seg-btn active" data-val="standard">Standard</button>
+              <button type="button" class="seg-btn" data-val="broad">Broad</button>
+            </div>
+          </div>
+
+          <label class="switch-row">
+            <span class="switch-copy">
+              <span>Include figures &amp; diagrams</span>
+              <small>Attach nearby chart and plan captions</small>
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="figuresA" checked />
+              <span class="switch-track"></span>
+            </span>
+          </label>
+
+          <details class="adv-disclosure" id="advA">
+            <summary>
+              <span>Advanced · Exact counts</span>
+              <svg class="adv-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="num-grid">
+              <div class="num-field">
+                <label for="topKA">Result count (top-k)</label>
+                <input type="number" id="topKA" min="1" max="50" value="10" />
+              </div>
+              <div class="num-field">
+                <label for="ctxA">Context chunks</label>
+                <input type="number" id="ctxA" min="0" max="5" value="1" />
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="search-box">
+          <input class="search-input" id="inputA" type="text" value="stormwater detention pond sizing requirements" placeholder="Search the active library…" aria-label="Search query (Option A)" />
+          <button type="button" class="optA-trigger" id="triggerA" aria-expanded="false" aria-controls="popoverA">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span>Filters &amp; Options</span>
+            <span class="custom-dot" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="send-btn" data-search="A" title="Search" aria-label="Run search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tradeoff-note">
+      <strong>Best for:</strong> Cleanest two-tier disclosure. Keeps presets front-and-center in a familiar popover without adding vertical height to the composer; a subtle blue dot signals when anything is non-default.
+    </div>
+  </section>
+
+  <!-- ==================== OPTION B ==================== -->
+  <section class="mockup-col" aria-label="Option B mockup">
+    <div class="mockup-meta">
+      <span class="option-letter">B</span>
+      <div>
+        <h2>Option B · Quiet Summary Line + Inline "Customize"</h2>
+        <p>A single muted summary beneath the search bar keeps active behavior transparent; tapping <strong>Customize</strong> expands controls inline.</p>
+      </div>
+    </div>
+
+    <div class="pane" id="paneB">
+      <div class="pane-header">
+        <div class="mode-tabs">
+          <span class="mode-tab">Chat</span>
+          <span class="mode-tab active">Search</span>
+        </div>
+        <span class="pane-scope-pill"><span class="scope-dot"></span>Municipal Standards</span>
+      </div>
+
+      <div class="thread" id="threadB"></div>
+
+      <div class="composer-wrap">
+        <div class="composer-scope">
+          <span>All documents in “Municipal Standards”</span>
+        </div>
+
+        <div class="search-box">
+          <input class="search-input" id="inputB" type="text" value="stormwater detention pond sizing requirements" placeholder="Search the active library…" aria-label="Search query (Option B)" />
+          <button type="button" class="send-btn" data-search="B" title="Search" aria-label="Run search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
+        </div>
+
+        <div class="optB-summary-row">
+          <span class="optB-summary-text" id="summaryB">Smart match · 10 passages · figures on</span>
+          <button type="button" class="optB-customize-btn" id="toggleB" aria-expanded="false" aria-controls="drawerB">
+            <span id="toggleBLabel">Customize</span>
+            <svg id="toggleBIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+
+        <div class="optB-drawer" id="drawerB">
+          <div class="optB-drawer-head">
+            <span>Search settings</span>
+            <button type="button" class="link-btn" id="resetB">Reset defaults</button>
+          </div>
+
+          <div class="field-block">
+            <div class="field-label">
+              <span>Match style</span>
+              <span class="field-hint" id="matchHintB">Meaning + exact terms</span>
+            </div>
+            <div class="segmented" data-group="match" data-opt="B">
+              <button type="button" class="seg-btn active" data-val="smart">Smart</button>
+              <button type="button" class="seg-btn" data-val="exact">Exact</button>
+              <button type="button" class="seg-btn" data-val="meaning">Meaning</button>
+            </div>
+          </div>
+
+          <div class="num-grid" style="margin-top: 0;">
+            <div class="num-field">
+              <label for="topKB">Passages (results)</label>
+              <input type="number" id="topKB" min="1" max="50" value="10" />
+            </div>
+            <div class="num-field">
+              <label for="ctxB">Surrounding context</label>
+              <input type="number" id="ctxB" min="0" max="5" value="1" />
+            </div>
+          </div>
+
+          <label class="switch-row">
+            <span class="switch-copy">
+              <span>Include figures &amp; diagrams</span>
+              <small>Show chart and plan references on matches</small>
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="figuresB" checked />
+              <span class="switch-track"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="tradeoff-note">
+      <strong>Best for:</strong> Zero-surprise transparency. Users always know what search is doing without clicking anything, and power users get direct inline controls in one click (no floating overlays).
+    </div>
+  </section>
+
+  <!-- ==================== OPTION C ==================== -->
+  <section class="mockup-col" aria-label="Option C mockup">
+    <div class="mockup-meta">
+      <span class="option-letter">C</span>
+      <div>
+        <h2>Option C · Bare Search Bar + Post-Query Refinement Chips</h2>
+        <p>Zero controls around the search input. After searching, tappable chips above the results let you refine match style, depth, or figures on demand.</p>
+      </div>
+    </div>
+
+    <div class="pane" id="paneC">
+      <div class="pane-header">
+        <div class="mode-tabs">
+          <span class="mode-tab">Chat</span>
+          <span class="mode-tab active">Search</span>
+        </div>
+        <span class="pane-scope-pill"><span class="scope-dot"></span>Municipal Standards</span>
+      </div>
+
+      <div class="thread" id="threadC"></div>
+
+      <div class="composer-wrap">
+        <div class="composer-scope">
+          <span>All documents in “Municipal Standards”</span>
+        </div>
+
+        <div class="search-box">
+          <input class="search-input" id="inputC" type="text" value="stormwater detention pond sizing requirements" placeholder="Search the active library…" aria-label="Search query (Option C)" />
+          <button type="button" class="send-btn" data-search="C" title="Search" aria-label="Run search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
+        </div>
+        <div class="optC-quiet-hint" id="hintC">Press Enter to search · Refine options appear with your results</div>
+      </div>
+    </div>
+
+    <div class="tradeoff-note">
+      <strong>Best for:</strong> Maximum simplicity up front (Google/Spotlight feel). Eliminates pre-search decision fatigue and places tuning right where users evaluate results.
+    </div>
+  </section>
+
+</main>
+
+<script>
+  // Realistic sample passage corpus
+  const SAMPLE_RESULTS = [
+    {
+      id: "r1",
+      heading: "Chapter 4 › 4.2 Detention Basin Sizing Criteria",
+      file: "Stormwater-Design-Manual.pdf",
+      pages: "p. 117–118",
+      relevance: 5,
+      hasFigure: true,
+      figureLabel: "Fig 4.3 · Stage-Storage Curve",
+      snippet: "All commercial developments exceeding 0.5 acres of impervious cover shall size <mark>stormwater detention</mark> basins to attenuate the 2-, 10-, and 100-year 24-hour post-development peak discharge rates to pre-development levels.",
+      contextNote: "Includes adjacent section 4.2.1 freeboard allowance (1.0 ft min above 100-yr WSEL).",
+      modes: ["smart", "exact", "meaning"]
+    },
+    {
+      id: "r2",
+      heading: "Section 4.3.2 › Orifice & Emergency Spillway Design",
+      file: "Stormwater-Design-Manual.pdf",
+      pages: "p. 122",
+      relevance: 4,
+      hasFigure: true,
+      figureLabel: "Fig 4.7 · Outlet Structure Detail",
+      snippet: "Primary outlet structures for <mark>detention pond</mark> facilities must maintain a minimum orifice diameter of 4 inches with a trash rack angled at 30° to prevent clogging during extended drawdown.",
+      contextNote: "Preceded by drawdown time requirement (24–48 hr target window).",
+      modes: ["smart", "exact", "meaning"]
+    },
+    {
+      id: "r3",
+      heading: "Appendix B › Rational & SCS Curve Number Runoff Tables",
+      file: "Hydrology-Standards-2025.pdf",
+      pages: "p. 44",
+      relevance: 4,
+      hasFigure: false,
+      snippet: "When calculating required storage volume for regional <mark>detention</mark> facilities, designers shall route the NRCS Type II hydrograph using TR-55 or HEC-HMS rather than the modified rational approximation.",
+      contextNote: "Followed by Table B-2 soil group runoff coefficients.",
+      modes: ["smart", "meaning"]
+    },
+    {
+      id: "r4",
+      heading: "3.4 Site Grading › Pond Embankment & Side Slopes",
+      file: "Site-Development-Ordinance.pdf",
+      pages: "p. 31",
+      relevance: 3,
+      hasFigure: false,
+      snippet: "Dry <mark>detention pond</mark> interior side slopes shall not exceed 4H:1V without perimeter safety fencing, and a 12-foot wide stabilized maintenance access road is required around the top of bank.",
+      contextNote: "Includes adjacent setback table (25 ft from property line).",
+      modes: ["smart", "exact"]
+    },
+    {
+      id: "r5",
+      heading: "Table 6.1 › Water Quality Volume (WQv) Retention Credits",
+      file: "Municipal-MS4-Permit-Guide.pdf",
+      pages: "p. 68",
+      relevance: 3,
+      hasFigure: true,
+      figureLabel: "Chart 6.1 · WQv vs. Impervious %",
+      snippet: "Extended dry basins providing 40-hour detention of the first 1.2 inches of rainfall satisfy 60% TSS removal; forebays must capture at least 10% of the total <mark>sizing</mark> volume.",
+      contextNote: "Links to maintenance inspection schedule in Section 6.5.",
+      modes: ["smart", "meaning"]
+    }
+  ];
+
+  const DEPTH_MAP = {
+    focused:  { topK: 5,  ctx: 0, label: "Focused" },
+    standard: { topK: 10, ctx: 1, label: "Standard" },
+    broad:    { topK: 20, ctx: 2, label: "Broad" }
+  };
+
+  const MATCH_HINTS = {
+    smart:   "Meaning + exact terms",
+    exact:   "Literal words & section IDs",
+    meaning: "Paraphrased concepts"
+  };
+
+  const MATCH_LABELS = {
+    smart: "Smart",
+    exact: "Exact",
+    meaning: "Meaning"
+  };
+
+  const state = {
+    view: "results", // "results" | "empty"
+    A: { match: "smart", depth: "standard", topK: 10, ctx: 1, figures: true, open: false, selectedId: "r1" },
+    B: { match: "smart", topK: 10, ctx: 1, figures: true, open: false, selectedId: "r1" },
+    C: { match: "smart", depth: "standard", topK: 10, ctx: 1, figures: true, openMenu: null, selectedId: "r1" }
+  };
+
+  function getFilteredResults(cfg) {
+    let list = SAMPLE_RESULTS.filter(r => r.modes.includes(cfg.match));
+    if (cfg.topK <= 5) list = list.slice(0, 3);
+    else if (cfg.topK <= 10) list = list.slice(0, 4);
+    return list;
+  }
+
+  function renderDots(n) {
+    let html = '<span class="rel-dots" title="Relevance">';
+    for (let i = 1; i <= 5; i++) {
+      html += `<span class="rel-dot${i <= n ? " on" : ""}"></span>`;
+    }
+    return html + "</span>";
+  }
+
+  function renderResultsCards(optKey, cfg, list) {
+    return list.map((r, idx) => `
+      <button type="button" class="result-card${cfg.selectedId === r.id ? " active" : ""}" data-select="${optKey}:${r.id}">
+        <span class="result-rank">${idx + 1}</span>
+        <span class="result-body">
+          <span class="result-meta">
+            ${renderDots(r.relevance)}
+            <span>${r.pages}</span>
+            <span>·</span>
+            <span>${r.file}</span>
+            ${cfg.figures && r.hasFigure ? `<span class="fig-pill">▣ ${r.figureLabel}</span>` : ""}
+          </span>
+          <span class="result-heading">${r.heading}</span>
+          <span class="result-snippet">${r.snippet}</span>
+          ${cfg.ctx > 0 ? `<span class="result-context-note">+${cfg.ctx} surrounding passage${cfg.ctx === 1 ? "" : "s"} · ${r.contextNote}</span>` : ""}
+        </span>
+      </button>
+    `).join("");
+  }
+
+  function renderEmptyState() {
+    return `
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+        <strong>Search Municipal Standards</strong>
+        <span>Find exact clauses, tables, and diagrams across 142 documents with instant page highlights.</span>
+      </div>
+    `;
+  }
+
+  function renderThread(optKey) {
+    const el = document.getElementById("thread" + optKey);
+    const cfg = state[optKey];
+    const query = document.getElementById("input" + optKey).value.trim() || "stormwater detention pond sizing requirements";
+
+    if (state.view === "empty") {
+      el.innerHTML = renderEmptyState();
+      return;
+    }
+
+    const list = getFilteredResults(cfg);
+    let extraHeader = "";
+
+    if (optKey === "C") {
+      const matchCustom = cfg.match !== "smart";
+      const depthCustom = cfg.depth !== "standard" || cfg.topK !== 10 || cfg.ctx !== 1;
+      const figCustom = !cfg.figures;
+      const anyCustom = matchCustom || depthCustom || figCustom;
+
+      const depthDisplay = cfg.depth === "custom"
+        ? `${cfg.topK} · +${cfg.ctx}`
+        : DEPTH_MAP[cfg.depth].label;
+
+      extraHeader = `
+        <div class="refinement-bar" id="refBarC">
+          <div class="chip-wrap">
+            <button type="button" class="refine-chip${matchCustom ? " customized" : ""}" data-chip="match">
+              <span class="chip-key">Match:</span>
+              <span>${MATCH_LABELS[cfg.match]}</span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="chip-menu${cfg.openMenu === "match" ? " open" : ""}" data-menu="match">
+              <div class="chip-menu-title">Match style</div>
+              ${["smart", "exact", "meaning"].map(m => `
+                <button type="button" class="chip-option${cfg.match === m ? " active" : ""}" data-c-match="${m}">
+                  <strong><span>${MATCH_LABELS[m]}</span>${cfg.match === m ? "<span>✓</span>" : ""}</strong>
+                  <small>${MATCH_HINTS[m]}</small>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="chip-wrap">
+            <button type="button" class="refine-chip${depthCustom ? " customized" : ""}" data-chip="depth">
+              <span class="chip-key">Depth:</span>
+              <span>${depthDisplay}</span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="chip-menu${cfg.openMenu === "depth" ? " open" : ""}" data-menu="depth">
+              <div class="chip-menu-title">Passage depth</div>
+              ${["focused", "standard", "broad"].map(d => `
+                <button type="button" class="chip-option${cfg.depth === d ? " active" : ""}" data-c-depth="${d}">
+                  <strong><span>${DEPTH_MAP[d].label}</span>${cfg.depth === d ? "<span>✓</span>" : ""}</strong>
+                  <small>${DEPTH_MAP[d].topK} results · ${DEPTH_MAP[d].ctx} context chunk${DEPTH_MAP[d].ctx === 1 ? "" : "s"}</small>
+                </button>
+              `).join("")}
+              <div class="chip-menu-divider"></div>
+              <div style="padding: 4px 8px 6px;">
+                <div class="num-grid" style="margin-top: 2px;">
+                  <div class="num-field">
+                    <label for="topKC">Results</label>
+                    <input type="number" id="topKC" min="1" max="50" value="${cfg.topK}" />
+                  </div>
+                  <div class="num-field">
+                    <label for="ctxC">Context</label>
+                    <input type="number" id="ctxC" min="0" max="5" value="${cfg.ctx}" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="refine-chip${figCustom ? " customized" : ""}" data-chip="figures">
+            <span class="chip-key">Figures:</span>
+            <span>${cfg.figures ? "On" : "Off"}</span>
+          </button>
+
+          ${anyCustom ? `<button type="button" class="refine-reset" id="resetC">Reset</button>` : ""}
+        </div>
+      `;
+    }
+
+    el.innerHTML = `
+      <div class="query-bubble">${escapeHtml(query)}</div>
+      <div class="results-head">
+        <span class="results-count">${list.length} of ${cfg.topK} max passages</span>
+      </div>
+      ${extraHeader}
+      <div class="results-list">
+        ${renderResultsCards(optKey, cfg, list)}
+      </div>
+    `;
+
+    // Wire Option C inline chip handlers
+    if (optKey === "C") {
+      el.querySelectorAll("[data-chip]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const which = btn.dataset.chip;
+          if (which === "figures") {
+            state.C.figures = !state.C.figures;
+            state.C.openMenu = null;
+          } else {
+            state.C.openMenu = state.C.openMenu === which ? null : which;
+          }
+          renderThread("C");
+        });
+      });
+
+      el.querySelectorAll("[data-c-match]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.C.match = btn.dataset.cMatch;
+          state.C.openMenu = null;
+          renderThread("C");
+        });
+      });
+
+      el.querySelectorAll("[data-c-depth]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const d = btn.dataset.cDepth;
+          state.C.depth = d;
+          state.C.topK = DEPTH_MAP[d].topK;
+          state.C.ctx = DEPTH_MAP[d].ctx;
+          state.C.openMenu = null;
+          renderThread("C");
+        });
+      });
+
+      const topKC = el.querySelector("#topKC");
+      const ctxC = el.querySelector("#ctxC");
+      if (topKC) {
+        topKC.addEventListener("click", e => e.stopPropagation());
+        topKC.addEventListener("change", () => {
+          state.C.topK = clamp(parseInt(topKC.value, 10) || 10, 1, 50);
+          state.C.depth = matchDepthPreset(state.C.topK, state.C.ctx);
+          renderThread("C");
+        });
+      }
+      if (ctxC) {
+        ctxC.addEventListener("click", e => e.stopPropagation());
+        ctxC.addEventListener("change", () => {
+          state.C.ctx = clamp(parseInt(ctxC.value, 10) || 0, 0, 5);
+          state.C.depth = matchDepthPreset(state.C.topK, state.C.ctx);
+          renderThread("C");
+        });
+      }
+
+      const resetC = el.querySelector("#resetC");
+      if (resetC) {
+        resetC.addEventListener("click", () => {
+          state.C = { ...state.C, match: "smart", depth: "standard", topK: 10, ctx: 1, figures: true, openMenu: null };
+          renderThread("C");
+        });
+      }
+    }
+
+    // Card selection
+    el.querySelectorAll("[data-select]").forEach(card => {
+      card.addEventListener("click", () => {
+        const [k, id] = card.dataset.select.split(":");
+        state[k].selectedId = id;
+        renderThread(k);
+      });
+    });
+  }
+
+  function matchDepthPreset(topK, ctx) {
+    for (const [k, v] of Object.entries(DEPTH_MAP)) {
+      if (v.topK === topK && v.ctx === ctx) return k;
+    }
+    return "custom";
+  }
+
+  function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // Sync Option A UI
+  function syncA() {
+    const a = state.A;
+    const isCustom = a.match !== "smart" || a.topK !== 10 || a.ctx !== 1 || !a.figures;
+    const trigger = document.getElementById("triggerA");
+    const pop = document.getElementById("popoverA");
+    trigger.classList.toggle("open", a.open);
+    trigger.classList.toggle("customized", isCustom);
+    trigger.setAttribute("aria-expanded", String(a.open));
+    pop.classList.toggle("open", a.open);
+
+    document.getElementById("matchHintA").textContent = MATCH_HINTS[a.match];
+    document.getElementById("depthHintA").textContent = `${a.topK} results · ${a.ctx} context`;
+    document.getElementById("topKA").value = a.topK;
+    document.getElementById("ctxA").value = a.ctx;
+    document.getElementById("figuresA").checked = a.figures;
+
+    document.querySelectorAll('[data-opt="A"][data-group="match"] .seg-btn').forEach(b => {
+      b.classList.toggle("active", b.dataset.val === a.match);
+    });
+    document.querySelectorAll('[data-opt="A"][data-group="depth"] .seg-btn').forEach(b => {
+      b.classList.toggle("active", b.dataset.val === a.depth);
+    });
+
+    renderThread("A");
+  }
+
+  // Sync Option B UI
+  function syncB() {
+    const b = state.B;
+    const matchText = b.match === "smart" ? "Smart match" : b.match === "exact" ? "Exact wording" : "Meaning match";
+    const figText = b.figures ? "figures on" : "figures off";
+    const ctxText = b.ctx === 1 ? "" : ` · +${b.ctx} ctx`;
+    document.getElementById("summaryB").innerHTML = `<strong>${matchText}</strong> · ${b.topK} passages${ctxText} · ${figText}`;
+    document.getElementById("matchHintB").textContent = MATCH_HINTS[b.match];
+    document.getElementById("topKB").value = b.topK;
+    document.getElementById("ctxB").value = b.ctx;
+    document.getElementById("figuresB").checked = b.figures;
+
+    document.querySelectorAll('[data-opt="B"][data-group="match"] .seg-btn').forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.val === b.match);
+    });
+
+    const drawer = document.getElementById("drawerB");
+    const toggle = document.getElementById("toggleB");
+    const icon = document.getElementById("toggleBIcon");
+    drawer.classList.toggle("open", b.open);
+    toggle.setAttribute("aria-expanded", String(b.open));
+    document.getElementById("toggleBLabel").textContent = b.open ? "Hide" : "Customize";
+    icon.style.transform = b.open ? "rotate(180deg)" : "rotate(0deg)";
+
+    renderThread("B");
+  }
+
+  // Event wiring: Option A
+  document.getElementById("triggerA").addEventListener("click", (e) => {
+    e.stopPropagation();
+    state.A.open = !state.A.open;
+    syncA();
+  });
+
+  document.getElementById("popoverA").addEventListener("click", e => e.stopPropagation());
+
+  document.querySelectorAll('[data-opt="A"][data-group="match"] .seg-btn').forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.A.match = btn.dataset.val;
+      syncA();
+    });
+  });
+
+  document.querySelectorAll('[data-opt="A"][data-group="depth"] .seg-btn').forEach(btn => {
+    btn.addEventListener("click", () => {
+      const d = btn.dataset.val;
+      state.A.depth = d;
+      state.A.topK = DEPTH_MAP[d].topK;
+      state.A.ctx = DEPTH_MAP[d].ctx;
+      syncA();
+    });
+  });
+
+  document.getElementById("figuresA").addEventListener("change", (e) => {
+    state.A.figures = e.target.checked;
+    syncA();
+  });
+
+  document.getElementById("topKA").addEventListener("change", (e) => {
+    state.A.topK = clamp(parseInt(e.target.value, 10) || 10, 1, 50);
+    state.A.depth = matchDepthPreset(state.A.topK, state.A.ctx);
+    syncA();
+  });
+
+  document.getElementById("ctxA").addEventListener("change", (e) => {
+    state.A.ctx = clamp(parseInt(e.target.value, 10) || 0, 0, 5);
+    state.A.depth = matchDepthPreset(state.A.topK, state.A.ctx);
+    syncA();
+  });
+
+  document.getElementById("resetA").addEventListener("click", () => {
+    state.A = { ...state.A, match: "smart", depth: "standard", topK: 10, ctx: 1, figures: true };
+    syncA();
+  });
+
+  // Event wiring: Option B
+  document.getElementById("toggleB").addEventListener("click", () => {
+    state.B.open = !state.B.open;
+    syncB();
+  });
+
+  document.querySelectorAll('[data-opt="B"][data-group="match"] .seg-btn').forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.B.match = btn.dataset.val;
+      syncB();
+    });
+  });
+
+  document.getElementById("figuresB").addEventListener("change", (e) => {
+    state.B.figures = e.target.checked;
+    syncB();
+  });
+
+  document.getElementById("topKB").addEventListener("change", (e) => {
+    state.B.topK = clamp(parseInt(e.target.value, 10) || 10, 1, 50);
+    syncB();
+  });
+
+  document.getElementById("ctxB").addEventListener("change", (e) => {
+    state.B.ctx = clamp(parseInt(e.target.value, 10) || 0, 0, 5);
+    syncB();
+  });
+
+  document.getElementById("resetB").addEventListener("click", () => {
+    state.B = { ...state.B, match: "smart", topK: 10, ctx: 1, figures: true };
+    syncB();
+  });
+
+  // Search submit buttons & Enter key
+  ["A", "B", "C"].forEach(k => {
+    const run = () => {
+      state.view = "results";
+      document.getElementById("btnStateResults").classList.add("active");
+      document.getElementById("btnStateEmpty").classList.remove("active");
+      if (k === "A") { state.A.open = false; syncA(); }
+      else if (k === "B") syncB();
+      else { state.C.openMenu = null; renderThread("C"); }
+    };
+    document.querySelector(`[data-search="${k}"]`).addEventListener("click", run);
+    document.getElementById("input" + k).addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); run(); }
+    });
+  });
+
+  // Close floating menus on outside click
+  document.addEventListener("click", () => {
+    let changed = false;
+    if (state.A.open) { state.A.open = false; syncA(); changed = true; }
+    if (state.C.openMenu) { state.C.openMenu = null; renderThread("C"); changed = true; }
+    if (changed) updateDisclosureToolbar();
+  });
+
+  // Global toolbar: View state
+  document.getElementById("btnStateResults").addEventListener("click", () => {
+    state.view = "results";
+    document.getElementById("btnStateResults").classList.add("active");
+    document.getElementById("btnStateEmpty").classList.remove("active");
+    syncA(); syncB(); renderThread("C");
+  });
+
+  document.getElementById("btnStateEmpty").addEventListener("click", () => {
+    state.view = "empty";
+    document.getElementById("btnStateEmpty").classList.add("active");
+    document.getElementById("btnStateResults").classList.remove("active");
+    syncA(); syncB(); renderThread("C");
+  });
+
+  // Global toolbar: Expand / collapse disclosures for instant side-by-side comparison
+  function updateDisclosureToolbar() {
+    const anyOpen = state.A.open || state.B.open || Boolean(state.C.openMenu);
+    document.getElementById("btnDiscOpen").classList.toggle("active", anyOpen);
+    document.getElementById("btnDiscCollapsed").classList.toggle("active", !anyOpen);
+  }
+
+  document.getElementById("btnDiscCollapsed").addEventListener("click", (e) => {
+    e.stopPropagation();
+    state.A.open = false;
+    document.getElementById("advA").open = false;
+    state.B.open = false;
+    state.C.openMenu = null;
+    syncA(); syncB(); renderThread("C");
+    updateDisclosureToolbar();
+  });
+
+  document.getElementById("btnDiscOpen").addEventListener("click", (e) => {
+    e.stopPropagation();
+    state.view = "results";
+    document.getElementById("btnStateResults").classList.add("active");
+    document.getElementById("btnStateEmpty").classList.remove("active");
+    state.A.open = true;
+    document.getElementById("advA").open = true;
+    state.B.open = true;
+    state.C.openMenu = "depth";
+    syncA(); syncB(); renderThread("C");
+    updateDisclosureToolbar();
+  });
+
+  // Theme toggle
+  document.getElementById("btnThemeLight").addEventListener("click", () => {
+    document.documentElement.removeAttribute("data-theme");
+    document.getElementById("btnThemeLight").classList.add("active");
+    document.getElementById("btnThemeDark").classList.remove("active");
+  });
+
+  document.getElementById("btnThemeDark").addEventListener("click", () => {
+    document.documentElement.setAttribute("data-theme", "dark");
+    document.getElementById("btnThemeDark").classList.add("active");
+    document.getElementById("btnThemeLight").classList.remove("active");
+  });
+
+  // Initial render
+  syncA();
+  syncB();
+  renderThread("C");
+</script>
+</body>
+</html>

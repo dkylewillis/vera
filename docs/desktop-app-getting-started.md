@@ -68,7 +68,8 @@ the library index only when that index is missing or out of date. An index that
 still matches its archives is left as it is. A background sync converts a small
 batch of local files on its own. A batch of more than 20 files, or a conversion
 that would call a paid API, waits in Library health as **N ready to convert**
-until you choose **Convert now**.
+until you choose **Convert now**. When those files already have archives and
+only the pipeline settings changed, the label is **N ready to reconvert**.
 A large disappearance asks before archives are moved to trash. Right-click a
 library for **Library trash…**, and a converted document for **Share
 archive…**, which copies that one `.vera` file out. Sibling `.vera` files
@@ -79,12 +80,15 @@ PDF pipeline (see [Plugins](#plugins)), making a folder a library first asks
 which one its PDFs should use, before conversion starts. **Use default**
 starts with `pymupdf`. For example, the optional `plans` plugin reads
 lettering drawn as linework and keeps detail titles searchable in drawing
-sets. After that, the right pane shows the library. Totals across the top count
-documents found and how many are searchable, pages, how much of the text is
-in the search index, and whether that index is fresh. **Pipeline** names the pipeline PDFs use and lists each installed pipeline
-(and **Library default**). **Ingestion pipeline inputs** is separate: sizes
-use a stepper, a short set of choices uses buttons, a long list uses a menu,
-and an on or off setting uses a switch. **Save and sync** writes the choice into the
+sets. After that, the right pane shows the library. The header summarizes
+which pipeline built the library and its embedding model, and **Library stats**
+visualizes documents found and searchable, chunks in the search index, pages,
+and index freshness. **Ingestion pipeline** names the pipeline PDFs use and
+lists each installed pipeline (and **Library default**). **Ingestion pipeline
+inputs** is separate: sizes use a stepper and range slider, short choices use
+segmented buttons, longer lists use a menu, and on or off settings use a
+switch. Inherited inputs stay readable with a **Customize** button to override
+them for that folder. **Save and sync** writes the choice into the
 library's hidden `.vera/library.json` (the same rules `vera library pipeline`
 edits) and reconverts PDFs whose pipeline or inputs changed. The library
 itself also has its embedding model. **Save embedding** reconverts the

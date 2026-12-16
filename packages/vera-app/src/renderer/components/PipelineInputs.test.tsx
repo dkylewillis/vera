@@ -62,10 +62,11 @@ describe('PipelineInputs', () => {
     const html = renderToStaticMarkup(
       <PipelineInputs fields={fields} values={{ chunk_size: 500, ocr_mode: 'auto', ocr_language: 'eng' }} onChange={() => undefined} />,
     );
-    expect(html).toContain('>Text<');
+    expect(html).toContain('>Chunking<');
     expect(html).toContain('>OCR<');
     expect(html).toContain('words');
     expect(html).toContain('aria-label="Decrease Chunk size"');
+    expect(html).toContain('aria-label="Chunk size range"');
     expect(html).toContain('role="radiogroup"');
     expect(html).toContain('>Auto<');
     expect(html).toContain('role="switch"');
@@ -74,6 +75,20 @@ describe('PipelineInputs', () => {
     expect(html).toContain('Custom…');
     const backend = html.slice(html.indexOf('aria-label="PDF backend"'));
     expect(backend.includes('role="radiogroup"')).toBe(false);
+  });
+
+  it('hides range sliders when read-only and marks values that differ from defaults', () => {
+    const html = renderToStaticMarkup(
+      <PipelineInputs
+        fields={fields}
+        values={{ chunk_size: 800, ocr_mode: 'auto', ocr_language: 'eng' }}
+        disabled
+        onChange={() => undefined}
+      />,
+    );
+    expect(html).not.toContain('aria-label="Chunk size range"');
+    expect(html).toContain('value="800"');
+    expect(html).toContain('Custom');
   });
 
   it('turns the other OCR settings off when OCR mode is off', () => {

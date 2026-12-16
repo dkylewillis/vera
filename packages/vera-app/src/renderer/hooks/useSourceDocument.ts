@@ -4,7 +4,7 @@ import type { ExplorerSelection } from '../lib/formatting';
 import { SIDECAR_ACTIONS } from '../../shared/protocol';
 import type { FolderEntry, SearchResult, SourceDocumentResult, WorkspaceFolderResult } from '../types';
 
-export type ViewerMode = 'selection' | 'document' | 'info';
+export type ViewerMode = 'selection' | 'document' | 'info' | 'layout';
 
 export type SourceDocumentHost = {
   path: string;

@@ -101,18 +101,12 @@ export function ExplorerPanel({
   onConvertFolderWithOptions,
   onConvertSelectedWithOptions,
   onReconvert,
-  layoutLabDir = '',
-  layoutLabBusy = false,
-  onLayoutReport,
-  onConfigureLayoutLab,
   onManageIndex,
   onRefreshFolder,
   onRevealInFolder,
   onMakeLibrary,
-  onMakeFolder,
   onRemoveFolder,
   onTrashEntry,
-  onOpenLibraryTrash,
   onShareArchive,
   lastSyncReports,
   libraryWorkMessages,
@@ -169,12 +163,6 @@ export function ExplorerPanel({
   onConvertFolderWithOptions: (folderPath: string) => void;
   onConvertSelectedWithOptions: (paths: string[]) => void;
   onReconvert: (entry: FolderEntry, folderPath: string) => void;
-  /** Saved folder for vera-lab HTML. Empty until Settings → Layout lab has one. */
-  layoutLabDir?: string;
-  layoutLabBusy?: boolean;
-  onLayoutReport?: (entry: FolderEntry) => void;
-  /** Open Settings → Layout lab when no report folder is saved. */
-  onConfigureLayoutLab?: () => void;
   onManageIndex: (folderPath: string) => void;
   onRefreshFolder: (folderPath: string) => void;
   onRevealInFolder: (targetPath: string) => void;
@@ -490,6 +478,26 @@ export function ExplorerPanel({
     );
   }
 
+  function convertSingleMenuItem(folderPath: string, pending: number) {
+    const syncing = pathIsSyncing(folderPath);
+    const locked = convertLocked || syncing;
+    const lockedTitle = syncing
+      ? 'Updating in the background. Search and open documents still work.'
+      : convertLocked
+        ? 'Wait for conversion to finish'
+        : undefined;
+    return (
+      <button
+        role="menuitem"
+        disabled={locked || pending === 0}
+        title={lockedTitle ?? (pending === 0 ? 'Everything here is converted' : 'Convert new files now with your default settings')}
+        onClick={() => runMenuAction(() => onConvertFolder(folderPath))}
+      >
+        {syncing ? 'Updating…' : pending > 0 ? `Convert ${pending} new file${pending === 1 ? '' : 's'}` : 'Convert'}
+      </button>
+    );
+  }
+
   function convertMenuItems(folderPath: string, sourceCount: number, pending: number) {
     const syncing = pathIsSyncing(folderPath);
     const locked = convertLocked || syncing;
@@ -500,14 +508,7 @@ export function ExplorerPanel({
         : undefined;
     return (
       <>
-        <button
-          role="menuitem"
-          disabled={locked || pending === 0}
-          title={lockedTitle ?? (pending === 0 ? 'Everything here is converted' : 'Convert new files now with your default settings')}
-          onClick={() => runMenuAction(() => onConvertFolder(folderPath))}
-        >
-          {syncing ? 'Updating…' : pending > 0 ? `Convert ${pending} new file${pending === 1 ? '' : 's'}` : 'Convert'}
-        </button>
+        {convertSingleMenuItem(folderPath, pending)}
         <button
           role="menuitem"
           disabled={locked || sourceCount === 0}
@@ -520,7 +521,7 @@ export function ExplorerPanel({
     );
   }
 
-  function pdfPipelineMenuItem(rootPath: string, folderPath: string) {
+  function pdfPipelineMenuItem(rootPath: string, folderPath: string, label: string) {
     const pipelines = libraryPipelines[rootPath];
     const relative = libraryRelativeFolder(rootPath, folderPath);
     if (!onEditFolderPipeline || !pipelines || relative === null) return null;
@@ -538,7 +539,7 @@ export function ExplorerPanel({
           : `PDFs here use ${pipelineDisplayName(current.parser, pipelineDescriptors)}, set by ${source}`}
         onClick={() => runMenuAction(() => onEditFolderPipeline(rootPath, folderPath))}
       >
-        Conversion settings…
+        {label}
       </button>
     );
   }
@@ -549,34 +550,48 @@ export function ExplorerPanel({
       const isLibrary = libraryPaths.includes(current.path);
       const sourceCount = (tree?.readyCount ?? 0) + (tree?.pendingCount ?? 0);
       const pending = tree?.pendingCount ?? 0;
+      if (isLibrary) {
+        const syncing = pathIsSyncing(current.path);
+        const locked = convertLocked || syncing;
+        const lockedTitle = syncing
+          ? 'Updating in the background. Search and open documents still work.'
+          : convertLocked
+            ? 'Wait for conversion to finish'
+            : undefined;
+        return (
+          <>
+            <button
+              role="menuitem"
+              disabled={locked}
+              title={lockedTitle ?? 'Check for changed files, convert new documents, and refresh the index'}
+              onClick={() => runMenuAction(() => {
+                if (onSyncLibraryNow) onSyncLibraryNow(current.path);
+                else onRefreshFolder(current.path);
+              })}
+            >
+              {syncing ? 'Syncing…' : 'Sync library'}
+            </button>
+            {pdfPipelineMenuItem(current.path, current.path, 'Library settings…')}
+            <button role="menuitem" onClick={() => runMenuAction(() => onRevealInFolder(current.path))}>
+              {showInFolderLabel(window.vera.platform)}
+            </button>
+            <div className="folderContextMenuSeparator" role="separator" />
+            <button className="danger" role="menuitem" onClick={() => runMenuAction(() => onRemoveFolder(current.path))}>
+              Close library
+            </button>
+          </>
+        );
+      }
       return (
         <>
           {convertMenuItems(current.path, sourceCount, pending)}
-          {isLibrary ? (
-            <button
-              role="menuitem"
-              disabled={Boolean(indexingFolders[current.path])}
-              onClick={() => runMenuAction(() => onManageIndex(current.path))}
-            >
-              {indexingFolders[current.path]
-                ? 'Indexing…'
-                : indexStatuses[current.path]?.exists ? 'Update index' : 'Build index'}
-            </button>
-          ) : (
-            <button
-              role="menuitem"
-              title="Search this folder as a whole and keep a fast index for it"
-              onClick={() => runMenuAction(() => onMakeLibrary(current.path))}
-            >
-              Make this a library
-            </button>
-          )}
-          {isLibrary ? pdfPipelineMenuItem(current.path, current.path) : null}
-          {onOpenLibraryTrash && isLibrary ? (
-            <button role="menuitem" onClick={() => runMenuAction(() => onOpenLibraryTrash(current.path))}>
-              Library trash…
-            </button>
-          ) : null}
+          <button
+            role="menuitem"
+            title="Search this folder as a whole and keep a fast index for it"
+            onClick={() => runMenuAction(() => onMakeLibrary(current.path))}
+          >
+            Make this a library
+          </button>
           <button role="menuitem" onClick={() => runMenuAction(() => onRefreshFolder(current.path))}>
             Rescan folder
           </button>
@@ -584,17 +599,8 @@ export function ExplorerPanel({
             {showInFolderLabel(window.vera.platform)}
           </button>
           <div className="folderContextMenuSeparator" role="separator" />
-          {isLibrary ? (
-            <button
-              role="menuitem"
-              title="Keep this folder open, but stop treating it as a library"
-              onClick={() => runMenuAction(() => onMakeFolder(current.path))}
-            >
-              Remove from Libraries
-            </button>
-          ) : null}
           <button className="danger" role="menuitem" onClick={() => runMenuAction(() => onRemoveFolder(current.path))}>
-            {isLibrary ? 'Close library' : 'Close folder'}
+            Close folder
           </button>
         </>
       );
@@ -604,8 +610,8 @@ export function ExplorerPanel({
       const pending = current.folder.pendingCount;
       return (
         <>
-          {convertMenuItems(current.folder.path, current.folder.readyCount + pending, pending)}
-          {libraryPaths.includes(current.rootPath) ? pdfPipelineMenuItem(current.rootPath, current.folder.path) : null}
+          {convertSingleMenuItem(current.folder.path, pending)}
+          {libraryPaths.includes(current.rootPath) ? pdfPipelineMenuItem(current.rootPath, current.folder.path, 'Folder settings…') : null}
           <button role="menuitem" onClick={() => runMenuAction(() => onRevealInFolder(current.folder.path))}>
             {showInFolderLabel(window.vera.platform)}
           </button>
@@ -643,23 +649,6 @@ export function ExplorerPanel({
             >
               Reconvert…
             </button>
-            {onLayoutReport || onConfigureLayoutLab ? (
-              <button
-                role="menuitem"
-                disabled={layoutLabBusy}
-                title={layoutLabBusy
-                  ? 'A layout report is already running'
-                  : layoutLabDir
-                    ? 'Write an HTML layout report for this archive and open it'
-                    : 'Choose a folder in Settings → Layout lab first'}
-                onClick={() => runMenuAction(() => {
-                  if (!layoutLabDir.trim()) onConfigureLayoutLab?.();
-                  else onLayoutReport?.(doc.archive as FolderEntry);
-                })}
-              >
-                Layout report
-              </button>
-            ) : null}
           </>
         ) : (
           <>

@@ -690,3 +690,135 @@ def test_background_limits_hold_a_paid_embedder_until_an_explicit_sync(tmp_path:
     ran = sync_library(str(tmp_path), allow_paid_conversions=True)
     assert ran["converted"] == 1
     assert ran["held_convert_count"] == 0
+    assert ran["held_reconvert_count"] == 0
+
+
+def test_options_token_is_recorded_only_when_inputs_change(tmp_path: Path):
+    from helpers.pdfs import make_topic_pdf
+
+    (tmp_path / "Plans").mkdir()
+    make_topic_pdf(
+        tmp_path / "Plans" / "C701.pdf", "CONSTRUCTION DETAILS", "Doghouse manhole detail."
+    )
+    init_library(str(tmp_path), model="hashing")
+    set_folder_pipeline(str(tmp_path), parser="altpdf")
+    assert sync_library(str(tmp_path))["converted"] == 1
+    assert sync_library(str(tmp_path))["converted"] == 0
+
+    silent = set_folder_pipeline(
+        str(tmp_path),
+        parser="altpdf",
+        pipeline_options={"chunk_size": 800},
+        record_options_token=False,
+    )
+    assert silent["rules"][0]["pipeline_options"] == {"chunk_size": 800}
+    assert "options_token" not in silent["rules"][0]
+    assert sync_library(str(tmp_path))["converted"] == 0
+
+    again = set_folder_pipeline(
+        str(tmp_path),
+        parser="altpdf",
+        pipeline_options={"chunk_size": 800},
+    )
+    assert "options_token" not in again["rules"][0]
+    assert sync_library(str(tmp_path))["converted"] == 0
+
+    changed = set_folder_pipeline(
+        str(tmp_path),
+        parser="altpdf",
+        pipeline_options={"chunk_size": 900},
+    )
+    assert changed["rules"][0]["options_token"]
+    report = sync_library(str(tmp_path))
+    assert report["converted"] == 1
+    assert "opt:" in read_state(tmp_path)["Plans/C701.pdf"]["pipeline"]
+    assert sync_library(str(tmp_path))["converted"] == 0
+
+
+def test_plansheet_archive_matches_a_vision_rule(tmp_path: Path):
+    from helpers.pdfs import make_topic_pdf
+    from vera_doc import VeraDocument
+    from vera_doc.library import write_state
+    from vera_ingest.descriptors import PipelineCapabilities, PipelineDescriptor
+    from vera_ingest.pipeline import register_ingest_pipeline, register_ingest_pipeline_descriptor
+    from vera_ingest.types import ensure_ingest_request
+    from vera_ingest_pymupdf import PyMuPDFOptions, run_pymupdf_pipeline
+
+    def pipeline(source_path: str, options: object):
+        request = ensure_ingest_request(options)
+        config = PyMuPDFOptions.from_mapping(request.pipeline_options)
+        return run_pymupdf_pipeline(source_path, request, config, parser_name="vision")
+
+    register_ingest_pipeline("vision", lambda variant="default": pipeline, replace=True)
+    register_ingest_pipeline_descriptor(
+        "vision",
+        lambda variant="default": PipelineDescriptor(
+            provider="vision",
+            variant="",
+            spec="vision",
+            label="vision",
+            capabilities=PipelineCapabilities(source_formats=("pdf",)),
+        ),
+        replace=True,
+    )
+    (tmp_path / "Plans").mkdir()
+    make_topic_pdf(
+        tmp_path / "Plans" / "C701.pdf", "CONSTRUCTION DETAILS", "Doghouse manhole detail."
+    )
+    init_library(str(tmp_path), model="hashing")
+    assert sync_library(str(tmp_path))["converted"] == 1
+
+    archive = tmp_path / ".vera" / "archives" / "Plans" / "C701.pdf.vera"
+    with VeraDocument.open(str(archive), mode="write") as document:
+        header = document.metadata
+        header["parser_name"] = "plansheet"
+        document.set_metadata(header)
+    legacy = {
+        source: {key: value for key, value in entry.items() if key != "pipeline"}
+        for source, entry in read_state(tmp_path).items()
+    }
+    write_state(tmp_path, legacy)
+    set_folder_pipeline(str(tmp_path), parser="vision")
+
+    report = sync_library(str(tmp_path))
+    assert report["ok"], report["errors"]
+    assert report["converted"] == 0
+    assert report["held_convert_count"] == 0
+    assert _parser_name(tmp_path, "Plans/C701.pdf") == "plansheet"
+    assert read_state(tmp_path)["Plans/C701.pdf"]["pipeline"] == "vision"
+
+
+def test_held_reconverts_keep_library_state(tmp_path: Path):
+    from vera_ingest.library import set_library_embedding
+
+    init_library(str(tmp_path), model="hashing")
+    _write(tmp_path / "notes.md", NOTE)
+    assert sync_library(str(tmp_path))["converted"] == 1
+    before = read_state(tmp_path)
+
+    set_library_embedding(str(tmp_path), model="hashing", embedder_options={"dimension": 128})
+    held = sync_library(str(tmp_path), allow_paid_conversions=False, max_auto_converts=0)
+    assert held["converted"] == 0
+    assert held["held_convert_count"] == 1
+    assert held["held_reconvert_count"] == 1
+    assert held["held_conversion_reason"] == "large_batch"
+    assert read_state(tmp_path)["notes.md"] == before["notes.md"]
+    assert (tmp_path / ".vera" / "archives" / "notes.md.vera").is_file()
+
+
+def test_failed_convert_keeps_the_previous_state_entry(tmp_path: Path, monkeypatch):
+    init_library(str(tmp_path), model="hashing")
+    _write(tmp_path / "notes.md", NOTE)
+    assert sync_library(str(tmp_path))["converted"] == 1
+    before = read_state(tmp_path)["notes.md"]
+    _write(tmp_path / "notes.md", OTHER)
+
+    def fail_convert(*_args, **_kwargs):
+        raise OSError("convert failed")
+
+    monkeypatch.setattr("vera_ingest.library.convert", fail_convert)
+    report = sync_library(str(tmp_path))
+    assert report["failed"] == 1
+    assert report["converted"] == 0
+    assert read_state(tmp_path)["notes.md"] == before
+    assert (tmp_path / ".vera" / "archives" / "notes.md.vera").is_file()

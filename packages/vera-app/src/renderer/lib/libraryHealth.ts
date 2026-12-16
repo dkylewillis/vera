@@ -161,12 +161,21 @@ export function libraryHealth(input: LibraryHealthInput): LibraryHealth {
     });
   }
   const heldCount = syncReport?.held_convert_count ?? 0;
+  const heldReconvertCount = Math.min(Math.max(0, syncReport?.held_reconvert_count ?? 0), heldCount);
+  const heldNewCount = heldCount - heldReconvertCount;
+  const heldAllReconvert = heldCount > 0 && heldReconvertCount === heldCount;
   if (heldCount > 0) {
     const paid = syncReport?.held_conversion_reason === 'paid_api';
+    const reason = paid ? 'Uses a paid API' : 'Large batch';
+    const breakdown = `${heldNewCount} new, ${heldReconvertCount} to reconvert`;
     items.push({
       kind: 'heldConversions',
-      text: `${heldCount} ready to convert`,
-      detail: paid ? 'Uses a paid API' : 'Large batch',
+      text: heldAllReconvert ? `${heldCount} ready to reconvert` : `${heldCount} ready to convert`,
+      detail: heldAllReconvert
+        ? `Settings changed · ${reason}`
+        : heldReconvertCount > 0
+          ? `${reason} · ${breakdown}`
+          : reason,
       actions: ['convertNow'],
     });
   }
@@ -209,7 +218,7 @@ export function libraryHealth(input: LibraryHealthInput): LibraryHealth {
       ? `Needs attention (${attentionCount})`
       : state === 'pending'
         ? (heldCount > 0 && input.pendingCount === 0
-          ? `${heldCount} ready to convert`
+          ? (heldAllReconvert ? `${heldCount} ready to reconvert` : `${heldCount} ready to convert`)
           : input.pendingCount > 0 ? `${input.pendingCount} new` : 'Out of date')
         : state === 'setup'
           ? 'Not indexed'
@@ -222,9 +231,17 @@ export function libraryHealth(input: LibraryHealthInput): LibraryHealth {
     title = `Needs attention (${attentionCount}). Select for details.`;
   } else if (state === 'pending' && heldCount > 0 && input.pendingCount === 0) {
     const paid = syncReport?.held_conversion_reason === 'paid_api';
-    title = paid
-      ? `${heldCount} ready to convert. Uses a paid API.`
-      : `${heldCount} ready to convert. Large batch.`;
+    if (heldAllReconvert) {
+      title = paid
+        ? `${heldCount} ready to reconvert. Settings changed. Uses a paid API.`
+        : `${heldCount} ready to reconvert. Settings changed. Large batch.`;
+    } else if (heldReconvertCount > 0) {
+      title = `${heldCount} ready to convert. ${heldNewCount} new, ${heldReconvertCount} to reconvert.`;
+    } else {
+      title = paid
+        ? `${heldCount} ready to convert. Uses a paid API.`
+        : `${heldCount} ready to convert. Large batch.`;
+    }
   } else if (state === 'pending' && input.pendingCount > 0) {
     title = `${input.pendingCount} file${input.pendingCount === 1 ? '' : 's'} not searchable yet`;
     if (stale) {

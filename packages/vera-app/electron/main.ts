@@ -1849,6 +1849,7 @@ async function applySavedVisionOptions(folderPath: string): Promise<void> {
         folder: update.folder,
         parser: 'vision',
         pipeline_options: update.pipeline_options,
+        record_options_token: false,
       });
       if (!saved.ok) {
         logSidecarMessage(
@@ -2237,6 +2238,12 @@ if (singleInstanceLock) app.whenReady().then(() => {
       if (!isPathInsideDir(filePath, root) || !existsSync(filePath) || !statSync(filePath).isFile()) {
         return new Response('Not found', { status: 404 });
       }
+      const lower = filePath.toLowerCase();
+      if (lower.endsWith('.html') || lower.endsWith('.htm')) {
+        return new Response(readFileSync(filePath), {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        });
+      }
       return net.fetch(pathToFileURL(filePath).href);
     } catch (error) {
       console.error('[vera-source] Failed to serve cached source document', error);
@@ -2314,13 +2321,17 @@ if (singleInstanceLock) app.whenReady().then(() => {
       return { id: requestId || '', ok: false, error: 'Manage plugins from Settings > Plugins.' };
     }
     const prepared = withModesDir(withStoredApiKey(payload));
+    const useLayoutLabCache = prepared.action === 'layout_lab'
+      && (typeof prepared.output_dir !== 'string' || !prepared.output_dir.trim());
     const request = prepared.action === 'source'
       ? { ...prepared, cache_dir: sourceCacheDir() }
-      : prepared.action === 'chat_attachment_prepare'
-        ? { ...prepared, attachments_dir: chatAttachmentsDir() }
-        : prepared.action === 'answer' || prepared.action === 'render_markdown'
-          ? { ...prepared, attachments_dir: chatAttachmentsDir(), drafts_dir: chatDraftsDir() }
-          : prepared;
+      : useLayoutLabCache
+        ? { ...prepared, output_dir: join(sourceCacheDir(), 'layout-lab') }
+        : prepared.action === 'chat_attachment_prepare'
+          ? { ...prepared, attachments_dir: chatAttachmentsDir() }
+          : prepared.action === 'answer' || prepared.action === 'render_markdown'
+            ? { ...prepared, attachments_dir: chatAttachmentsDir(), drafts_dir: chatDraftsDir() }
+            : prepared;
     let response = await sidecar.request(request, onEvent, requestId);
     if (proKeyWasRejected(request, response) && !streamed) {
       const replaced = await replaceRejectedProKey();
@@ -2346,6 +2357,32 @@ if (singleInstanceLock) app.whenReady().then(() => {
           result: undefined,
           error: error instanceof Error ? error.message : 'Unable to prepare source document',
         };
+      }
+    }
+    if (
+      response.ok
+      && useLayoutLabCache
+      && response.result
+      && typeof response.result === 'object'
+    ) {
+      const raw = response.result as Record<string, unknown>;
+      if (typeof raw.path === 'string' && raw.path) {
+        try {
+          return {
+            ...response,
+            result: {
+              ...raw,
+              url: sourceCacheUrl(raw.path),
+            },
+          };
+        } catch (error) {
+          return {
+            ...response,
+            ok: false,
+            result: undefined,
+            error: error instanceof Error ? error.message : 'Unable to prepare layout report',
+          };
+        }
       }
     }
     return response;

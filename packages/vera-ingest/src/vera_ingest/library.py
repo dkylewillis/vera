@@ -62,9 +62,8 @@ from .formats import (
     source_suffix,
 )
 from .pipeline import (
+    canonical_ingest_pipeline_spec,
     describe_ingest_pipeline,
-    format_ingest_pipeline_spec,
-    parse_ingest_pipeline_spec,
 )
 from .viewer import export_source_document
 
@@ -168,6 +167,7 @@ def _record_held_conversions(
     report["pending_converts"] = [str(step.get("source") or "") for step in held]
     report["held_conversion_reason"] = reason
     report["held_convert_count"] = len(held)
+    report["held_reconvert_count"] = sum(1 for step in held if step.get("reason") == "pipeline")
 
 
 def _without_held_conversions(
@@ -244,7 +244,7 @@ def _pipeline_rules(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 def _canonical_spec(spec: str) -> str:
     try:
-        return format_ingest_pipeline_spec(*parse_ingest_pipeline_spec(spec))
+        return canonical_ingest_pipeline_spec(spec)
     except Exception:
         return spec.strip().lower()
 
@@ -979,6 +979,7 @@ def _plan(
         "trashes": trashes,
         "needs_confirmation": needs_confirmation,
         "archive_count": archive_count,
+        "state": state,
     }
 
 
@@ -1010,6 +1011,40 @@ def _convert_one(
     )
 
 
+def _keep_unconverted_state(
+    root: Path,
+    plan: Mapping[str, Any],
+    state_files: dict[str, dict[str, Any]],
+    held: list[dict[str, Any]],
+    errors: list[dict[str, str]],
+) -> None:
+    """Keep prior sync state for work this pass did not rewrite.
+
+    Held conversions and failed conversions leave the existing archive in
+    place. Dropping their state rows forces the next sync to rehash every
+    source and forget the pipeline that built the archive.
+    """
+    prior = plan.get("state")
+    if not isinstance(prior, dict):
+        return
+    failed = {str(entry.get("input") or "") for entry in errors}
+    keep = {str(step.get("source") or "") for step in held}
+    for step in plan.get("converts") or []:
+        if not isinstance(step, dict):
+            continue
+        source_rel = str(step.get("source") or "")
+        if source_rel not in failed:
+            continue
+        if archive_path_for(root, source_rel).is_file():
+            keep.add(source_rel)
+    for source_rel in keep:
+        if not source_rel or source_rel in state_files:
+            continue
+        recorded = prior.get(source_rel)
+        if isinstance(recorded, dict):
+            state_files[source_rel] = dict(recorded)
+
+
 def _apply_plan(
     root: Path,
     plan: dict[str, Any],
@@ -1018,6 +1053,7 @@ def _apply_plan(
     confirm_deletes: bool,
     cancel: Any | None,
     progress: Progress | None,
+    held: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     report = _empty_report(root, dry_run=dry_run)
     report["needs_confirmation"] = bool(plan["needs_confirmation"]) and not confirm_deletes
@@ -1111,6 +1147,7 @@ def _apply_plan(
         if dry_run:
             actions.extend(plan["trashes"])
     if not dry_run:
+        _keep_unconverted_state(root, plan, state_files, held or [], errors)
         retention = int(manifest.get("trash_retention_days", 30))
         report["purged"] = len(_purge_trash(root, retention))
         write_state(root, state_files)
@@ -1315,6 +1352,7 @@ def sync_library(
             confirm_deletes=confirm_deletes,
             cancel=cancel,
             progress=progress,
+            held=held,
         )
         _record_held_conversions(report, held, held_reason)
         return report
@@ -1363,6 +1401,7 @@ def sync_library(
             confirm_deletes=confirm_deletes,
             cancel=cancel,
             progress=progress,
+            held=held,
         )
         _record_held_conversions(report, held, held_reason)
         report["adopted"] = len(adopted)
@@ -1399,16 +1438,49 @@ def _stable_json(value: Mapping[str, Any]) -> str:
     return json.dumps(dict(value), sort_keys=True, separators=(",", ":"), default=str)
 
 
+def _fingerprint_options(options: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in options.items() if key != "extraction_manifest"}
+
+
 def pipeline_options_token(options: Mapping[str, Any]) -> str:
     """Short fingerprint of pipeline inputs, ignoring the extraction manifest.
 
     Empty options have no fingerprint. Sync leaves archives alone until a save
     stores one on the rule.
     """
-    payload = {key: value for key, value in options.items() if key != "extraction_manifest"}
+    payload = _fingerprint_options(options)
     if not payload:
         return ""
     return hashlib.sha256(_stable_json(payload).encode("utf-8")).hexdigest()[:12]
+
+
+def _options_token_for_save(
+    previous: Mapping[str, Any] | None,
+    parser: str,
+    options: Mapping[str, Any],
+    *,
+    record_options_token: bool,
+) -> str:
+    """Fingerprint to store on a folder rule.
+
+    The same parser and the same inputs keep the token already on the rule,
+    including when that rule has none. A new rule, a different parser, or
+    changed inputs record a token only when ``record_options_token`` is set.
+    """
+    if previous is not None:
+        previous_options = previous.get("pipeline_options")
+        if not isinstance(previous_options, Mapping):
+            previous_options = {}
+        same_parser = _canonical_spec(str(previous.get("parser") or "")) == _canonical_spec(parser)
+        same_options = _stable_json(_fingerprint_options(previous_options)) == _stable_json(
+            _fingerprint_options(options)
+        )
+        if same_parser and same_options:
+            token = previous.get("options_token")
+            return token.strip() if isinstance(token, str) else ""
+    if not record_options_token:
+        return ""
+    return pipeline_options_token(options)
 
 
 def embedding_settings_token(model: str, options: Mapping[str, Any]) -> str:
@@ -1422,6 +1494,8 @@ def _validated_rule(
     folder: Any,
     parser: Any,
     pipeline_options: Any = None,
+    *,
+    record_options_token: bool = True,
 ) -> dict[str, Any]:
     if not isinstance(parser, str) or not parser.strip():
         raise ValueError("A folder pipeline rule needs a parser, for example pymupdf")
@@ -1438,9 +1512,10 @@ def _validated_rule(
         "parser": spec,
         "pipeline_options": options,
     }
-    token = pipeline_options_token(options)
-    if token:
-        rule["options_token"] = token
+    if record_options_token:
+        token = pipeline_options_token(options)
+        if token:
+            rule["options_token"] = token
     return rule
 
 
@@ -1479,6 +1554,7 @@ def set_folder_pipeline(
     pipeline_options: Mapping[str, Any] | None = None,
     clear: bool = False,
     source_format: str | None = None,
+    record_options_token: bool = True,
 ) -> dict[str, Any]:
     """Set or clear the pipeline used for one folder of a managed library.
 
@@ -1487,10 +1563,12 @@ def set_folder_pipeline(
     wildcards per folder name (``Projects/*/Plans``). A rule applies to its
     folder and every subfolder, but only to file types its pipeline reads;
     the deepest matching rule wins. The next sync reconverts files whose
-    archive was made by a different pipeline. Saving ``pipeline_options``
+    archive was made by a different pipeline. Changing ``pipeline_options``
     records a fingerprint, and that sync also reconverts files the rule
-    covers. A rule saved before fingerprints existed is left alone until
-    it is saved again.
+    covers. Saving the same parser and the same inputs again keeps the
+    fingerprint the rule already has, including when it has none.
+    ``record_options_token`` false updates the rule without recording a new
+    fingerprint, which is how a retired pipeline name is renamed in place.
 
     A folder can hold one rule per file type: setting a rule replaces the
     folder's rules that read any of the same formats. ``clear`` removes all of
@@ -1507,7 +1585,11 @@ def set_folder_pipeline(
         target = normalize_rule_folder(root, folder)
     manifest = read_manifest(root)
     settings = manifest.setdefault("convert", {})
-    new_rule = None if clear else _validated_rule(root, target, parser, pipeline_options)
+    new_rule = (
+        None
+        if clear
+        else _validated_rule(root, target, parser, pipeline_options, record_options_token=False)
+    )
     if new_rule is not None:
         replaced = set(_rule_formats(new_rule["parser"]))
     elif source_format:
@@ -1524,12 +1606,21 @@ def set_folder_pipeline(
     previous = [rule for rule in _pipeline_rules(manifest) if replaces(rule)]
     rules = [rule for rule in _pipeline_rules(manifest) if not replaces(rule)]
     if new_rule is not None:
+        previous_rule = previous[0] if previous else None
         if (
-            previous
-            and previous[0].get("extraction_config")
+            previous_rule
+            and previous_rule.get("extraction_config")
             and "extraction_config" not in new_rule
         ):
-            new_rule["extraction_config"] = previous[0]["extraction_config"]
+            new_rule["extraction_config"] = previous_rule["extraction_config"]
+        token = _options_token_for_save(
+            previous_rule,
+            new_rule["parser"],
+            new_rule["pipeline_options"],
+            record_options_token=record_options_token,
+        )
+        if token:
+            new_rule["options_token"] = token
         rules.append(new_rule)
     settings["pipeline_rules"] = rules
     write_manifest(root, manifest)

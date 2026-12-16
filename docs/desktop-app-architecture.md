@@ -234,7 +234,12 @@ second later. Opening the app waits a few seconds, then runs the same sync,
 and it runs again every 10 minutes. Those automatic passes convert small local
 batches. A batch of more than 20 files, or one that would call a paid API,
 is left unconverted and reported as `held_convert_count` with
-`held_conversion_reason` of `large_batch` or `paid_api`. Convert and Check
+`held_conversion_reason` of `large_batch` or `paid_api`. Held steps whose
+archives already exist and whose pipeline settings changed are also counted
+in `held_reconvert_count`. Library health then says **N ready to reconvert**
+when every held file is one of those, and keeps **N ready to convert** when
+the batch is new files or a mix. A pass that holds conversions keeps the
+existing `.vera/state.json` rows for those files. Convert and Check
 for changes run the sync without that limit. A pass that does not change
 archives or the index does not refresh the folder listing. A mass-delete report
 asks in the main process before archives move to `.vera/trash/`.
@@ -248,10 +253,12 @@ inspected automatically when Document Info opens. The library panel's
 summarizes documents found and searchable, pages, index coverage, and whether
 the index is fresh. Selecting a
 library or one of its folders while no document is open shows that folder in
-the right pane in two sections. **Pipeline** shows the PDF pipeline in effect, where
-it was set, and each installed pipeline or **Same as parent folder** (**Library
-default** on the library). **Ingestion pipeline inputs** groups that pipeline's
-settings by what they change, with a control that matches the setting. The library root also shows the embedding model
+the right pane in separated cards. **Ingestion pipeline** shows the PDF
+pipeline in effect, where it was set, and each installed pipeline or **Same as
+parent folder** (**Library default** on the library). **Ingestion pipeline
+inputs** groups that pipeline's settings by concern (chunking and OCR), with a
+control that matches the setting and a **Customize** action when values are
+inherited. The library root also shows the embedding model
 sync will use and, under **Index**, the counts, freshness, storage, and model
 groups that Library Info used to show on their own. A document that is already
 open stays in the viewer; **Library** in the viewer header opens the pane and

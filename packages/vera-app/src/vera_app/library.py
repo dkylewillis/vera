@@ -132,6 +132,7 @@ def library_set_pipeline(request: Request) -> dict[str, Any]:
         pipeline_options=_mapping(request.get("pipeline_options")),
         clear=not parser,
         source_format=str(source_format) if source_format else "pdf",
+        record_options_token=request.get("record_options_token", True) is not False,
     )
 
 

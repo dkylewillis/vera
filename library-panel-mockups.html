@@ -1,0 +1,2552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VERA Library Panel — Redesign Directions (A, B, C)</title>
+<style>
+  :root {
+    --bg-page: #eef1f6;
+    --bg-app: #f5f6f8;
+    --bg-surface: #ffffff;
+    --bg-surface-2: #f3f5f8;
+    --bg-surface-3: #eaeef3;
+    --bg-input: #ffffff;
+
+    --text-strong: #0f172a;
+    --text: #1f2937;
+    --text-muted: #64748b;
+    --text-faint: #94a3b8;
+    --text-on-accent: #ffffff;
+
+    --border: #dfe3ea;
+    --border-strong: #c9d0db;
+    --border-faint: #e9ecf1;
+
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #e8f0fe;
+    --accent-soft-border: #c4dafd;
+    --accent-text: #1a56db;
+
+    --good: #0e9f6e;
+    --good-soft: #def7ec;
+    --good-border: #a7e3c9;
+    --warn: #c27803;
+    --warn-soft: #fef3c7;
+    --warn-border: #f7d78a;
+    --danger: #e02424;
+    --danger-soft: #fde8e8;
+    --danger-border: #f8b4b4;
+
+    --radius-sm: 5px;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-card: 0 8px 28px rgba(15, 23, 42, 0.07);
+    --shadow-popover: 0 14px 36px rgba(15, 23, 42, 0.18);
+    --ring: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  }
+
+  [data-theme="dark"] {
+    --bg-page: #111317;
+    --bg-app: #181818;
+    --bg-surface: #1d1f24;
+    --bg-surface-2: #24272d;
+    --bg-surface-3: #2d3139;
+    --bg-input: #22252b;
+
+    --text-strong: #f1f5f9;
+    --text: #d4d8df;
+    --text-muted: #98a2b3;
+    --text-faint: #6b7280;
+
+    --border: #2f343d;
+    --border-strong: #3e4551;
+    --border-faint: #272b33;
+
+    --accent-soft: #1b2840;
+    --accent-soft-border: #2a3f63;
+    --accent-text: #7fb0ff;
+
+    --good: #34d399;
+    --good-soft: #112a20;
+    --good-border: #1e4d3a;
+    --warn: #fbbf24;
+    --warn-soft: #2e2411;
+    --warn-border: #523e18;
+    --danger: #f87171;
+    --danger-soft: #2d1616;
+    --danger-border: #562626;
+
+    --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.35);
+    --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.58);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: Inter, "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg-page);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    padding: 24px 24px 44px;
+  }
+
+  /* Page Header */
+  .page-header {
+    max-width: 1600px;
+    margin: 0 auto 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .page-title-block h1 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    font-weight: 650;
+    color: var(--text-strong);
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .vera-badge {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border: 1px solid var(--accent-soft-border);
+  }
+
+  .page-title-block p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+    max-width: 780px;
+    line-height: 1.45;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tool-group {
+    display: inline-flex;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .tool-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+    white-space: nowrap;
+  }
+
+  .tool-btn:hover { color: var(--text-strong); }
+  .tool-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  /* Grid Layout */
+  .grid {
+    max-width: 1600px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+
+  .grid.focus-single {
+    grid-template-columns: minmax(0, 620px);
+    justify-content: center;
+  }
+
+  @media (max-width: 1240px) {
+    .grid { grid-template-columns: 1fr; max-width: 600px; }
+  }
+
+  .mockup-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mockup-col.hidden { display: none; }
+
+  .mockup-meta {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 0 2px;
+  }
+
+  .option-letter {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--text-on-accent);
+    font-weight: 700;
+    font-size: 14px;
+    display: grid;
+    place-items: center;
+    box-shadow: var(--shadow-sm);
+    margin-top: 1px;
+  }
+
+  .mockup-meta h2 {
+    margin: 0 0 3px;
+    font-size: 14.5px;
+    font-weight: 650;
+    color: var(--text-strong);
+    letter-spacing: -0.01em;
+  }
+
+  .mockup-meta p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  /* Simulated Right Pane */
+  .pane {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    height: 790px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Viewer top chrome bar */
+  .pane-chrome {
+    height: 40px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border-faint);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-surface);
+    flex-shrink: 0;
+    gap: 8px;
+  }
+
+  .chrome-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  .chrome-crumb {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .crumb-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 2px 4px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .crumb-btn:hover { background: var(--bg-surface-2); color: var(--text-strong); }
+  .crumb-current { color: var(--text-strong); font-weight: 600; }
+
+  .chrome-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Buttons & Pills */
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 550;
+    padding: 5px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover {
+    background: var(--bg-surface-2);
+    border-color: var(--border-strong);
+    color: var(--text-strong);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-on-accent);
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+    color: var(--text-on-accent);
+  }
+
+  .btn-soft {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-text);
+  }
+
+  .btn-soft:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 4px 7px;
+  }
+
+  .btn-ghost:hover {
+    background: var(--bg-surface-2);
+    border-color: transparent;
+    color: var(--text-strong);
+  }
+
+  .btn-xs {
+    font-size: 11px;
+    padding: 3px 7px;
+    border-radius: 6px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--bg-surface-2);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .pill-good {
+    background: var(--good-soft);
+    color: var(--good);
+    border-color: var(--good-border);
+  }
+
+  .pill-warn {
+    background: var(--warn-soft);
+    color: var(--warn);
+    border-color: var(--warn-border);
+  }
+
+  .pill-accent {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border-color: var(--accent-soft-border);
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* Scrollable Pane Body */
+  .pane-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: var(--bg-app);
+  }
+
+  .pane-body--white {
+    background: var(--bg-surface);
+  }
+
+  /* Cards & Sections */
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.8px;
+    font-weight: 650;
+    color: var(--text-strong);
+  }
+
+  .card-sub {
+    margin: 0;
+    font-size: 11.8px;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  /* Persistent Hero inside Panel */
+  .lib-hero {
+    padding: 13px 14px 12px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-faint);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    flex-shrink: 0;
+  }
+
+  .lib-hero-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .lib-id {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .lib-icon {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border: 1px solid var(--accent-soft-border);
+    display: grid;
+    place-items: center;
+    margin-top: 1px;
+  }
+
+  .lib-title-stack { min-width: 0; }
+
+  .lib-title-line {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .lib-title-line h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--text-strong);
+    letter-spacing: -0.015em;
+  }
+
+  .lib-path {
+    margin: 2px 0 0;
+    font-size: 11px;
+    color: var(--text-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Direction A: Tabs */
+  .tab-bar {
+    display: flex;
+    gap: 2px;
+    padding: 0 14px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .tab-btn {
+    appearance: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12.2px;
+    font-weight: 550;
+    padding: 9px 11px 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: -1px;
+    transition: color 120ms ease, border-color 120ms ease;
+  }
+
+  .tab-btn:hover { color: var(--text-strong); }
+  .tab-btn.active {
+    color: var(--accent-text);
+    border-bottom-color: var(--accent);
+    font-weight: 620;
+  }
+
+  /* Alert / Health Callout */
+  .alert-box {
+    border-radius: 9px;
+    border: 1px solid var(--warn-border);
+    background: var(--warn-soft);
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .alert-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--warn);
+  }
+
+  .alert-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.8px;
+    color: var(--text);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-faint);
+    border-radius: 7px;
+    padding: 6px 8px;
+  }
+
+  .alert-row-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .alert-row-text strong {
+    font-size: 11.8px;
+    font-weight: 600;
+    color: var(--text-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .alert-row-text small {
+    font-size: 10.8px;
+    color: var(--text-muted);
+  }
+
+  /* Stat strip */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .stat-box {
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-faint);
+    border-radius: 8px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .stat-label {
+    font-size: 10.8px;
+    font-weight: 550;
+    color: var(--text-muted);
+  }
+
+  .stat-val {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-strong);
+    letter-spacing: -0.02em;
+  }
+
+  .stat-sub {
+    font-size: 10.5px;
+    color: var(--text-faint);
+  }
+
+  /* Format chips */
+  .format-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .fmt-chip {
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-faint);
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-weight: 500;
+  }
+
+  .fmt-chip strong { color: var(--text-strong); font-weight: 650; }
+
+  /* Folder list rows */
+  .item-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .item-row {
+    width: 100%;
+    text-align: left;
+    appearance: none;
+    border: 1px solid transparent;
+    background: var(--bg-surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    padding: 7px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: background 110ms ease, border-color 110ms ease;
+  }
+
+  .item-row:hover {
+    background: var(--bg-surface-3);
+    border-color: var(--border);
+  }
+
+  .item-row.selected {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+  }
+
+  .item-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .item-name {
+    font-weight: 550;
+    color: var(--text-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .item-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .status-dot.ready { background: var(--good); }
+  .status-dot.pending { background: var(--text-faint); }
+  .status-dot.error { background: var(--danger); }
+
+  /* Agent Access Banner & Controls */
+  .agent-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .agent-banner.is-on {
+    border-color: var(--good-border);
+    background: var(--good-soft);
+  }
+
+  .agent-banner-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .agent-banner-copy strong {
+    font-size: 12.2px;
+    font-weight: 650;
+    color: var(--text-strong);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .agent-banner-copy span {
+    font-size: 11.3px;
+    color: var(--text-muted);
+  }
+
+  /* Switch */
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .switch-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .switch-copy span {
+    font-size: 12.2px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  .switch-copy small {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.35;
+  }
+
+  .switch {
+    position: relative;
+    width: 34px;
+    height: 19px;
+    flex-shrink: 0;
+  }
+
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--border-strong);
+    transition: background 140ms ease;
+  }
+
+  .switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    transition: transform 140ms ease;
+  }
+
+  .switch input:checked + .switch-track { background: var(--accent); }
+  .switch input:checked + .switch-track::after { transform: translateX(15px); }
+
+  /* Copy URL field */
+  .copy-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 5px 4px 9px;
+  }
+
+  .copy-val {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Form controls */
+  .field-block {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .field-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-strong);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .field-hint {
+    font-size: 11px;
+    font-weight: 450;
+    color: var(--text-muted);
+  }
+
+  .text-input, .select-input {
+    width: 100%;
+    padding: 6px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+    color: var(--text-strong);
+    font: inherit;
+    font-size: 12.2px;
+  }
+
+  .text-input:focus, .select-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--ring);
+  }
+
+  /* Preset grid */
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .preset-btn {
+    appearance: none;
+    text-align: left;
+    border: 1px solid var(--border);
+    background: var(--bg-surface-2);
+    color: var(--text);
+    font: inherit;
+    padding: 8px 9px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: border-color 120ms ease, background 120ms ease;
+  }
+
+  .preset-btn:hover { border-color: var(--border-strong); }
+  .preset-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .preset-btn strong {
+    font-size: 12px;
+    font-weight: 620;
+    color: var(--text-strong);
+  }
+
+  .preset-btn.active strong { color: var(--accent-text); }
+
+  .preset-btn small {
+    font-size: 10.6px;
+    color: var(--text-muted);
+    line-height: 1.3;
+  }
+
+  /* Disclosure details */
+  details.disclosure {
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--bg-surface);
+    overflow: hidden;
+  }
+
+  details.disclosure > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    user-select: none;
+    font-size: 12.2px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  details.disclosure > summary::-webkit-details-marker { display: none; }
+  details.disclosure > summary:hover { background: var(--bg-surface-2); }
+
+  .disc-summary-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .disc-summary-sub {
+    font-size: 11px;
+    font-weight: 450;
+    color: var(--text-muted);
+  }
+
+  .disc-chev {
+    color: var(--text-muted);
+    transition: transform 140ms ease;
+    flex-shrink: 0;
+  }
+
+  details.disclosure[open] > summary .disc-chev {
+    transform: rotate(90deg);
+  }
+
+  .disc-body {
+    padding: 11px 12px 12px;
+    border-top: 1px solid var(--border-faint);
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    background: var(--bg-surface);
+  }
+
+  /* Nested secondary disclosure */
+  details.sub-disclosure {
+    border-top: 1px solid var(--border-faint);
+    padding-top: 9px;
+  }
+
+  details.sub-disclosure > summary {
+    list-style: none;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    user-select: none;
+  }
+
+  details.sub-disclosure > summary::-webkit-details-marker { display: none; }
+  details.sub-disclosure > summary:hover { color: var(--text-strong); }
+  details.sub-disclosure[open] > summary .disc-chev { transform: rotate(90deg); }
+
+  .sub-disc-body {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .num-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .num-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .num-field label {
+    font-size: 11px;
+    font-weight: 550;
+    color: var(--text-muted);
+  }
+
+  .num-field input {
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+    color: var(--text-strong);
+    font: inherit;
+    font-size: 12px;
+  }
+
+  /* Key-value technical list */
+  .kv-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+    font-size: 11.5px;
+  }
+
+  .kv-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .kv-item span { font-size: 10.5px; color: var(--text-muted); }
+  .kv-item strong { font-weight: 600; color: var(--text-strong); }
+
+  /* Inheritance box (replaces disabled wall of sliders) */
+  .inherit-box {
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 11px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .inherit-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .inherit-copy strong { font-size: 12.2px; color: var(--text-strong); }
+  .inherit-copy span { font-size: 11.2px; color: var(--text-muted); }
+
+  /* Sticky dirty save bar (hidden when clean!) */
+  .save-bar {
+    display: none;
+    padding: 9px 14px;
+    background: var(--accent-soft);
+    border-top: 1px solid var(--accent-soft-border);
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .save-bar.dirty { display: flex; }
+
+  .save-bar-msg {
+    font-size: 11.5px;
+    font-weight: 550;
+    color: var(--accent-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .save-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Direction C: Compact metrics strip + Slide-over drawer */
+  .metrics-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    padding: 9px 14px;
+    background: var(--bg-surface-2);
+    border-bottom: 1px solid var(--border-faint);
+    font-size: 11.8px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .metrics-strip strong {
+    color: var(--text-strong);
+    font-weight: 650;
+  }
+
+  .drawer-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.28);
+    z-index: 25;
+    display: none;
+  }
+
+  .drawer-backdrop.open { display: block; }
+
+  .slide-drawer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 86%;
+    max-width: 380px;
+    background: var(--bg-surface);
+    border-left: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-popover);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .slide-drawer.open { transform: translateX(0); }
+
+  .drawer-head {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .drawer-head h4 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--text-strong);
+  }
+
+  .drawer-head small {
+    display: block;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+
+  .drawer-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* App picker pills */
+  .app-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .app-pill {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--bg-surface-2);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 550;
+    padding: 3px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .app-pill.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-text);
+  }
+
+  /* Footer tradeoff note */
+  .tradeoff-note {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-muted);
+  }
+
+  .tradeoff-note strong {
+    color: var(--text-strong);
+    font-weight: 600;
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--border-faint);
+    margin: 2px 0;
+  }
+
+  .toast-inline {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--good);
+  }
+</style>
+</head>
+<body>
+
+<header class="page-header">
+  <div class="page-title-block">
+    <h1>
+      <span class="vera-badge">VERA · Library Panel</span>
+      Library Folder Panel — Redesign Directions (A, B, C)
+    </h1>
+    <p>
+      Comparing three ways to reorganize the right-hand Library panel: putting folders, documents, health, and <strong>Cloud &amp; Local Agent Access</strong> front and center while progressively disclosing parser presets, chunking, OCR, embeddings, and index diagnostics. All controls below are interactive.
+    </p>
+  </div>
+
+  <div class="toolbar">
+    <div class="tool-group" role="group" aria-label="Layout view">
+      <button type="button" class="tool-btn active" data-layout="all">Side by Side</button>
+      <button type="button" class="tool-btn" data-layout="A">Focus A</button>
+      <button type="button" class="tool-btn" data-layout="B">Focus B</button>
+      <button type="button" class="tool-btn" data-layout="C">Focus C</button>
+    </div>
+    <div class="tool-group" role="group" aria-label="Folder scope">
+      <button type="button" class="tool-btn active" data-scope="root">Library Root</button>
+      <button type="button" class="tool-btn" data-scope="subfolder">Subfolder (Plans)</button>
+    </div>
+    <div class="tool-group" role="group" aria-label="Library health">
+      <button type="button" class="tool-btn active" data-health="ready">Healthy</button>
+      <button type="button" class="tool-btn" data-health="attention">Needs Attention</button>
+    </div>
+    <div class="tool-group" role="group" aria-label="Disclosures">
+      <button type="button" class="tool-btn active" data-expand="default">Default</button>
+      <button type="button" class="tool-btn" data-expand="expanded">Inspect Advanced</button>
+    </div>
+    <div class="tool-group" role="group" aria-label="Theme">
+      <button type="button" class="tool-btn active" data-theme-btn="light">Light</button>
+      <button type="button" class="tool-btn" data-theme-btn="dark">Dark</button>
+    </div>
+  </div>
+</header>
+
+<main class="grid" id="grid">
+
+  <!-- ==================== DIRECTION A ==================== -->
+  <section class="mockup-col" data-col="A" aria-label="Direction A mockup">
+    <div class="mockup-meta">
+      <span class="option-letter">A</span>
+      <div>
+        <h2>Direction A · Three-Tab Library Hub</h2>
+        <p>Clean separation by intent: <strong>Overview</strong> (contents &amp; health), <strong>Agent Access</strong> (Cloud &amp; Local sharing), and <strong>Processing</strong> (presets + collapsed advanced RAG knobs).</p>
+      </div>
+    </div>
+
+    <div class="pane" id="paneA"></div>
+
+    <div class="tradeoff-note">
+      <strong>Best for:</strong> Clear mental model with zero visual clutter. Gives <strong>Cloud Agent Access</strong> a dedicated home without cramming settings onto the overview screen.
+    </div>
+  </section>
+
+  <!-- ==================== DIRECTION B ==================== -->
+  <section class="mockup-col" data-col="B" aria-label="Direction B mockup">
+    <div class="mockup-meta">
+      <span class="option-letter">B</span>
+      <div>
+        <h2>Direction B · Single-Scroll Card Dashboard</h2>
+        <p>Keeps VERA's card-stack rhythm but flips the hierarchy: contents &amp; Agent Access sit open at top; processing and index diagnostics collapse into 1-line summary cards.</p>
+      </div>
+    </div>
+
+    <div class="pane" id="paneB"></div>
+
+    <div class="tradeoff-note">
+      <strong>Best for:</strong> Everything glanceable in one scroll with no tab switching. Closest incremental evolution from today's panel while hiding 80% of the RAG wall.
+    </div>
+  </section>
+
+  <!-- ==================== DIRECTION C ==================== -->
+  <section class="mockup-col" data-col="C" aria-label="Direction C mockup">
+    <div class="mockup-meta">
+      <span class="option-letter">C</span>
+      <div>
+        <h2>Direction C · Read-First Library Home + Slide-Over Drawer</h2>
+        <p>Treats the main pane as a clean, browseable Library Home with one-click Agent sharing and a live folder/file list; all processing settings live in a slide-over drawer.</p>
+      </div>
+    </div>
+
+    <div class="pane" id="paneC"></div>
+
+    <div class="tradeoff-note">
+      <strong>Best for:</strong> Maximum everyday calm. Separates reading, browsing, and sharing from occasional pipeline tweaks—no RAG knobs ever appear on the main surface.
+    </div>
+  </section>
+
+</main>
+
+<script>
+  const PRESETS = [
+    { id: "standard", label: "Standard docs", desc: "Reports, manuals & Office files · Auto OCR", parser: "pymupdf" },
+    { id: "scanned",  label: "Scanned PDFs",  desc: "Force OCR on image-heavy scans",             parser: "pymupdf (OCR force)" },
+    { id: "drawings", label: "Drawings & plans", desc: "Vision layout for sheets & callouts",     parser: "vision" },
+    { id: "complex",  label: "Complex tables", desc: "Deep layout & multi-column tables",         parser: "docling" }
+  ];
+
+  const FOLDERS_ROOT = [
+    { id: "plans",     name: "Projects / Plans",  docs: 28, pages: 410, rule: "Drawings",  status: "ready" },
+    { id: "standards", name: "Codes & Standards", docs: 54, pages: 1180, rule: null,       status: "ready" },
+    { id: "permits",   name: "Permits & Filings", docs: 39, pages: 560, rule: null,        status: "attention" },
+    { id: "notes",     name: "Meeting Notes",     docs: 21, pages: 260, rule: null,        status: "ready" }
+  ];
+
+  const FILES_ROOT = [
+    { name: "Stormwater-Design-Manual.pdf",  type: "PDF",  pages: 184, status: "ready" },
+    { name: "Hydrology-Standards-2025.pdf",  type: "PDF",  pages: 96,  status: "ready" },
+    { name: "Site-Ordinance-2026.docx",      type: "DOCX", pages: 42,  status: "ready" },
+    { name: "Scanned-Permit-404.pdf",        type: "PDF",  pages: 14,  status: "error" }
+  ];
+
+  const FILES_PLANS = [
+    { name: "Sheet-C101-Grading-Plan.pdf",   type: "PDF",  pages: 12,  status: "ready" },
+    { name: "Sheet-C204-Detention-Detail.pdf", type: "PDF", pages: 8,  status: "ready" },
+    { name: "North-Basin-AsBuilts.pdf",      type: "PDF",  pages: 19,  status: "pending" },
+    { name: "Drainage-Calculations.xlsx",    type: "XLSX", pages: 6,   status: "ready" }
+  ];
+
+  const state = {
+    layout: "all",       // all | A | B | C
+    scope: "root",       // root | subfolder
+    health: "ready",     // ready | attention
+    expanded: false,
+
+    // Shared realistic library settings (per direction so user can test independently)
+    A: {
+      tab: "overview",   // overview | agents | processing
+      cloudOn: true,
+      localOn: true,
+      alias: "Standards",
+      connectApp: "claude",
+      preset: "standard",
+      subOverride: true,
+      subPreset: "drawings",
+      chunkSize: 500,
+      overlap: 75,
+      ocrLang: "eng",
+      ocrDpi: 300,
+      embedding: "minilm",
+      advOpen: false,
+      diagOpen: false,
+      dirty: false,
+      copied: false
+    },
+    B: {
+      cloudOn: true,
+      localOn: true,
+      alias: "Standards",
+      setupOpen: false,
+      procOpen: false,
+      advOpen: false,
+      indexOpen: false,
+      preset: "standard",
+      subOverride: true,
+      subPreset: "drawings",
+      chunkSize: 500,
+      overlap: 75,
+      ocrLang: "eng",
+      ocrDpi: 300,
+      embedding: "minilm",
+      dirty: false,
+      copied: false
+    },
+    C: {
+      cloudOn: true,
+      localOn: true,
+      alias: "Standards",
+      drawerOpen: false,
+      advOpen: false,
+      embOpen: false,
+      indexOpen: false,
+      preset: "standard",
+      subOverride: true,
+      subPreset: "drawings",
+      chunkSize: 500,
+      overlap: 75,
+      ocrLang: "eng",
+      ocrDpi: 300,
+      embedding: "minilm",
+      selectedFile: "Stormwater-Design-Manual.pdf",
+      dirty: false,
+      copied: false
+    }
+  };
+
+  function presetLabel(id) {
+    return (PRESETS.find(p => p.id === id) || PRESETS[0]).label;
+  }
+
+  function embeddingLabel(val) {
+    if (val === "openai") return "OpenAI text-embedding-3-small";
+    if (val === "hashing") return "Hashing (fast, offline)";
+    return "Local MiniLM (built-in)";
+  }
+
+  function statusPillHtml() {
+    if (state.health === "attention") {
+      return `<span class="pill pill-warn"><span class="dot"></span>Needs attention (2)</span>`;
+    }
+    return `<span class="pill pill-good"><span class="dot"></span>Ready</span>`;
+  }
+
+  function alertBoxHtml(opt) {
+    if (state.health !== "attention") return "";
+    return `
+      <div class="alert-box" role="status">
+        <div class="alert-head">
+          <span>2 items need attention</span>
+          <button type="button" class="btn btn-xs" data-resolve="${opt}">Resolve all</button>
+        </div>
+        <div class="alert-row">
+          <div class="alert-row-text">
+            <strong>Scanned-Permit-404.pdf</strong>
+            <small>No text found after OCR · in Permits &amp; Filings</small>
+          </div>
+          <button type="button" class="btn btn-xs" data-resolve="${opt}">Retry</button>
+        </div>
+        <div class="alert-row">
+          <div class="alert-row-text">
+            <strong>3 new files waiting to convert</strong>
+            <small>Held automatically (uses Vision API)</small>
+          </div>
+          <button type="button" class="btn btn-xs btn-primary" data-resolve="${opt}">Convert now</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function folderInfo() {
+    if (state.scope === "subfolder") {
+      return {
+        isRoot: false,
+        name: "Plans",
+        fullPath: "E:\\Engineering\\Municipal Standards\\Projects\\Plans",
+        docs: 28,
+        pages: 410,
+        chunks: 720,
+        formats: [
+          { k: "PDF", v: 24 },
+          { k: "XLSX", v: 3 },
+          { k: "DOCX", v: 1 }
+        ]
+      };
+    }
+    return {
+      isRoot: true,
+      name: "Municipal Standards",
+      fullPath: "E:\\Engineering\\Municipal Standards",
+      docs: 142,
+      pages: 2410,
+      chunks: 3840,
+      formats: [
+        { k: "PDF", v: 98 },
+        { k: "DOCX", v: 24 },
+        { k: "MD", v: 14 },
+        { k: "XLSX", v: 6 }
+      ]
+    };
+  }
+
+  function chromeBarHtml(opt, extraRight = "") {
+    const info = folderInfo();
+    return `
+      <div class="pane-chrome">
+        <div class="chrome-left">
+          <div class="chrome-crumb">
+            ${info.isRoot
+              ? `<span class="crumb-current">Library</span>`
+              : `<button type="button" class="crumb-btn" data-go-root="1">Municipal Standards</button>
+                 <span style="color:var(--text-faint)">›</span>
+                 <span class="crumb-btn" style="cursor:default">Projects</span>
+                 <span style="color:var(--text-faint)">›</span>
+                 <span class="crumb-current">Plans</span>`
+            }
+          </div>
+        </div>
+        <div class="chrome-actions">
+          ${extraRight}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPresetsGrid(opt, activeId) {
+    return `
+      <div class="preset-grid">
+        ${PRESETS.map(p => `
+          <button type="button" class="preset-btn${activeId === p.id ? " active" : ""}" data-preset="${opt}:${p.id}">
+            <strong>${p.label}</strong>
+            <small>${p.desc}</small>
+          </button>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  function renderAdvancedRagFields(opt, cfg, includeEmbedding = true) {
+    return `
+      <div class="num-grid">
+        <div class="num-field">
+          <label>Chunk size (words)</label>
+          <input type="number" min="100" max="2000" step="50" value="${cfg.chunkSize}" data-field="${opt}:chunkSize" />
+        </div>
+        <div class="num-field">
+          <label>Chunk overlap (words)</label>
+          <input type="number" min="0" max="400" step="25" value="${cfg.overlap}" data-field="${opt}:overlap" />
+        </div>
+      </div>
+      <div class="num-grid">
+        <div class="num-field">
+          <label>OCR language</label>
+          <select class="select-input" style="padding:5px 7px;font-size:12px" data-field="${opt}:ocrLang">
+            <option value="eng"${cfg.ocrLang === "eng" ? " selected" : ""}>English (bundled)</option>
+            <option value="eng+spa"${cfg.ocrLang === "eng+spa" ? " selected" : ""}>English + Spanish</option>
+            <option value="eng+fra"${cfg.ocrLang === "eng+fra" ? " selected" : ""}>English + French</option>
+          </select>
+        </div>
+        <div class="num-field">
+          <label>OCR resolution (DPI)</label>
+          <input type="number" min="150" max="600" step="50" value="${cfg.ocrDpi}" data-field="${opt}:ocrDpi" />
+        </div>
+      </div>
+      ${includeEmbedding && state.scope === "root" ? `
+        <div class="field-block">
+          <div class="field-label">
+            <span>Embedding model</span>
+            <span class="field-hint">Rebuilding reconverts all docs</span>
+          </div>
+          <select class="select-input" data-field="${opt}:embedding">
+            <option value="minilm"${cfg.embedding === "minilm" ? " selected" : ""}>Local MiniLM — built-in, offline</option>
+            <option value="openai"${cfg.embedding === "openai" ? " selected" : ""}>OpenAI text-embedding-3-small (API key)</option>
+            <option value="hashing"${cfg.embedding === "hashing" ? " selected" : ""}>Hashing — instant keyword+hash</option>
+          </select>
+        </div>
+      ` : ""}
+    `;
+  }
+
+  function renderIndexDiagBody(info) {
+    return `
+      <div class="kv-list">
+        <div class="kv-item"><span>Searchable chunks</span><strong>${info.chunks.toLocaleString()} (~${Math.round(info.chunks / info.docs)}/doc)</strong></div>
+        <div class="kv-item"><span>Index status</span><strong>${state.health === "attention" ? "Out of date" : "Fresh · 18.4 MB"}</strong></div>
+        <div class="kv-item"><span>Embedding model</span><strong>all-MiniLM-L6-v2 (384d)</strong></div>
+        <div class="kv-item"><span>Last verified</span><strong>Today, 9:18 PM</strong></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px">
+        <button type="button" class="btn btn-xs">Inspect archives</button>
+        <button type="button" class="btn btn-xs">Rebuild index</button>
+        <button type="button" class="btn btn-xs">Library trash (2)…</button>
+      </div>
+    `;
+  }
+
+  /* ============================================================
+     RENDER DIRECTION A — Three-Tab Library Hub
+     ============================================================ */
+  function renderA() {
+    const a = state.A;
+    const info = folderInfo();
+    const activePreset = info.isRoot ? a.preset : (a.subOverride ? a.subPreset : a.preset);
+
+    let tabContent = "";
+
+    if (a.tab === "overview") {
+      tabContent = `
+        ${alertBoxHtml("A")}
+        <div class="card">
+          <div class="stat-row">
+            <div class="stat-box">
+              <span class="stat-label">Documents</span>
+              <span class="stat-val">${info.docs}</span>
+              <span class="stat-sub">${state.health === "attention" ? `${info.docs - 4} searchable` : "All searchable"}</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Pages</span>
+              <span class="stat-val">${info.pages.toLocaleString()}</span>
+              <span class="stat-sub">~${Math.round(info.pages / info.docs)}/doc</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Handling</span>
+              <span class="stat-val" style="font-size:13px;margin-top:2px">${presetLabel(activePreset)}</span>
+              <span class="stat-sub">${info.isRoot ? "Library default" : (a.subOverride ? "Folder override" : "Inherited")}</span>
+            </div>
+          </div>
+          <div class="format-strip">
+            ${info.formats.map(f => `<span class="fmt-chip"><strong>${f.v}</strong> ${f.k}</span>`).join("")}
+          </div>
+        </div>
+
+        <div class="agent-banner${a.cloudOn || a.localOn ? " is-on" : ""}">
+          <div class="agent-banner-copy">
+            <strong>
+              ${a.cloudOn ? "Cloud &amp; Local AI Agents On" : a.localOn ? "Local AI Agents On" : "Not shared with AI Agents"}
+            </strong>
+            <span>
+              ${a.cloudOn
+                ? `ChatGPT, Claude &amp; Grok can search “${a.alias}” · Online`
+                : a.localOn
+                  ? `Cursor &amp; Claude Desktop can search “${a.alias}”`
+                  : "Share this library with ChatGPT, Claude, Grok, or Cursor."}
+            </span>
+          </div>
+          <button type="button" class="btn btn-xs${a.cloudOn || a.localOn ? "" : " btn-primary"}" data-a-tab="agents">
+            ${a.cloudOn || a.localOn ? "Manage →" : "Share →"}
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">${info.isRoot ? "Folders &amp; overrides" : "Files in Plans"}</span>
+            <span class="field-hint">${info.isRoot ? "1 folder override" : "28 files"}</span>
+          </div>
+          <div class="item-list">
+            ${info.isRoot
+              ? FOLDERS_ROOT.map(f => `
+                  <button type="button" class="item-row" data-drill-sub="1">
+                    <span class="item-left">
+                      <span class="status-dot ${state.health === "attention" && f.status === "attention" ? "error" : "ready"}"></span>
+                      <span class="item-name">${f.name}</span>
+                    </span>
+                    <span class="item-right">
+                      ${f.rule ? `<span class="pill pill-accent">${f.rule}</span>` : ""}
+                      <span>${f.docs} docs</span>
+                    </span>
+                  </button>
+                `).join("")
+              : FILES_PLANS.map(f => `
+                  <div class="item-row" style="cursor:default">
+                    <span class="item-left">
+                      <span class="status-dot ${f.status}"></span>
+                      <span class="item-name">${f.name}</span>
+                    </span>
+                    <span class="item-right"><span>${f.type} · ${f.pages}p</span></span>
+                  </div>
+                `).join("")
+            }
+          </div>
+        </div>
+      `;
+    } else if (a.tab === "agents") {
+      tabContent = info.isRoot ? `
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Cloud AI Assistants</span>
+            <span class="pill ${a.cloudOn ? "pill-good" : ""}"><span class="dot"></span>${a.cloudOn ? "Online · Work-Laptop" : "Off"}</span>
+          </div>
+          <label class="switch-row">
+            <span class="switch-copy">
+              <span>Allow Cloud Agents</span>
+              <small>ChatGPT, Claude, and Grok can search this library through VERA’s secure relay while Desktop is open.</small>
+            </span>
+            <span class="switch">
+              <input type="checkbox" ${a.cloudOn ? "checked" : ""} data-toggle="A:cloudOn" />
+              <span class="switch-track"></span>
+            </span>
+          </label>
+          ${a.cloudOn ? `
+            <div class="field-block">
+              <div class="field-label">
+                <span>Cloud Connector URL</span>
+                ${a.copied ? `<span class="toast-inline">Copied!</span>` : `<span class="field-hint">Paste into ChatGPT, Claude, or Grok</span>`}
+              </div>
+              <div class="copy-row">
+                <span class="copy-val">https://relay.vera.app/mcp/u_9f2a4c</span>
+                <button type="button" class="btn btn-xs btn-soft" data-copy="A">Copy</button>
+              </div>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Library Identity &amp; Local Apps</span>
+          </div>
+          <div class="field-block">
+            <div class="field-label">
+              <span>Short name for AI agents</span>
+              <span class="field-hint">e.g. “search Standards”</span>
+            </div>
+            <input class="text-input" value="${a.alias}" data-alias="A" />
+          </div>
+          <div class="divider"></div>
+          <label class="switch-row">
+            <span class="switch-copy">
+              <span>Allow apps on this computer (MCP)</span>
+              <small>Cursor, Claude Desktop, and VS Code connect locally.</small>
+            </span>
+            <span class="switch">
+              <input type="checkbox" ${a.localOn ? "checked" : ""} data-toggle="A:localOn" />
+              <span class="switch-track"></span>
+            </span>
+          </label>
+          ${a.localOn ? `
+            <div class="app-pills">
+              ${["claude", "cursor", "vscode"].map(id => `
+                <button type="button" class="app-pill${a.connectApp === id ? " active" : ""}" data-a-app="${id}">
+                  ${id === "claude" ? "Claude Desktop" : id === "cursor" ? "Cursor" : "VS Code"}
+                </button>
+              `).join("")}
+            </div>
+            <div class="copy-row">
+              <span class="copy-val">${a.connectApp === "claude" ? `{"command":"vera-mcp","args":["--library","${a.alias}"]}` : `http://127.0.0.1:41932/mcp`}</span>
+              <button type="button" class="btn btn-xs" data-copy="A">Copy</button>
+            </div>
+          ` : ""}
+        </div>
+      ` : `
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Inherited from Municipal Standards</span>
+            <span class="pill ${a.cloudOn ? "pill-good" : ""}"><span class="dot"></span>${a.cloudOn ? "Cloud &amp; Local On" : "Off"}</span>
+          </div>
+          <p class="card-sub">
+            Agent access is granted per library. Because <strong>Municipal Standards</strong> is shared as <code>${a.alias}</code>, agents can search <strong>Plans</strong> using scope <code>Projects/Plans/**</code>.
+          </p>
+          <div>
+            <button type="button" class="btn btn-xs btn-soft" data-go-root="1">Manage library sharing →</button>
+          </div>
+        </div>
+      `;
+    } else {
+      tabContent = `
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Document handling</span>
+            <span class="pill pill-accent">${presetLabel(activePreset)}</span>
+          </div>
+          ${!info.isRoot && !a.subOverride ? `
+            <div class="inherit-box">
+              <div class="inherit-copy">
+                <strong>Following library defaults</strong>
+                <span>Uses ${presetLabel(a.preset)} · Auto OCR · Local MiniLM.</span>
+              </div>
+              <button type="button" class="btn btn-xs btn-soft" data-override="A:1">Customize</button>
+            </div>
+          ` : `
+            ${!info.isRoot ? `
+              <div class="inherit-box" style="padding:8px 10px">
+                <div class="inherit-copy">
+                  <strong>Custom rule for Plans</strong>
+                  <span>Overrides Municipal Standards for PDFs in this folder.</span>
+                </div>
+                <button type="button" class="btn btn-xs" data-override="A:0">Use parent</button>
+              </div>
+            ` : `<p class="card-sub">Choose how VERA reads PDFs here. Word, PowerPoint, Excel, and Markdown are handled automatically.</p>`}
+            ${renderPresetsGrid("A", activePreset)}
+          `}
+        </div>
+
+        <details class="disclosure" id="aAdvDisc" ${a.advOpen ? "open" : ""}>
+          <summary>
+            <div class="disc-summary-left">
+              <span>Advanced · Chunking, OCR &amp; Embeddings</span>
+              <span class="disc-summary-sub">${a.chunkSize} words (${a.overlap} overlap) · ${a.ocrDpi} DPI · ${embeddingLabel(a.embedding)}</span>
+            </div>
+            <svg class="disc-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+          </summary>
+          <div class="disc-body">
+            ${renderAdvancedRagFields("A", a, true)}
+          </div>
+        </details>
+
+        ${info.isRoot ? `
+          <details class="disclosure" id="aDiagDisc" ${a.diagOpen ? "open" : ""}>
+            <summary>
+              <div class="disc-summary-left">
+                <span>Index &amp; Diagnostics</span>
+                <span class="disc-summary-sub">${info.chunks.toLocaleString()} chunks · 18.4 MB index</span>
+              </div>
+              <svg class="disc-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="disc-body">
+              ${renderIndexDiagBody(info)}
+            </div>
+          </details>
+        ` : ""}
+      `;
+    }
+
+    const pane = document.getElementById("paneA");
+    pane.innerHTML = `
+      ${chromeBarHtml("A", `<button type="button" class="btn btn-xs" data-sync="A">Sync</button>`)}
+      <div class="lib-hero">
+        <div class="lib-hero-row">
+          <div class="lib-id">
+            <span class="lib-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </span>
+            <div class="lib-title-stack">
+              <div class="lib-title-line">
+                <h3>${info.name}</h3>
+                ${statusPillHtml()}
+              </div>
+              <p class="lib-path" title="${info.fullPath}">${info.fullPath}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="tab-bar" role="tablist" aria-label="Library sections">
+        <button type="button" class="tab-btn${a.tab === "overview" ? " active" : ""}" data-a-tab="overview">Overview</button>
+        <button type="button" class="tab-btn${a.tab === "agents" ? " active" : ""}" data-a-tab="agents">
+          Agent Access
+          ${a.cloudOn ? `<span class="dot" style="color:var(--good)"></span>` : ""}
+        </button>
+        <button type="button" class="tab-btn${a.tab === "processing" ? " active" : ""}" data-a-tab="processing">Processing</button>
+      </nav>
+
+      <div class="pane-body">${tabContent}</div>
+
+      <div class="save-bar${a.dirty ? " dirty" : ""}">
+        <span class="save-bar-msg"><span class="dot"></span>Unsaved processing changes</span>
+        <div class="save-bar-actions">
+          <button type="button" class="btn btn-xs" data-discard="A">Discard</button>
+          <button type="button" class="btn btn-xs btn-primary" data-save="A">Save &amp; Sync</button>
+        </div>
+      </div>
+    `;
+
+    pane.querySelectorAll("[data-a-tab]").forEach(btn => {
+      btn.addEventListener("click", () => { state.A.tab = btn.dataset.aTab; renderA(); });
+    });
+    pane.querySelectorAll("[data-a-app]").forEach(btn => {
+      btn.addEventListener("click", () => { state.A.connectApp = btn.dataset.aApp; renderA(); });
+    });
+    const advD = pane.querySelector("#aAdvDisc");
+    if (advD) advD.addEventListener("toggle", () => { state.A.advOpen = advD.open; });
+    const diagD = pane.querySelector("#aDiagDisc");
+    if (diagD) diagD.addEventListener("toggle", () => { state.A.diagOpen = diagD.open; });
+
+    wireSharedHandlers(pane, "A", renderA);
+  }
+
+  /* ============================================================
+     RENDER DIRECTION B — Single-Scroll Card Dashboard
+     ============================================================ */
+  function renderB() {
+    const b = state.B;
+    const info = folderInfo();
+    const activePreset = info.isRoot ? b.preset : (b.subOverride ? b.subPreset : b.preset);
+
+    const pane = document.getElementById("paneB");
+    pane.innerHTML = `
+      ${chromeBarHtml("B", `<button type="button" class="btn btn-xs" data-sync="B">Sync</button>`)}
+      <div class="lib-hero">
+        <div class="lib-hero-row">
+          <div class="lib-id">
+            <span class="lib-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </span>
+            <div class="lib-title-stack">
+              <div class="lib-title-line">
+                <h3>${info.name}</h3>
+                ${statusPillHtml()}
+              </div>
+              <p class="lib-path">${info.docs} documents · ${info.pages.toLocaleString()} pages · ${info.fullPath}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane-body">
+        ${alertBoxHtml("B")}
+
+        <!-- Card 1: Status & Contents -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Inside this ${info.isRoot ? "library" : "folder"}</span>
+            <div class="format-strip">
+              ${info.formats.map(f => `<span class="fmt-chip"><strong>${f.v}</strong> ${f.k}</span>`).join("")}
+            </div>
+          </div>
+          ${info.isRoot ? `
+            <div class="item-list">
+              ${FOLDERS_ROOT.map(f => `
+                <button type="button" class="item-row" data-drill-sub="1">
+                  <span class="item-left">
+                    <span class="status-dot ${state.health === "attention" && f.status === "attention" ? "error" : "ready"}"></span>
+                    <span class="item-name">${f.name}</span>
+                  </span>
+                  <span class="item-right">
+                    ${f.rule ? `<span class="pill pill-accent">${f.rule}</span>` : ""}
+                    <span>${f.docs} docs</span>
+                  </span>
+                </button>
+              `).join("")}
+            </div>
+          ` : `
+            <div class="item-list">
+              ${FILES_PLANS.map(f => `
+                <div class="item-row" style="cursor:default">
+                  <span class="item-left">
+                    <span class="status-dot ${f.status}"></span>
+                    <span class="item-name">${f.name}</span>
+                  </span>
+                  <span class="item-right"><span>${f.type} · ${f.pages}p</span></span>
+                </div>
+              `).join("")}
+            </div>
+          `}
+        </div>
+
+        <!-- Card 2: Compact AI Agent Access -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">AI Agent Access</span>
+            <span class="pill ${b.cloudOn ? "pill-good" : ""}"><span class="dot"></span>${b.cloudOn ? "Cloud On · Online" : b.localOn ? "Local Only" : "Off"}</span>
+          </div>
+          ${info.isRoot ? `
+            <label class="switch-row">
+              <span class="switch-copy">
+                <span>Cloud Agents (ChatGPT, Claude, Grok)</span>
+                <small>Shared as <strong>${b.alias}</strong> while VERA Desktop is open</small>
+              </span>
+              <span class="switch">
+                <input type="checkbox" ${b.cloudOn ? "checked" : ""} data-toggle="B:cloudOn" />
+                <span class="switch-track"></span>
+              </span>
+            </label>
+            <label class="switch-row">
+              <span class="switch-copy">
+                <span>Local apps (Cursor, Claude Desktop, VS Code)</span>
+              </span>
+              <span class="switch">
+                <input type="checkbox" ${b.localOn ? "checked" : ""} data-toggle="B:localOn" />
+                <span class="switch-track"></span>
+              </span>
+            </label>
+            ${b.cloudOn ? `
+              <div class="copy-row">
+                <span class="copy-val">https://relay.vera.app/mcp/u_9f2a4c</span>
+                <button type="button" class="btn btn-xs btn-soft" data-copy="B">${b.copied ? "Copied!" : "Copy URL"}</button>
+              </div>
+            ` : ""}
+            <details class="sub-disclosure" id="bSetupDisc" ${b.setupOpen ? "open" : ""}>
+              <summary>
+                <span>Rename agent alias &amp; local setup snippet</span>
+                <svg class="disc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+              </summary>
+              <div class="sub-disc-body">
+                <div class="field-block">
+                  <div class="field-label"><span>Agent library name</span></div>
+                  <input class="text-input" value="${b.alias}" data-alias="B" />
+                </div>
+                <div class="copy-row">
+                  <span class="copy-val">http://127.0.0.1:41932/mcp</span>
+                  <button type="button" class="btn btn-xs" data-copy="B">Copy MCP</button>
+                </div>
+              </div>
+            </details>
+          ` : `
+            <p class="card-sub">
+              Shared via <strong>Municipal Standards</strong> (<code>${b.alias}</code>). Agents can scope queries to <code>Projects/Plans/**</code>.
+            </p>
+          `}
+        </div>
+
+        <!-- Card 3: Collapsed Document Processing Summary Card -->
+        <details class="disclosure" id="bProcDisc" ${b.procOpen ? "open" : ""}>
+          <summary>
+            <div class="disc-summary-left">
+              <span>Document processing</span>
+              <span class="disc-summary-sub">${presetLabel(activePreset)} · Auto OCR (${b.ocrLang}) · ${embeddingLabel(b.embedding)}</span>
+            </div>
+            <span style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--accent-text)">
+              Customize
+              <svg class="disc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+            </span>
+          </summary>
+          <div class="disc-body">
+            ${!info.isRoot ? `
+              <label class="switch-row">
+                <span class="switch-copy">
+                  <span>Use custom rule for Plans</span>
+                  <small>Off = follow Municipal Standards (${presetLabel(b.preset)})</small>
+                </span>
+                <span class="switch">
+                  <input type="checkbox" ${b.subOverride ? "checked" : ""} data-toggle="B:subOverride" />
+                  <span class="switch-track"></span>
+                </span>
+              </label>
+            ` : ""}
+            ${info.isRoot || b.subOverride ? renderPresetsGrid("B", activePreset) : ""}
+            <details class="sub-disclosure" id="bAdvDisc" ${b.advOpen ? "open" : ""}>
+              <summary>
+                <span>Advanced · Chunking, OCR &amp; Embeddings</span>
+                <svg class="disc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+              </summary>
+              <div class="sub-disc-body">
+                ${renderAdvancedRagFields("B", b, true)}
+              </div>
+            </details>
+          </div>
+        </details>
+
+        <!-- Card 4: Collapsed Technical & Index Details -->
+        ${info.isRoot ? `
+          <details class="disclosure" id="bIdxDisc" ${b.indexOpen ? "open" : ""}>
+            <summary>
+              <div class="disc-summary-left">
+                <span>Technical &amp; index details</span>
+                <span class="disc-summary-sub">${info.chunks.toLocaleString()} chunks · 18.4 MB · ${state.health === "attention" ? "Out of date" : "Fresh"}</span>
+              </div>
+              <svg class="disc-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="disc-body">
+              ${renderIndexDiagBody(info)}
+            </div>
+          </details>
+        ` : ""}
+      </div>
+
+      <div class="save-bar${b.dirty ? " dirty" : ""}">
+        <span class="save-bar-msg"><span class="dot"></span>Unsaved processing changes</span>
+        <div class="save-bar-actions">
+          <button type="button" class="btn btn-xs" data-discard="B">Discard</button>
+          <button type="button" class="btn btn-xs btn-primary" data-save="B">Save &amp; Sync</button>
+        </div>
+      </div>
+    `;
+
+    const setupD = pane.querySelector("#bSetupDisc");
+    if (setupD) setupD.addEventListener("toggle", () => { state.B.setupOpen = setupD.open; });
+    const procD = pane.querySelector("#bProcDisc");
+    if (procD) procD.addEventListener("toggle", () => { state.B.procOpen = procD.open; });
+    const advD = pane.querySelector("#bAdvDisc");
+    if (advD) advD.addEventListener("toggle", () => { state.B.advOpen = advD.open; });
+    const idxD = pane.querySelector("#bIdxDisc");
+    if (idxD) idxD.addEventListener("toggle", () => { state.B.indexOpen = idxD.open; });
+
+    wireSharedHandlers(pane, "B", renderB);
+  }
+
+  /* ============================================================
+     RENDER DIRECTION C — Read-First Library Home + Slide-Over Drawer
+     ============================================================ */
+  function renderC() {
+    const c = state.C;
+    const info = folderInfo();
+    const activePreset = info.isRoot ? c.preset : (c.subOverride ? c.subPreset : c.preset);
+    const files = info.isRoot ? FILES_ROOT : FILES_PLANS;
+
+    const pane = document.getElementById("paneC");
+    pane.innerHTML = `
+      ${chromeBarHtml("C", `
+        <button type="button" class="btn btn-xs" data-sync="C">Sync</button>
+        <button type="button" class="btn btn-xs btn-soft" id="cOpenDrawer">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          Processing…
+        </button>
+      `)}
+
+      <div class="lib-hero">
+        <div class="lib-hero-row">
+          <div class="lib-id">
+            <span class="lib-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </span>
+            <div class="lib-title-stack">
+              <div class="lib-title-line">
+                <h3>${info.name}</h3>
+                ${statusPillHtml()}
+              </div>
+              <p class="lib-path">${info.fullPath}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="metrics-strip">
+        <span><strong>${info.docs}</strong> docs</span>
+        <span><strong>${info.pages.toLocaleString()}</strong> pages</span>
+        ${info.isRoot ? `<span><strong>4</strong> folders</span>` : `<span>Rule: <strong>${presetLabel(activePreset)}</strong></span>`}
+        <span style="margin-left:auto">
+          <span class="pill ${c.cloudOn ? "pill-good" : ""}" style="font-size:10.5px"><span class="dot"></span>${c.cloudOn ? "Cloud Agents On" : "Agents Off"}</span>
+        </span>
+      </div>
+
+      <div class="pane-body pane-body--white">
+        ${alertBoxHtml("C")}
+
+        <!-- Agent Access Quick Bar -->
+        ${info.isRoot ? `
+          <div class="card" style="background:var(--bg-surface-2);box-shadow:none">
+            <label class="switch-row">
+              <span class="switch-copy">
+                <span>Share with Cloud &amp; Local AI Agents</span>
+                <small>Accessible as <strong>“${c.alias}”</strong> in ChatGPT, Claude, Grok &amp; Cursor</small>
+              </span>
+              <span class="switch">
+                <input type="checkbox" ${c.cloudOn ? "checked" : ""} data-toggle="C:cloudOn" />
+                <span class="switch-track"></span>
+              </span>
+            </label>
+            ${c.cloudOn ? `
+              <div class="copy-row" style="background:var(--bg-surface)">
+                <span class="copy-val">https://relay.vera.app/mcp/u_9f2a4c</span>
+                <button type="button" class="btn btn-xs btn-soft" data-copy="C">${c.copied ? "Copied!" : "Copy connector"}</button>
+              </div>
+            ` : ""}
+          </div>
+        ` : `
+          <div class="inherit-box">
+            <div class="inherit-copy">
+              <strong>Processing: ${presetLabel(activePreset)}</strong>
+              <span>${c.subOverride ? "Custom rule on Plans · PDFs use Vision layout" : "Inherited from Municipal Standards"}</span>
+            </div>
+            <button type="button" class="btn btn-xs btn-soft" id="cOpenDrawerInline">Change…</button>
+          </div>
+        `}
+
+        <!-- Interactive Subfolders & Documents Browser -->
+        ${info.isRoot ? `
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div class="card-head">
+              <span class="field-label">Folders</span>
+              <span class="field-hint">Click to browse · Pill edits rule</span>
+            </div>
+            <div class="item-list">
+              ${FOLDERS_ROOT.map(f => `
+                <div class="item-row" data-drill-sub="1">
+                  <span class="item-left">
+                    <span class="status-dot ${state.health === "attention" && f.status === "attention" ? "error" : "ready"}"></span>
+                    <span class="item-name">${f.name}</span>
+                  </span>
+                  <span class="item-right">
+                    ${f.rule ? `<button type="button" class="pill pill-accent" style="cursor:pointer" data-c-rule-btn="1">${f.rule}</button>` : ""}
+                    <span>${f.docs} docs</span>
+                  </span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="card-head">
+            <span class="field-label">${info.isRoot ? "Recent &amp; root documents" : "Documents in Plans"}</span>
+            <span class="field-hint">Click to preview</span>
+          </div>
+          <div class="item-list">
+            ${files.map(f => {
+              const st = state.health === "ready" && f.status === "error" ? "ready" : f.status;
+              return `
+                <button type="button" class="item-row${c.selectedFile === f.name ? " selected" : ""}" data-c-file="${f.name}">
+                  <span class="item-left">
+                    <span class="status-dot ${st}"></span>
+                    <span class="item-name">${f.name}</span>
+                  </span>
+                  <span class="item-right">
+                    <span class="fmt-chip">${f.type}</span>
+                    <span>${f.pages}p</span>
+                  </span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      </div>
+
+      <!-- Slide-Over Settings Drawer -->
+      <div class="drawer-backdrop${c.drawerOpen ? " open" : ""}" id="cBackdrop"></div>
+      <aside class="slide-drawer${c.drawerOpen ? " open" : ""}" aria-label="Processing settings drawer">
+        <div class="drawer-head">
+          <div>
+            <h4>Processing settings</h4>
+            <small>${info.isRoot ? "Municipal Standards (whole library)" : "Projects / Plans (subfolder)"}</small>
+          </div>
+          <button type="button" class="btn btn-xs" id="cCloseDrawer">Done</button>
+        </div>
+
+        <div class="drawer-body">
+          ${!info.isRoot ? `
+            <label class="switch-row">
+              <span class="switch-copy">
+                <span>Override library defaults here</span>
+                <small>Off = inherit ${presetLabel(c.preset)} from Municipal Standards</small>
+              </span>
+              <span class="switch">
+                <input type="checkbox" ${c.subOverride ? "checked" : ""} data-toggle="C:subOverride" />
+                <span class="switch-track"></span>
+              </span>
+            </label>
+          ` : ""}
+
+          ${info.isRoot || c.subOverride ? `
+            <div class="field-block">
+              <div class="field-label"><span>Document handling</span></div>
+              ${renderPresetsGrid("C", activePreset)}
+            </div>
+          ` : ""}
+
+          <details class="disclosure" id="cAdvDisc" ${c.advOpen ? "open" : ""}>
+            <summary>
+              <div class="disc-summary-left">
+                <span>Chunking &amp; OCR</span>
+                <span class="disc-summary-sub">${c.chunkSize} words · ${c.overlap} overlap · ${c.ocrDpi} DPI</span>
+              </div>
+              <svg class="disc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="disc-body">
+              ${renderAdvancedRagFields("C", c, false)}
+            </div>
+          </details>
+
+          ${info.isRoot ? `
+            <details class="disclosure" id="cEmbDisc" ${c.embOpen ? "open" : ""}>
+              <summary>
+                <div class="disc-summary-left">
+                  <span>Embedding model</span>
+                  <span class="disc-summary-sub">${embeddingLabel(c.embedding)}</span>
+                </div>
+                <svg class="disc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+              </summary>
+              <div class="disc-body">
+                <div class="field-block">
+                  <div class="field-label"><span>Model</span><span class="field-hint">Reconverts library</span></div>
+                  <select class="select-input" data-field="C:embedding">
+                    <option value="minilm"${c.embedding === "minilm" ? " selected" : ""}>Local MiniLM — built-in, offline</option>
+                    <option value="openai"${c.embedding === "openai" ? " selected" : ""}>OpenAI text-embedding-3-small (API key)</option>
+                    <option value="hashing"${c.embedding === "hashing" ? " selected" : ""}>Hashing — instant keyword+hash</option>
+                  </select>
+                </div>
+              </div>
+            </details>
+
+            <details class="disclosure" id="cIdxDisc" ${c.indexOpen ? "open" : ""}>
+              <summary>
+                <div class="disc-summary-left">
+                  <span>Index &amp; Diagnostics</span>
+                  <span class="disc-summary-sub">${info.chunks.toLocaleString()} chunks · 18.4 MB</span>
+                </div>
+                <svg class="disc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+              </summary>
+              <div class="disc-body">
+                ${renderIndexDiagBody(info)}
+              </div>
+            </details>
+          ` : ""}
+        </div>
+
+        <div class="save-bar${c.dirty ? " dirty" : ""}">
+          <span class="save-bar-msg"><span class="dot"></span>Unsaved changes</span>
+          <div class="save-bar-actions">
+            <button type="button" class="btn btn-xs" data-discard="C">Discard</button>
+            <button type="button" class="btn btn-xs btn-primary" data-save="C">Save &amp; Sync</button>
+          </div>
+        </div>
+      </aside>
+    `;
+
+    const openDrawer = () => { state.C.drawerOpen = true; renderC(); };
+    const closeDrawer = () => { state.C.drawerOpen = false; renderC(); };
+    pane.querySelector("#cOpenDrawer").addEventListener("click", openDrawer);
+    const inlineBtn = pane.querySelector("#cOpenDrawerInline");
+    if (inlineBtn) inlineBtn.addEventListener("click", openDrawer);
+    pane.querySelector("#cCloseDrawer").addEventListener("click", closeDrawer);
+    pane.querySelector("#cBackdrop").addEventListener("click", closeDrawer);
+
+    pane.querySelectorAll("[data-c-rule-btn]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.scope = "subfolder";
+        syncGlobalToolbar();
+        state.C.drawerOpen = true;
+        renderAll();
+      });
+    });
+
+    pane.querySelectorAll("[data-c-file]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.C.selectedFile = btn.dataset.cFile;
+        renderC();
+      });
+    });
+
+    const advD = pane.querySelector("#cAdvDisc");
+    if (advD) advD.addEventListener("toggle", () => { state.C.advOpen = advD.open; });
+    const embD = pane.querySelector("#cEmbDisc");
+    if (embD) embD.addEventListener("toggle", () => { state.C.embOpen = embD.open; });
+    const idxD = pane.querySelector("#cIdxDisc");
+    if (idxD) idxD.addEventListener("toggle", () => { state.C.indexOpen = idxD.open; });
+
+    wireSharedHandlers(pane, "C", renderC);
+  }
+
+  /* Shared interactive bindings across A, B, C */
+  function wireSharedHandlers(pane, key, rerender) {
+    pane.querySelectorAll("[data-toggle]").forEach(inp => {
+      inp.addEventListener("change", () => {
+        const [k, prop] = inp.dataset.toggle.split(":");
+        state[k][prop] = inp.checked;
+        if (prop === "subOverride") state[k].dirty = true;
+        rerender();
+      });
+    });
+
+    pane.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const [k, val] = btn.dataset.preset.split(":");
+        if (state.scope === "root") state[k].preset = val;
+        else state[k].subPreset = val;
+        state[k].dirty = true;
+        rerender();
+      });
+    });
+
+    pane.querySelectorAll("[data-override]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const [k, val] = btn.dataset.override.split(":");
+        state[k].subOverride = val === "1";
+        state[k].dirty = true;
+        rerender();
+      });
+    });
+
+    pane.querySelectorAll("[data-field]").forEach(el => {
+      el.addEventListener("change", () => {
+        const [k, prop] = el.dataset.field.split(":");
+        state[k][prop] = el.type === "number" ? Number(el.value) : el.value;
+        state[k].dirty = true;
+        rerender();
+      });
+    });
+
+    pane.querySelectorAll("[data-alias]").forEach(el => {
+      el.addEventListener("input", () => {
+        state[el.dataset.alias].alias = el.value || "Standards";
+      });
+    });
+
+    pane.querySelectorAll("[data-copy]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.copy;
+        state[k].copied = true;
+        rerender();
+        setTimeout(() => { state[k].copied = false; rerender(); }, 1600);
+      });
+    });
+
+    pane.querySelectorAll("[data-save]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state[btn.dataset.save].dirty = false;
+        if (btn.dataset.save === "C") state.C.drawerOpen = false;
+        rerender();
+      });
+    });
+
+    pane.querySelectorAll("[data-discard]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.discard;
+        state[k].preset = "standard";
+        state[k].subPreset = "drawings";
+        state[k].chunkSize = 500;
+        state[k].overlap = 75;
+        state[k].ocrLang = "eng";
+        state[k].ocrDpi = 300;
+        state[k].embedding = "minilm";
+        state[k].dirty = false;
+        rerender();
+      });
+    });
+
+    pane.querySelectorAll("[data-resolve]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.health = "ready";
+        syncGlobalToolbar();
+        renderAll();
+      });
+    });
+
+    pane.querySelectorAll("[data-drill-sub]").forEach(el => {
+      el.addEventListener("click", () => {
+        state.scope = "subfolder";
+        syncGlobalToolbar();
+        renderAll();
+      });
+    });
+
+    pane.querySelectorAll("[data-go-root]").forEach(el => {
+      el.addEventListener("click", () => {
+        state.scope = "root";
+        syncGlobalToolbar();
+        renderAll();
+      });
+    });
+  }
+
+  function renderAll() {
+    renderA();
+    renderB();
+    renderC();
+  }
+
+  /* Global Toolbar Wiring */
+  function syncGlobalToolbar() {
+    document.querySelectorAll("[data-layout]").forEach(b => b.classList.toggle("active", b.dataset.layout === state.layout));
+    document.querySelectorAll("[data-scope]").forEach(b => b.classList.toggle("active", b.dataset.scope === state.scope));
+    document.querySelectorAll("[data-health]").forEach(b => b.classList.toggle("active", b.dataset.health === state.health));
+    document.querySelectorAll("[data-expand]").forEach(b => b.classList.toggle("active", (b.dataset.expand === "expanded") === state.expanded));
+
+    const grid = document.getElementById("grid");
+    grid.classList.toggle("focus-single", state.layout !== "all");
+    document.querySelectorAll("[data-col]").forEach(col => {
+      col.classList.toggle("hidden", state.layout !== "all" && col.dataset.col !== state.layout);
+    });
+  }
+
+  document.querySelectorAll("[data-layout]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.layout = btn.dataset.layout;
+      syncGlobalToolbar();
+    });
+  });
+
+  document.querySelectorAll("[data-scope]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.scope = btn.dataset.scope;
+      syncGlobalToolbar();
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll("[data-health]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.health = btn.dataset.health;
+      syncGlobalToolbar();
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll("[data-expand]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.expanded = btn.dataset.expand === "expanded";
+      if (state.expanded) {
+        state.A.tab = "processing";
+        state.A.advOpen = true;
+        state.B.procOpen = true;
+        state.B.advOpen = true;
+        state.C.drawerOpen = true;
+        state.C.advOpen = true;
+      } else {
+        state.A.tab = "overview";
+        state.A.advOpen = false;
+        state.A.diagOpen = false;
+        state.B.procOpen = false;
+        state.B.advOpen = false;
+        state.B.indexOpen = false;
+        state.B.setupOpen = false;
+        state.C.drawerOpen = false;
+        state.C.advOpen = false;
+        state.C.embOpen = false;
+        state.C.indexOpen = false;
+      }
+      syncGlobalToolbar();
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll("[data-theme-btn]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const dark = btn.dataset.themeBtn === "dark";
+      if (dark) document.documentElement.setAttribute("data-theme", "dark");
+      else document.documentElement.removeAttribute("data-theme");
+      document.querySelectorAll("[data-theme-btn]").forEach(b => b.classList.toggle("active", b === btn));
+    });
+  });
+
+  syncGlobalToolbar();
+  renderAll();
+</script>
+</body>
+</html>

@@ -23,7 +23,8 @@ import { CenterSearchView } from './components/CenterSearchView';
 import { ChatsSidebar } from './components/ChatsSidebar';
 import { ConvertPanel } from './components/ConvertPanel';
 import { DocumentInfoPanel } from './components/DocumentInfoPanel';
-import { LibraryFolderPanel, libraryPanelStatsFrom } from './components/LibraryFolderPanel';
+import { LayoutReportPanel, type LayoutReportEntry } from './components/LayoutReportPanel';
+import { LibraryFolderPanel, libraryPanelStatsFrom, type LibraryHubTab } from './components/LibraryFolderPanel';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { LibraryIndexModal, type IndexPrompt } from './components/LibraryIndexModal';
 import { AdoptLibraryModal, LibraryTrashModal } from './components/ManagedLibraryModal';
@@ -73,13 +74,20 @@ import {
   type NestedLibraryConflict,
 } from './lib/workspaceFolders';
 import {
+  buildExplorerTree,
   isExplorerBlankPointerTarget,
   routeOpenTarget,
   syncCollapsedFolders,
   type OpenTargetKind,
 } from './lib/explorer';
 import { DEFAULT_EMBEDDING_MODEL, embeddingModelLabel, embeddingProviderFromSpec } from './lib/convertPresets';
-import { libraryActivityLabel, nextSyncReport } from './lib/libraryHealth';
+import {
+  libraryActivityLabel,
+  libraryHealth,
+  nextSyncReport,
+  type LibraryHealthAction,
+  type LibraryHealthItem,
+} from './lib/libraryHealth';
 import { prepareManagedLibrary } from './lib/managedLibrary';
 import {
   DEFAULT_PDF_PIPELINE,
@@ -192,7 +200,9 @@ function App() {
   const [reconvertNotice, setReconvertNotice] = useState<string | null>(null);
   const [reconvertBusy, setReconvertBusy] = useState(false);
   const [layoutLabDir, setLayoutLabDir] = useState('');
-  const [layoutLabBusy, setLayoutLabBusy] = useState(false);
+  const [inlineLayoutReports, setInlineLayoutReports] = useState<Record<string, LayoutReportEntry>>({});
+  const [inlineLayoutLoadingPath, setInlineLayoutLoadingPath] = useState<string | null>(null);
+  const [inlineLayoutErrors, setInlineLayoutErrors] = useState<Record<string, string>>({});
   const [storeOriginal, setStoreOriginal] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [providerErrorDetail, setProviderErrorDetail] = useState<string | null>(null);
@@ -229,6 +239,7 @@ function App() {
     { kind: 'setup'; path: string; resolve: (setup: LibraryPdfSetup | null) => void } | null
   >(null);
   const [folderPipelineSaving, setFolderPipelineSaving] = useState(false);
+  const [libraryHubTab, setLibraryHubTab] = useState<LibraryHubTab>('overview');
   const [libraryPipelines, setLibraryPipelines] = useState<Record<string, LibraryPipelines>>({});
   const [trashFolderPath, setTrashFolderPath] = useState<string | null>(null);
   const [lastSyncReports, setLastSyncReports] = useState<Record<string, LibrarySyncReport>>({});
@@ -475,6 +486,14 @@ function App() {
         title: folderInspectorPath,
       };
     }
+    if (viewerMode === 'layout') {
+      const pathOrName = viewerInfoPath || sourceDocument?.filename || '';
+      return {
+        primary: pathOrName ? fileName(pathOrName) : 'Layout',
+        secondary: pathOrName ? 'Layout Report' : 'No document loaded',
+        title: pathOrName,
+      };
+    }
     if (viewerMode === 'info') {
       if (viewerInfoIsCorpus) {
         return {
@@ -683,6 +702,49 @@ function App() {
   const syncingLibraryPaths = backgroundTasks.flatMap((task) => (
     task.kind === 'librarySync' && task.path ? [task.path] : []
   ));
+  const inspectorFolderTree = useMemo(() => {
+    if (!folderInspectorRoot) return null;
+    const match = folders.find((folder) => sameFsPath(folder.path, folderInspectorRoot));
+    return match ? buildExplorerTree(match) : null;
+  }, [folders, folderInspectorRoot]);
+  const inspectorLibraryHealth = useMemo(() => {
+    if (!folderInspectorRoot) return null;
+    const convertingTargets = conversionInProgress
+      ? (convertMode === 'batch' ? [batchDirectory] : selectedPdfs).filter(Boolean)
+      : [];
+    const converting = convertingTargets.some((target) => (
+      isPathInsideFolder(target, folderInspectorRoot) || isPathInsideFolder(folderInspectorRoot, target)
+    ));
+    const syncing = syncingLibraryPaths.some((root) => isPathInsideFolder(folderInspectorRoot, root));
+    const workMessage = libraryWorkMessages[folderInspectorRoot]
+      ?? Object.entries(libraryWorkMessages).find(([entryPath]) => isPathInsideFolder(entryPath, folderInspectorRoot))?.[1];
+    return libraryHealth({
+      libraryPath: folderInspectorRoot,
+      pendingCount: inspectorFolderTree?.pendingCount ?? 0,
+      index: indexStatuses[folderInspectorRoot],
+      indexChecking: Boolean(indexStatusChecking[folderInspectorRoot]),
+      indexReport: indexReports[folderInspectorRoot],
+      syncReport: lastSyncReports[folderInspectorRoot],
+      indexing: indexingFolders[folderInspectorRoot],
+      syncing,
+      converting,
+      workMessage,
+    });
+  }, [
+    batchDirectory,
+    conversionInProgress,
+    convertMode,
+    folderInspectorRoot,
+    indexReports,
+    indexStatusChecking,
+    indexStatuses,
+    indexingFolders,
+    inspectorFolderTree,
+    lastSyncReports,
+    libraryWorkMessages,
+    selectedPdfs,
+    syncingLibraryPaths,
+  ]);
   const targetLibrarySyncing = Boolean(convertTarget) && syncingLibraryPaths.some((root) => (
     isPathInsideFolder(convertTarget, root)
   ));
@@ -1009,30 +1071,55 @@ function App() {
     }
   }
 
-  async function runLayoutReport(entry: FolderEntry) {
-    const outputDir = layoutLabDir.trim();
-    if (!outputDir) {
-      setSettingsSection('layout-lab');
-      setSettingsOpen(true);
-      return;
-    }
-    if (layoutLabBusy) return;
-    setLayoutLabBusy(true);
+  async function loadInlineLayoutReport(archivePath: string, force = false) {
+    if (!archivePath) return;
+    if (!force && inlineLayoutReports[archivePath]) return;
+    if (inlineLayoutLoadingPath === archivePath) return;
+    setInlineLayoutLoadingPath(archivePath);
+    setInlineLayoutErrors((prev) => {
+      if (!(archivePath in prev)) return prev;
+      const next = { ...prev };
+      delete next[archivePath];
+      return next;
+    });
     try {
-      const result = await call<{ path: string }>(
-        { action: SIDECAR_ACTIONS.layoutLab, path: entry.path, output_dir: outputDir },
+      const result = await call<{
+        path: string;
+        url?: string;
+        pages: number;
+        max_pages?: number | null;
+        pages_omitted?: boolean;
+      }>(
+        { action: SIDECAR_ACTIONS.layoutLab, path: archivePath },
         'Layout report',
         undefined,
         { timeoutMs: 15 * 60 * 1000 },
       );
-      if (!result?.path) return;
-      try {
-        await window.vera.openPath(result.path);
-      } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Could not open the layout report');
+      if (!result?.url) {
+        setInlineLayoutErrors((prev) => ({
+          ...prev,
+          [archivePath]: 'Layout report did not return a viewable URL.',
+        }));
+        return;
       }
+      setInlineLayoutReports((prev) => ({
+        ...prev,
+        [archivePath]: {
+          url: result.url!,
+          path: result.path,
+          pages: result.pages,
+          maxPages: result.max_pages ?? null,
+          pagesOmitted: Boolean(result.pages_omitted),
+          version: Date.now(),
+        },
+      }));
+    } catch (error) {
+      setInlineLayoutErrors((prev) => ({
+        ...prev,
+        [archivePath]: error instanceof Error ? error.message : 'Unable to build layout report.',
+      }));
     } finally {
-      setLayoutLabBusy(false);
+      setInlineLayoutLoadingPath((current) => (current === archivePath ? null : current));
     }
   }
 
@@ -1110,8 +1197,9 @@ function App() {
     return libraryPaths.find((root) => isPathInsideFolder(folderPath, root)) ?? '';
   }
 
-  function showFolderInspector(folderPath: string) {
+  function showFolderInspector(folderPath: string, tab: LibraryHubTab = 'overview') {
     const root = libraryRootFor(folderPath) || folderPath;
+    setLibraryHubTab(tab);
     setInspectorDismissed(false);
     if (sameFsPath(folderPath, root)) selectExplorerFolder(root);
     else searchExplorerFolder(root, folderPath);
@@ -1128,6 +1216,48 @@ function App() {
     if (sameFsPath(folderPath, root)) {
       void inspectLibrary(folderPath);
       if (!indexStatuses[folderPath]) void refreshIndexStatus(folderPath);
+    }
+  }
+
+  function runInspectorHealthAction(rootPath: string, action: LibraryHealthAction, item: LibraryHealthItem | null) {
+    switch (action) {
+      case 'retry':
+        if (item?.path) void quickConvert({ paths: [item.path] });
+        return;
+      case 'convertWithOptions':
+        if (item?.path) openConvertSelected([item.path]);
+        return;
+      case 'showInFolder':
+        if (item?.path) void revealInFolder(item.path);
+        return;
+      case 'tryAgain':
+      case 'review':
+      case 'checkNow':
+        void syncLibraryNow(rootPath);
+        return;
+      case 'openConvertLog':
+        void window.vera.openConvertLog();
+        return;
+      case 'viewReport': {
+        const report = indexReports[rootPath];
+        if (report) {
+          setIndexPrompt(null);
+          setIndexReport(report);
+        }
+        return;
+      }
+      case 'convertNow':
+        void quickConvert({ directory: rootPath });
+        return;
+      case 'updateIndex':
+      case 'buildIndex':
+        void manageLibraryIndex(rootPath);
+        return;
+      case 'libraryInfo':
+        showFolderInspector(rootPath, 'overview');
+        return;
+      default:
+        return;
     }
   }
 
@@ -2474,7 +2604,7 @@ function App() {
                   escapeBlocked={Boolean(settingsOpen || indexPrompt || indexReport || nestedLibraryPrompt || adoptPrompt || folderPipelineDialog || trashFolderPath)}
                   libraryPipelines={libraryPipelines}
                   pipelineDescriptors={ingestPipelineDescriptors}
-                  onEditFolderPipeline={(_rootPath, folderPath) => showFolderInspector(folderPath)}
+                  onEditFolderPipeline={(_rootPath, folderPath) => showFolderInspector(folderPath, 'overview')}
                   lastSyncReports={lastSyncReports}
                   libraryWorkMessages={libraryWorkMessages}
                   onSyncLibraryNow={(folderPath) => { void syncLibraryNow(folderPath); }}
@@ -2505,10 +2635,6 @@ function App() {
                   onConvertFolderWithOptions={openConvertFolder}
                   onConvertSelectedWithOptions={openConvertSelected}
                   onReconvert={(entry, folderPath) => { void openReconvert(entry, folderPath); }}
-                  layoutLabDir={layoutLabDir}
-                  layoutLabBusy={layoutLabBusy}
-                  onLayoutReport={(entry) => { void runLayoutReport(entry); }}
-                  onConfigureLayoutLab={() => { setSettingsSection('layout-lab'); setSettingsOpen(true); }}
                   onManageIndex={(folderPath) => { void manageLibraryIndex(folderPath); }}
                   onRefreshFolder={(folderPath) => { void refreshFolder(folderPath); }}
                   onRevealInFolder={(targetPath) => { void revealInFolder(targetPath); }}
@@ -2787,6 +2913,25 @@ function App() {
                       </>
                     )}
                   </button>
+                  {!viewerInfoIsCorpus ? (
+                    <button
+                      className={viewerMode === 'layout' ? 'active' : ''}
+                      onClick={() => {
+                        setViewerMode('layout');
+                        if (viewerInfoIsArchive && viewerInfoPath) {
+                          void loadInlineLayoutReport(viewerInfoPath);
+                        }
+                      }}
+                      title={
+                        viewerInfoIsArchive
+                          ? 'Inspect extracted blocks, chunks, and figures'
+                          : 'Convert this document to a .vera archive to inspect its layout'
+                      }
+                    >
+                      <span className="viewerModeLabel viewerModeLabel--full">Layout</span>
+                      <span className="viewerModeLabel viewerModeLabel--short">Layout</span>
+                    </button>
+                  ) : null}
                   {librarySettingsTarget ? (
                     <button type="button" onClick={() => showFolderInspector(librarySettingsTarget)} title="Show this folder's pipeline and inputs">
                       <span className="viewerModeLabel viewerModeLabel--full">Library</span>
@@ -2851,9 +2996,13 @@ function App() {
                 embeddingProviders={embeddingProviders}
                 embeddingDescriptors={embeddingDescriptors}
                 saving={folderPipelineSaving}
+                syncing={syncingLibraryPaths.some((root) => isPathInsideFolder(folderInspectorRoot, root))}
                 stats={sameFsPath(folderInspectorPath, folderInspectorRoot)
                   ? libraryPanelStatsFrom(indexStatuses[folderInspectorRoot], libraryRootInspect(folderInspectorRoot))
                   : null}
+                health={inspectorLibraryHealth}
+                folderTree={inspectorFolderTree}
+                initialTab={libraryHubTab}
                 indexDetails={sameFsPath(folderInspectorPath, folderInspectorRoot) ? (
                   <DocumentInfoPanel
                     viewerInfoPath={folderInspectorRoot}
@@ -2879,6 +3028,33 @@ function App() {
                 ) : null}
                 onSavePipeline={(folder, parser, options) => { void saveInspectorPipeline(folder, parser, options); }}
                 onSaveEmbedding={(root, model, options) => { void saveInspectorEmbedding(root, model, options); }}
+                onSync={(root) => { void syncLibraryNow(root); }}
+                onHealthAction={(action, item) => runInspectorHealthAction(folderInspectorRoot, action, item)}
+                onNavigateFolder={(nextPath, tab) => showFolderInspector(nextPath, tab ?? 'overview')}
+                onPreviewDocument={(entry) => { void previewSourceDocument(entry); }}
+                onOpenAgentSettings={() => { setSettingsSection('agents'); setSettingsOpen(true); }}
+                onOpenTrash={(root) => setTrashFolderPath(root)}
+                onManageIndex={(root) => { void manageLibraryIndex(root); }}
+                onInspectLibrary={(root) => { void inspectLibrary(root); }}
+              />
+            ) : viewerMode === 'layout' ? (
+              <LayoutReportPanel
+                archivePath={viewerInfoIsArchive ? viewerInfoPath : ''}
+                isArchive={viewerInfoIsArchive}
+                documentLabel={viewerInfoPath ? fileName(viewerInfoPath) : sourceDocument?.filename || ''}
+                entry={viewerInfoIsArchive && viewerInfoPath ? inlineLayoutReports[viewerInfoPath] ?? null : null}
+                loading={Boolean(viewerInfoIsArchive && viewerInfoPath && inlineLayoutLoadingPath === viewerInfoPath)}
+                error={viewerInfoIsArchive && viewerInfoPath ? inlineLayoutErrors[viewerInfoPath] ?? '' : ''}
+                onBuild={(force) => {
+                  if (viewerInfoIsArchive && viewerInfoPath) {
+                    void loadInlineLayoutReport(viewerInfoPath, Boolean(force));
+                  }
+                }}
+                onOpenExternal={(filePath) => {
+                  void window.vera.openPath(filePath).catch((error) => {
+                    setErrorMessage(error instanceof Error ? error.message : 'Could not open the layout report');
+                  });
+                }}
               />
             ) : viewerMode === 'info' ? (
               <DocumentInfoPanel

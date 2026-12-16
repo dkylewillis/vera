@@ -12,6 +12,10 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 - The desktop library panel summarizes documents, pages, and index coverage, and labels pipeline settings under **Ingestion pipeline inputs**.
 
+### Fixed
+
+- Library sync treats archives built by the retired `plansheet` pipeline as the `vision` pipeline, and saving unchanged folder inputs no longer stamps a new options fingerprint. A background sync that holds conversions keeps those files in `.vera/state.json`. Library health labels already-searchable files as **ready to reconvert**.
+
 ## [0.4.0] — 2026-12-13
 
 Software, CLI, and Python APIs are **0.4.0**. The `.vera` archive format

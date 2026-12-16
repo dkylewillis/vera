@@ -87,10 +87,11 @@ Rules follow these rules:
 
 Changing a rule does not convert anything by itself. The next `vera library
 sync` reconverts files whose pipeline changed; those actions have
-`"reason": "pipeline"`. Saving `--pipeline-option` values on a rule records
-a fingerprint, and that sync also reconverts the files the rule covers. A
-rule that already stored options and was synced before fingerprints existed
-is left as it is until the rule is saved again. Moving a PDF into a folder
+`"reason": "pipeline"`. Changing `--pipeline-option` values on a rule records
+a fingerprint, and that sync also reconverts the files the rule covers.
+Saving the same parser and the same inputs again keeps the fingerprint the
+rule already has, including when it has none. A retired pipeline name such
+as `plansheet` matches archives and rules that now say `vision`. Moving a PDF into a folder
 with a different pipeline converts it again instead of moving the old
 archive. Sync records each file's pipeline in the library state. In a
 library synced before this was recorded, sync reads the stored

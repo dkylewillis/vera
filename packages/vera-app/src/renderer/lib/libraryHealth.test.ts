@@ -139,6 +139,37 @@ describe('libraryHealth', () => {
     expect(batch.items.find((item) => item.kind === 'heldConversions')?.detail).toBe('Large batch');
   });
 
+  it('labels held pipeline changes as ready to reconvert', () => {
+    const reconvert = libraryHealth(input({
+      syncReport: {
+        ok: true,
+        held_convert_count: 500,
+        held_reconvert_count: 500,
+        held_conversion_reason: 'large_batch',
+      },
+    }));
+    expect(reconvert.state).toBe('pending');
+    expect(reconvert.label).toBe('500 ready to reconvert');
+    expect(reconvert.title).toBe('500 ready to reconvert. Settings changed. Large batch.');
+    const item = reconvert.items.find((entry) => entry.kind === 'heldConversions');
+    expect(item?.text).toBe('500 ready to reconvert');
+    expect(item?.detail).toBe('Settings changed · Large batch');
+
+    const mixed = libraryHealth(input({
+      syncReport: {
+        ok: true,
+        held_convert_count: 4,
+        held_reconvert_count: 3,
+        held_conversion_reason: 'paid_api',
+      },
+    }));
+    expect(mixed.label).toBe('4 ready to convert');
+    expect(mixed.title).toBe('4 ready to convert. 1 new, 3 to reconvert.');
+    expect(mixed.items.find((entry) => entry.kind === 'heldConversions')?.detail).toBe(
+      'Uses a paid API · 1 new, 3 to reconvert',
+    );
+  });
+
   it('checks until the first index status arrives', () => {
     expect(libraryHealth(input({ index: null, indexChecking: true })).state).toBe('checking');
     expect(libraryHealth(input({ index: null, indexChecking: false })).state).toBe('setup');

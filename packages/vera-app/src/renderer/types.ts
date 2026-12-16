@@ -207,6 +207,8 @@ export interface LibrarySyncReport {
   pending_converts?: string[];
   held_conversion_reason?: 'paid_api' | 'large_batch' | null;
   held_convert_count?: number;
+  /** Held steps whose archives already exist and whose pipeline settings changed. */
+  held_reconvert_count?: number;
   inside_library?: boolean;
   library_root?: string | null;
 }

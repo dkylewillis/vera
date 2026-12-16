@@ -48,13 +48,61 @@ def parse_page_selection(
     return list(range(1, limit + 1)), limit < page_count
 
 
+DEFAULT_MAX_PAGE_PX = 1600
+DEFAULT_MAX_FIGURE_PX = 960
+DEFAULT_JPEG_QUALITY = 82
+_COMPACT_MIN_BYTES = 32 * 1024
+
+
+def compact_image_data_url(
+    data: bytes,
+    mime_type: str | None,
+    *,
+    max_px: int = DEFAULT_MAX_FIGURE_PX,
+    jpeg_quality: int = DEFAULT_JPEG_QUALITY,
+) -> str:
+    """Return a compact data URL for a figure preview inside the HTML report.
+
+    Small images are kept verbatim. Large raster figures are scaled to fit
+    ``max_px`` and re-encoded as JPEG so multi-sheet drawing sets do not bloat
+    the self-contained HTML into hundreds of megabytes.
+    """
+    mime = mime_type or "application/octet-stream"
+    if len(data) < _COMPACT_MIN_BYTES or not mime.startswith("image/") or mime == "image/svg+xml":
+        return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+    try:
+        import pymupdf as fitz
+
+        doc = fitz.open(stream=data, filetype=mime.split("/", 1)[1])
+        try:
+            page = doc.load_page(0)
+            longest = max(float(page.rect.width), float(page.rect.height), 1.0)
+            scale = min(1.0, max_px / longest) if max_px > 0 else 1.0
+            pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+            jpeg = pixmap.tobytes("jpeg", jpg_quality=jpeg_quality)
+        finally:
+            doc.close()
+        if len(jpeg) < len(data):
+            return f"data:image/jpeg;base64,{base64.b64encode(jpeg).decode('ascii')}"
+    except Exception:
+        pass
+    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+
+
 def rasterize_pages(
     source_bytes: bytes,
     page_numbers: list[int],
     *,
     dpi: int = 96,
+    max_px: int = DEFAULT_MAX_PAGE_PX,
+    jpeg_quality: int = DEFAULT_JPEG_QUALITY,
 ) -> dict[int, dict[str, Any]]:
-    """Render selected PDF pages to PNG data URLs.
+    """Render selected PDF pages to compact JPEG data URLs.
+
+    Large-format sheets (such as 36×24" construction plans) are scaled so their
+    longest pixel edge stays within ``max_px`` while ordinary letter/A4 pages
+    render at the requested ``dpi``. Overlay coordinates use PDF page points,
+    so scaling the raster never shifts bounding boxes.
 
     Returns a mapping of page_number -> {data_url, width, height}.
     """
@@ -66,13 +114,18 @@ def rasterize_pages(
     rendered: dict[int, dict[str, Any]] = {}
     document = fitz.open(stream=source_bytes, filetype="pdf")
     try:
+        base_scale = dpi / 72.0
         for page_number in page_numbers:
             if page_number < 1 or page_number > document.page_count:
                 continue
             page = document.load_page(page_number - 1)
-            pixmap = page.get_pixmap(dpi=dpi)
-            png = pixmap.tobytes("png")
-            data_url = f"data:image/png;base64,{base64.b64encode(png).decode('ascii')}"
+            longest_pt = max(float(page.rect.width), float(page.rect.height), 1.0)
+            scale = base_scale
+            if max_px > 0 and longest_pt * scale > max_px:
+                scale = max_px / longest_pt
+            pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+            jpeg = pixmap.tobytes("jpeg", jpg_quality=jpeg_quality)
+            data_url = f"data:image/jpeg;base64,{base64.b64encode(jpeg).decode('ascii')}"
             rendered[page_number] = {
                 "data_url": data_url,
                 "width": pixmap.width,

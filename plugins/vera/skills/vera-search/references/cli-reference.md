@@ -739,9 +739,12 @@ If the folder is unreachable, or more than 20% of archives and more than 5
 files are missing, the report sets `needs_confirmation` and nothing is
 trashed until `--confirm-deletes`. `--reconvert` rebuilds archives whose
 sources are unchanged. The report includes `held_convert_count` (`0`),
-`held_conversion_reason` (`null`), and `pending_converts` (`[]`). Desktop
-background sync can set a non-zero count when a batch is larger than 20 files
-or would call a paid API; this command does not apply that limit. Exit 1 when
+`held_reconvert_count` (`0`), `held_conversion_reason` (`null`), and
+`pending_converts` (`[]`). Desktop background sync can set a non-zero count
+when a batch is larger than 20 files or would call a paid API; this command
+does not apply that limit. `held_reconvert_count` counts held files that
+already have an archive and are waiting because pipeline settings changed.
+Holding a conversion keeps that file's row in `.vera/state.json`. Exit 1 when
 `failed` is non-zero.
 
 ### `vera library pipeline DIRECTORY`
@@ -765,10 +768,11 @@ extension. Rule options merge over the library `pipeline_options`.
 
 The command writes only `library.json`. The next `vera library sync`
 reconverts the files whose pipeline changed (`"reason": "pipeline"`).
-Saving `--pipeline-option` values records `options_token` on the rule, and
-that sync also reconverts the files the rule covers. A rule that already
-had options and was synced before fingerprints existed is left alone until
-the rule is saved again.
+Changing `--pipeline-option` values records `options_token` on the rule, and
+that sync also reconverts the files the rule covers. Saving the same parser
+and the same inputs again keeps the fingerprint the rule already has,
+including when it has none. A retired pipeline name such as `plansheet`
+matches archives and rules that now say `vision`.
 Exit 1 for an unknown pipeline, a folder outside the library or inside
 `.vera/`, `--clear` combined with `--parser`, or an unmanaged folder.
 

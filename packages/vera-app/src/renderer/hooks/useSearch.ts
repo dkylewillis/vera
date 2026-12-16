@@ -1,5 +1,6 @@
 import { useRef, type Dispatch, type SetStateAction } from 'react';
 import type { CenterView } from '../components/AppShell';
+import type { ViewerMode } from './useSourceDocument';
 import type { SidecarCall } from './useSidecarCall';
 import { figureCacheKey, hydrateFiguresFromCache, mergeFigureData, sameSearchResult } from '../lib/figures';
 import { buildSearchPayload, unwrapSearchReport } from '../lib/search';
@@ -49,7 +50,7 @@ export type SearchHost = {
   setSelected: Dispatch<SetStateAction<SearchResult | null>>;
   setCenterView: Dispatch<SetStateAction<CenterView>>;
   setCitationJumpVersion: Dispatch<SetStateAction<number>>;
-  setViewerMode: Dispatch<SetStateAction<'selection' | 'document' | 'info'>>;
+  setViewerMode: Dispatch<SetStateAction<ViewerMode>>;
   setPendingSourcePath: Dispatch<SetStateAction<string>>;
 };
 

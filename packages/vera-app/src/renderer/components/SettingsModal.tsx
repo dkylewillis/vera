@@ -136,7 +136,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 ];
 
 const NAV_GROUPS: { id: SettingsSection['group']; label: string }[] = [
-  { id: 'start', label: '' },
+  { id: 'start', label: 'General' },
   { id: 'ai', label: 'AI and search' },
   { id: 'advanced', label: 'Advanced' },
 ];
@@ -545,16 +545,17 @@ export function SettingsModal({
         <Callout tone="good" title="Search and Convert are ready.">
           <p>They run on this computer with no account or key. Set up the items below only when you need them.</p>
         </Callout>
+        <h4 className="settingsGroupLabel">Core setup</h4>
         <div className="overviewGrid">
-          <OverviewCard icon={<UserRound size={18} />} title="Account" summary={accountSummary(account)} onOpen={() => setSection('account')} />
-          <OverviewCard icon={<MessageSquareText size={18} />} title="Chat" summary={askSummary(list, activeId, activeModelLocal)} onOpen={() => setSection('providers')} />
-          <OverviewCard icon={<Sparkles size={18} />} title="Embeddings" summary={embeddingsSummary()} onOpen={() => setSection('embeddings')} />
-          <OverviewCard icon={<Bot size={18} />} title="Agent access" summary={agentSummary()} onOpen={() => setSection('agents')} />
+          <OverviewCard icon={<UserRound size={17} />} title="Account" summary={accountSummary(account)} onOpen={() => setSection('account')} />
+          <OverviewCard icon={<MessageSquareText size={17} />} title="Chat" summary={askSummary(list, activeId, activeModelLocal)} onOpen={() => setSection('providers')} />
+          <OverviewCard icon={<Sparkles size={17} />} title="Embeddings" summary={embeddingsSummary()} onOpen={() => setSection('embeddings')} />
+          <OverviewCard icon={<Bot size={17} />} title="Agent access" summary={agentSummary()} onOpen={() => setSection('agents')} />
         </div>
         <h4 className="settingsGroupLabel">Advanced</h4>
         <div className="overviewGrid">
           <OverviewCard
-            icon={<KeyRound size={18} />}
+            icon={<KeyRound size={17} />}
             title="Hugging Face"
             summary={hfTokenStored
               ? { tone: 'good', pill: 'Token saved', detail: 'Used for Hugging Face Hub downloads.' }
@@ -562,7 +563,7 @@ export function SettingsModal({
             onOpen={() => setSection('huggingface')}
           />
           <OverviewCard
-            icon={<FileSearch size={18} />}
+            icon={<FileSearch size={17} />}
             title="Layout lab"
             summary={layoutLabFolder
               ? { tone: 'good', pill: 'Folder set', detail: 'Right-click a converted document to write an HTML layout report.' }
@@ -570,7 +571,7 @@ export function SettingsModal({
             onOpen={() => setSection('layout-lab')}
           />
           <OverviewCard
-            icon={<FileText size={18} />}
+            icon={<FileText size={17} />}
             title="Diagnostics"
             summary={{ tone: 'neutral', pill: 'Help', detail: 'Open the convert log or check for updates.' }}
             onOpen={() => setSection('diagnostics')}
@@ -758,13 +759,11 @@ export function SettingsModal({
         type="button"
         className={active ? 'settingsNavButton active' : 'settingsNavButton'}
         aria-current={active ? 'page' : undefined}
+        title={entry.hint}
         onClick={() => setSection(entry.id)}
       >
-        <Icon size={16} aria-hidden="true" />
-        <span className="settingsNavText">
-          <span className="settingsNavLabel">{entry.label}</span>
-          <span className="settingsNavHint">{entry.hint}</span>
-        </span>
+        <Icon size={15} aria-hidden="true" />
+        <span className="settingsNavLabel">{entry.label}</span>
       </button>
     );
   }
