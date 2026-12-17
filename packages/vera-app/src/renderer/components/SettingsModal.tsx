@@ -26,7 +26,7 @@ import { AccountSection } from './AccountSection';
 import { AgentAccessSection } from './AgentAccessSection';
 import { PluginsSection } from './PluginsSection';
 import { ProvidersSection } from './ProviderSettings';
-import { Callout, CopyField, SecretField, SettingsCard, StatusPill, type PillTone } from './SettingsWidgets';
+import { Callout, CopyField, SecretField, SettingsCard, StatusPill, ToggleRow, type PillTone } from './SettingsWidgets';
 
 export type SettingsSectionId =
   | 'overview'
@@ -131,7 +131,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     description: 'The convert log and app updates.',
     group: 'advanced',
     icon: FileText,
-    keywords: 'diagnostics log logs troubleshoot troubleshooting convert sidecar timing updates update version help',
+    keywords: 'diagnostics log logs troubleshoot troubleshooting convert sidecar timing updates update version help prerelease preview',
   },
 ];
 
@@ -227,6 +227,7 @@ export function SettingsModal({
   hasEnvSecrets = {},
   convertLogPath = '',
   layoutLabDir = '',
+  allowPrereleaseUpdates = false,
   initialSection = 'overview',
   onPersist,
   onRefresh,
@@ -246,6 +247,7 @@ export function SettingsModal({
   hasEnvSecrets?: Record<string, boolean>;
   convertLogPath?: string;
   layoutLabDir?: string;
+  allowPrereleaseUpdates?: boolean;
   initialSection?: SettingsSectionId;
   onPersist: (next: AppSettings) => Promise<AppSettings>;
   onRefresh: () => Promise<AppSettings>;
@@ -265,6 +267,12 @@ export function SettingsModal({
   const [envSecretsStored, setEnvSecretsStored] = useState<Record<string, boolean>>(hasEnvSecrets);
   const [agentStatus, setAgentStatus] = useState<AgentServiceStatus | null>(null);
   const [layoutLabFolder, setLayoutLabFolder] = useState(layoutLabDir);
+  const [allowPrerelease, setAllowPrereleaseState] = useState(allowPrereleaseUpdates);
+  const allowPrereleaseRef = useRef(allowPrereleaseUpdates);
+  function setAllowPrerelease(next: boolean) {
+    allowPrereleaseRef.current = next;
+    setAllowPrereleaseState(next);
+  }
   const account = useProAccount();
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -283,6 +291,7 @@ export function SettingsModal({
       ingest_pipeline_configs: ingestPipelineConfigs,
       embedder_configs: embedderConfigs,
       layout_lab_dir: layoutLabFolder,
+      allow_prerelease_updates: allowPrereleaseRef.current,
     };
   }
 
@@ -374,6 +383,8 @@ export function SettingsModal({
     const nextList = saved.providers.map(withPresetModels);
     const nextActiveId = saved.active_provider_id;
     const nextActiveModel = saved.active_model || '';
+    allowPrereleaseRef.current = saved.allow_prerelease_updates === true;
+    setAllowPrereleaseState(allowPrereleaseRef.current);
     lastSavedRef.current = JSON.stringify(buildPayload(nextList, nextActiveId, nextActiveModel));
     draftRef.current = { list: nextList, activeId: nextActiveId, activeModel: nextActiveModel };
     setList(nextList);
@@ -740,6 +751,16 @@ export function SettingsModal({
           title="Updates"
           description="Installed Windows builds check GitHub Releases for new versions when VERA starts."
         >
+          <ToggleRow
+            title="Include prerelease updates"
+            description="Also offer versions published as prereleases. The next check uses this choice."
+            checked={allowPrerelease}
+            onChange={(next) => {
+              setAllowPrerelease(next);
+              const draft = draftRef.current;
+              void persist(buildPayload(draft.list, draft.activeId, draft.activeModel));
+            }}
+          />
           <div className="editorActions">
             <button type="button" className="secondaryAction compactAction" onClick={() => { void window.vera.checkForUpdates(); }}>
               Check for updates

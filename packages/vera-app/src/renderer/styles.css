@@ -5695,6 +5695,32 @@ input.viewerPageInput:focus {
   box-shadow: var(--shadow-lg);
 }
 
+.updateBackdrop {
+  z-index: 80;
+}
+
+.updateDialog {
+  width: min(440px, 94vw);
+}
+
+.updateProgressBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.updateProgress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.updateProgressStatus {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
 /* ── Settings ────────────────────────────────────────── */
 
 .settingsModal {

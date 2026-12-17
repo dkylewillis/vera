@@ -36,6 +36,7 @@ import { SlideSourceViewer } from './components/SlideSourceViewer';
 import { ModelManager } from './components/ProviderManagers';
 import { SettingsModal, type SettingsSectionId } from './components/SettingsModal';
 import { AskSetupDialog } from './components/AskSetupDialog';
+import { UpdateNotifier } from './components/UpdateDialog';
 import { PRO_PRESET_KEY } from '../shared/pro';
 import { embedderAsPipelineDescriptor } from './components/EmbedderConfigForm';
 import { mergePipelineFieldValues, optionsForPlugin } from './components/InputsForm';
@@ -200,6 +201,7 @@ function App() {
   const [reconvertNotice, setReconvertNotice] = useState<string | null>(null);
   const [reconvertBusy, setReconvertBusy] = useState(false);
   const [layoutLabDir, setLayoutLabDir] = useState('');
+  const [allowPrereleaseUpdates, setAllowPrereleaseUpdates] = useState(false);
   const [inlineLayoutReports, setInlineLayoutReports] = useState<Record<string, LayoutReportEntry>>({});
   const [inlineLayoutLoadingPath, setInlineLayoutLoadingPath] = useState<string | null>(null);
   const [inlineLayoutErrors, setInlineLayoutErrors] = useState<Record<string, string>>({});
@@ -2096,6 +2098,7 @@ function App() {
     setHasHfToken(Boolean(saved.has_hf_token));
     setHasEnvSecrets(saved.has_env_secrets || {});
     setLayoutLabDir(saved.layout_lab_dir || '');
+    setAllowPrereleaseUpdates(saved.allow_prerelease_updates === true);
     return saved;
   }
 
@@ -2112,6 +2115,7 @@ function App() {
     setHasHfToken(Boolean(saved.has_hf_token));
     setHasEnvSecrets(saved.has_env_secrets || {});
     setLayoutLabDir(saved.layout_lab_dir || '');
+    setAllowPrereleaseUpdates(saved.allow_prerelease_updates === true);
     return saved;
   }
 
@@ -2126,6 +2130,7 @@ function App() {
       ingest_pipeline_configs: ingestPipelineConfigs,
       embedder_configs: embedderConfigs,
       layout_lab_dir: layoutLabDir,
+      allow_prerelease_updates: allowPrereleaseUpdates,
       ...overrides,
     };
   }
@@ -2399,6 +2404,7 @@ function App() {
       setHasHfToken(Boolean(saved.has_hf_token));
       setHasEnvSecrets(saved.has_env_secrets || {});
       setLayoutLabDir(saved.layout_lab_dir || '');
+      setAllowPrereleaseUpdates(saved.allow_prerelease_updates === true);
     },
     setEmbeddingProviders,
     setEmbeddingDescriptors,
@@ -3289,6 +3295,7 @@ function App() {
           hasEnvSecrets={hasEnvSecrets}
           convertLogPath={convertLogPath}
           layoutLabDir={layoutLabDir}
+          allowPrereleaseUpdates={allowPrereleaseUpdates}
           initialSection={settingsSection}
           onPersist={persistSettings}
           onRefresh={refreshSettings}
@@ -3296,6 +3303,7 @@ function App() {
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}
+      <UpdateNotifier />
       {askSetupOpen ? (
         <AskSetupDialog
           onUseVeraPro={() => { setAskSetupOpen(false); setSettingsSection('account'); setSettingsOpen(true); }}

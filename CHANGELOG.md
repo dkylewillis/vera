@@ -10,6 +10,7 @@ reconvert files created with 0.2 tooling in order to search or inspect them.
 
 ### Added
 
+- **Settings → Diagnostics → Include prerelease updates** lets installed Windows builds offer prerelease versions on the next check. Update checks show download progress, then ask you to restart when the download finishes.
 - The desktop library panel summarizes documents, pages, and index coverage, and labels pipeline settings under **Ingestion pipeline inputs**.
 
 ### Fixed

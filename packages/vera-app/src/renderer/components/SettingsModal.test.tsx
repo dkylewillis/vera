@@ -127,6 +127,8 @@ describe('SettingsModal', () => {
     expect(html).toContain('Show convert log in folder');
     expect(html).toContain('app:dev');
     expect(html).toContain('Check for updates');
+    expect(html).toContain('Include prerelease updates');
+    expect(html).toContain('Also offer versions published as prereleases.');
     expect(html).not.toContain('Paste OpenAI key');
   });
 

@@ -77,7 +77,14 @@ import { RelayClient } from './relay-client.js';
 import { RelayControl } from './relay-control.js';
 import type { RelayCloudStatus } from '../src/shared/contracts.js';
 import { parseSidecarJsonLine } from './sidecar-json.js';
-import { checkForUpdatesManually, configureAutoUpdate } from './updates.js';
+import {
+  checkForUpdatesManually,
+  configureAutoUpdate,
+  currentUpdateEvent,
+  installDownloadedUpdate,
+  setAllowPrereleaseUpdates,
+  setUpdatePublisher,
+} from './updates.js';
 import {
   configureSidecarLogFile,
   ensureSidecarLogFile,
@@ -183,6 +190,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   embedder_configs: {},
   agent_service: { enabled: false, library_roots: [], port: DEFAULT_AGENT_SERVICE_PORT, cloud_enabled: false },
   layout_lab_dir: '',
+  allow_prerelease_updates: false,
 };
 
 function isJsonPrimitive(value: unknown): value is string | number | boolean | null {
@@ -1058,6 +1066,7 @@ function readSettings(): AppSettings {
       embedder_configs: normalizePipelineConfigs(raw.embedder_configs),
       agent_service: normalizeAgentServiceSettings(raw.agent_service),
       layout_lab_dir: typeof raw.layout_lab_dir === 'string' ? raw.layout_lab_dir.trim() : '',
+      allow_prerelease_updates: raw.allow_prerelease_updates === true,
     };
     return withRuntime(migrateVisionPipeline(merged));
   } catch {
@@ -1069,10 +1078,12 @@ function writeSettings(settings: AppSettings): AppSettings {
   mkdirSync(app.getPath('userData'), { recursive: true });
   let previousAgent: AgentServiceSettings = { enabled: false, library_roots: [], port: DEFAULT_AGENT_SERVICE_PORT };
   let previousLayoutLabDir = '';
+  let previousAllowPrerelease = false;
   try {
     const raw = JSON.parse(readFileSync(settingsPath(), 'utf8')) as Partial<AppSettings>;
     previousAgent = normalizeAgentServiceSettings(raw.agent_service);
     previousLayoutLabDir = typeof raw.layout_lab_dir === 'string' ? raw.layout_lab_dir.trim() : '';
+    previousAllowPrerelease = raw.allow_prerelease_updates === true;
   } catch {
     /* first write */
   }
@@ -1082,6 +1093,9 @@ function writeSettings(settings: AppSettings): AppSettings {
   const layoutLabDir = settings.layout_lab_dir === undefined
     ? previousLayoutLabDir
     : settings.layout_lab_dir.trim();
+  const allowPrereleaseUpdates = settings.allow_prerelease_updates === undefined
+    ? previousAllowPrerelease
+    : settings.allow_prerelease_updates === true;
   let sanitized: AppSettings = {
     providers: (settings.providers || [])
       .map(normalizeProvider)
@@ -1095,7 +1109,9 @@ function writeSettings(settings: AppSettings): AppSettings {
     embedder_configs: normalizePipelineConfigs(settings.embedder_configs),
     agent_service: incomingAgent,
     layout_lab_dir: layoutLabDir,
+    allow_prerelease_updates: allowPrereleaseUpdates,
   };
+  setAllowPrereleaseUpdates(allowPrereleaseUpdates);
   // Settings autosave can race Pro sign-in and drop vera_pro while the key remains.
   sanitized = migrateVisionPipeline(sanitized);
   if (hasProKey()) sanitized = ensureProProviderPresent(sanitized);
@@ -2212,6 +2228,12 @@ if (singleInstanceLock) app.whenReady().then(() => {
   } else {
     app.setAsDefaultProtocolClient('vera');
   }
+  setUpdatePublisher((event) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send(IPC_CHANNELS.updateEvent, event);
+    }
+  });
+  setAllowPrereleaseUpdates(readSettings().allow_prerelease_updates === true);
   configureAutoUpdate();
   powerMonitor.on('suspend', () => {
     relayClient.suspend();
@@ -2432,6 +2454,10 @@ if (singleInstanceLock) app.whenReady().then(() => {
   });
   ipcMain.handle(IPC_CHANNELS.checkForUpdates, async () => {
     await checkForUpdatesManually();
+  });
+  ipcMain.handle(IPC_CHANNELS.getUpdateStatus, () => currentUpdateEvent());
+  ipcMain.handle(IPC_CHANNELS.installUpdate, () => {
+    installDownloadedUpdate();
   });
   ipcMain.handle(IPC_CHANNELS.saveApiKey, async (_event, providerId: string, apiKey: string) => saveApiKey(providerId, apiKey));
   ipcMain.handle(IPC_CHANNELS.clearApiKey, async (_event, providerId: string) => clearApiKey(providerId));

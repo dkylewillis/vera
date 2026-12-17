@@ -11,8 +11,9 @@ Download the `VERA.Setup.<version>.exe` installer from the
 [latest GitHub Release](https://github.com/dkylewillis/vera/releases), run it,
 and then open VERA from the Start menu. Installed builds check that release
 for updates at startup. The check reads `latest.yml` published with the
-installer. **Help > Check for updates** checks again. A download installs the
-next time you restart VERA.
+installer. **Help > Check for updates** checks again and shows download progress.
+**Settings → Diagnostics → Include prerelease updates** also offers prereleases.
+A finished download asks you to restart VERA to install it.
 
 The installer registers `.vera` archives and the `vera://` link used by VERA
 Pro sign-in. After choosing VERA as
@@ -160,7 +161,7 @@ the base URL, temperature, **Context tokens**, and **Remove provider**.
 online search models. **Agent access** shares libraries with other AI apps.
 **Hugging Face** holds an optional download token that most people can skip.
 **Layout lab** chooses the folder where **Layout report** saves HTML.
-**Diagnostics** opens the convert log and checks for updates.
+**Diagnostics** opens the convert log, checks for updates, and can include prerelease updates.
 
 ## VERA Pro
 

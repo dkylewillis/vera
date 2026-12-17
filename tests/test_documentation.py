@@ -1241,6 +1241,8 @@ def test_desktop_settings_layout_is_documented():
         "**Advanced options**",
         "**Add a custom endpoint**",
         "checks for updates",
+        "Include prerelease updates",
+        "download progress",
     ):
         assert phrase in desktop, phrase
     assert "LLM Providers" not in desktop

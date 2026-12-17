@@ -6,6 +6,7 @@ import type {
   CredentialResult,
   Session,
   StreamEvent,
+  UpdateEvent,
 } from '../shared/contracts';
 import type { HelpLinkId } from '../shared/help-links';
 import type { ProAccount, ProActionResult } from '../shared/pro';
@@ -40,6 +41,7 @@ export type {
   SkippedSemanticModelGroup,
   SessionTurn,
   StreamEvent,
+  UpdateEvent,
   TraceMessage,
   TraceToolCall,
 } from '../shared/contracts';
@@ -108,6 +110,9 @@ export interface VeraApi {
   proOpenPage(page: 'pricing' | 'account'): Promise<ProActionResult>;
   openHelpLink(id: HelpLinkId): Promise<boolean>;
   checkForUpdates(): Promise<void>;
+  getUpdateStatus(): Promise<UpdateEvent | null>;
+  installUpdate(): Promise<void>;
+  onUpdateEvent(callback: (event: UpdateEvent) => void): () => void;
   onProAccountChanged(callback: (account: ProAccount) => void): () => void;
   getSessions(): Promise<Session[]>;
   saveSession(session: Session): Promise<Session[]>;

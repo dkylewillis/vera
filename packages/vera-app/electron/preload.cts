@@ -1,4 +1,4 @@
-import type { AppSettings, Session, StreamEvent } from '../src/shared/contracts.js';
+import type { AppSettings, Session, StreamEvent, UpdateEvent } from '../src/shared/contracts.js';
 import type { ProAccount } from '../src/shared/pro.js';
 import type { FolderPickPurpose, IPC_CHANNELS as IpcChannels } from '../src/shared/protocol.js';
 
@@ -33,6 +33,9 @@ const IPC_CHANNELS: typeof IpcChannels = {
   proOpenPage: 'vera:proOpenPage',
   openHelpLink: 'vera:openHelpLink',
   checkForUpdates: 'vera:checkForUpdates',
+  getUpdateStatus: 'vera:getUpdateStatus',
+  installUpdate: 'vera:installUpdate',
+  updateEvent: 'vera:updateEvent',
   proAccountChanged: 'vera:proAccountChanged',
   getSessions: 'vera:getSessions',
   saveSession: 'vera:saveSession',
@@ -110,6 +113,13 @@ contextBridge.exposeInMainWorld('vera', {
   proOpenPage: (page: 'pricing' | 'account') => ipcRenderer.invoke(IPC_CHANNELS.proOpenPage, page),
   openHelpLink: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.openHelpLink, id),
   checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.checkForUpdates),
+  getUpdateStatus: () => ipcRenderer.invoke(IPC_CHANNELS.getUpdateStatus),
+  installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.installUpdate),
+  onUpdateEvent: (callback: (event: UpdateEvent) => void) => {
+    const listener = (_event: unknown, event: UpdateEvent) => callback(event);
+    ipcRenderer.on(IPC_CHANNELS.updateEvent, listener);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.updateEvent, listener);
+  },
   onProAccountChanged: (callback: (account: ProAccount) => void) => {
     const listener = (_event: unknown, account: ProAccount) => callback(account);
     ipcRenderer.on(IPC_CHANNELS.proAccountChanged, listener);

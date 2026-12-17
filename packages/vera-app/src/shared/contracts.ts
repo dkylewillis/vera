@@ -328,7 +328,29 @@ export interface AppSettings {
   agent_service?: AgentServiceSettings;
   /** Folder where right-click Layout report writes vera-lab HTML. Empty when unset. */
   layout_lab_dir?: string;
+  /**
+   * When true, update checks offer GitHub prereleases. Absent or false stays on
+   * stable releases.
+   */
+  allow_prerelease_updates?: boolean;
 }
+
+/** Progress and completion for an in-app installer download. */
+export type UpdateEvent =
+  | { type: 'checking' }
+  | { type: 'unavailable'; message: string; detail?: string }
+  | { type: 'not-available'; version: string }
+  | { type: 'available'; version: string }
+  | {
+    type: 'progress';
+    version: string;
+    percent: number;
+    bytesPerSecond: number;
+    transferred: number;
+    total: number;
+  }
+  | { type: 'downloaded'; version: string }
+  | { type: 'error'; message: string };
 
 export interface AgentServiceSettings {
   enabled?: boolean;

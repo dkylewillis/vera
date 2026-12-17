@@ -56,7 +56,8 @@ Download `VERA.Setup.<version>.exe` from the
    Face** (or set `HF_TOKEN`) for Hub model downloads used by some converters
    and embedders. **File > Open convert log...** (or Convert **Advanced → Open convert log** /
    **Settings → Diagnostics**) opens `userData/logs/sidecar.log` for timed
-   convert steps.
+   convert steps. **Include prerelease updates** there offers prerelease builds,
+   and a check shows download progress.
 6. Optional: **File > Settings → Agent access** shares library folders with
    local agents through one loopback MCP service (`mcp-service` / `mcp-connect`).
    Adding the first folder turns access on. **Where does your AI run?** opens
