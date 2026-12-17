@@ -1,4 +1,4 @@
-name: Packaged sidecar release gate
+name: Build and publish Vera
 
 on:
   workflow_dispatch:
@@ -27,6 +27,67 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: packages/vera-app/package-lock.json
+
+      - name: Resolve prerelease version
+        id: release_version
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pkgPath = "packages/vera-app/package.json"
+          $pkg = Get-Content $pkgPath -Raw | ConvertFrom-Json
+          $baseVersion = [string]$pkg.version
+          if ($baseVersion -notmatch '^(\d+)\.(\d+)\.(\d+)') {
+            throw "Unsupported package.json version: $baseVersion"
+          }
+          $major = [int]$Matches[1]
+          $minor = [int]$Matches[2]
+          $maxPatch = [int]$Matches[3]
+
+          $pattern = "^v$major\.$minor\.(\d+)$"
+          $candidates = @()
+
+          $remoteTags = @(git ls-remote --tags origin "refs/tags/v$major.$minor.*")
+          if ($LASTEXITCODE -ne 0) { throw "could not list remote tags" }
+          foreach ($line in $remoteTags) {
+            if ($line -match '\trefs/tags/(.+)$') {
+              $refName = $Matches[1]
+              if ($refName -notlike '*^{}') {
+                $candidates += $refName
+              }
+            }
+          }
+
+          $releaseTags = @(gh release list --repo "${{ github.repository }}" --limit 1000 --json tagName --jq ".[].tagName") | Where-Object { $_ }
+          if ($LASTEXITCODE -ne 0) { throw "could not list GitHub releases" }
+          $candidates += $releaseTags
+
+          foreach ($candidate in $candidates) {
+            if ($candidate -match $pattern) {
+              $patch = [int]$Matches[1]
+              if ($patch -gt $maxPatch) { $maxPatch = $patch }
+            }
+          }
+
+          $nextVersion = "$major.$minor.$($maxPatch + 1)"
+          $nextTag = "v$nextVersion"
+
+          $env:VERA_PKG_PATH = $pkgPath
+          $env:VERA_NEXT_VERSION = $nextVersion
+          @'
+          const fs = require("fs");
+          const p = process.env.VERA_PKG_PATH;
+          const pkg = JSON.parse(fs.readFileSync(p, "utf8"));
+          pkg.version = process.env.VERA_NEXT_VERSION;
+          fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + "\n");
+          '@ | node
+          if ($LASTEXITCODE -ne 0) { throw "could not update $pkgPath version to $nextVersion" }
+
+          Write-Output "Resolved manual prerelease version $nextVersion (tag $nextTag)"
+          "version=$nextVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "tag=$nextTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Sync sidecar build environment
         run: uv sync --extra app --extra sidecar --extra onnx
@@ -72,7 +133,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # electron-builder skips a GitHub Release published more than two
           # hours earlier unless this is set, and the skip is only a warning.
-          EP_GH_IGNORE_TIME: ${{ github.ref_type == 'tag' && 'true' || 'false' }}
+          EP_GH_IGNORE_TIME: ${{ github.event_name == 'push' && github.ref_type == 'tag' && 'true' || 'false' }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
@@ -80,7 +141,7 @@ jobs:
           AZURE_SIGN_PROFILE: ${{ secrets.AZURE_SIGN_PROFILE }}
           AZURE_SIGN_ACCOUNT: ${{ secrets.AZURE_SIGN_ACCOUNT }}
           AZURE_SIGN_PUBLISHER: ${{ secrets.AZURE_SIGN_PUBLISHER }}
-        run: npx electron-builder --win nsis --config electron-builder.config.cjs --publish ${{ github.ref_type == 'tag' && 'always' || 'never' }}
+        run: npx electron-builder --win nsis --config electron-builder.config.cjs --publish ${{ github.event_name == 'push' && github.ref_type == 'tag' && 'always' || 'never' }}
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
@@ -95,17 +156,21 @@ jobs:
       # electron-updater reads latest.yml from the published release. The
       # builder's default release type is draft, and an existing published
       # release is then skipped without failing the job. Upload whatever is
-      # still missing and leave the release published.
+      # still missing and leave the release published. Manual workflow_dispatch
+      # runs publish an auto-incremented prerelease so stable users are not
+      # affected.
       - name: Publish installer update files
-        if: github.ref_type == 'tag'
+        if: (github.event_name == 'push' && github.ref_type == 'tag') || github.event_name == 'workflow_dispatch'
         working-directory: packages/vera-app
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $tag = "${{ github.ref_name }}"
+          $isPrerelease = "${{ github.event_name }}" -eq "workflow_dispatch"
+          $tag = if ($isPrerelease) { "${{ steps.release_version.outputs.tag }}" } else { "${{ github.ref_name }}" }
           $repo = "${{ github.repository }}"
+          $target = "${{ github.sha }}"
           $latest = Get-Item "release/latest.yml"
           $blockmap = @(Get-ChildItem "release/*.exe.blockmap")
           $installer = @(Get-ChildItem "release/VERA.Setup.*.exe" | Where-Object { $_.Extension -eq ".exe" })
@@ -115,7 +180,11 @@ jobs:
 
           $view = gh release view $tag --repo $repo --json isDraft,assets 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --repo $repo --title "VERA $tag" --latest @($required | ForEach-Object { $_.FullName })
+            if ($isPrerelease) {
+              gh release create $tag --repo $repo --target $target --title "VERA $tag" --prerelease --notes "Manual prerelease build from $target." @($required | ForEach-Object { $_.FullName })
+            } else {
+              gh release create $tag --repo $repo --title "VERA $tag" --latest @($required | ForEach-Object { $_.FullName })
+            }
             if ($LASTEXITCODE -ne 0) { throw "could not create GitHub release $tag" }
           } else {
             $release = $view | ConvertFrom-Json
@@ -127,7 +196,11 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "could not upload update files to $tag" }
             }
             if ($release.isDraft) {
-              gh release edit $tag --repo $repo --draft=false --latest
+              if ($isPrerelease) {
+                gh release edit $tag --repo $repo --draft=false --prerelease
+              } else {
+                gh release edit $tag --repo $repo --draft=false --latest
+              }
               if ($LASTEXITCODE -ne 0) { throw "could not publish GitHub release $tag" }
             }
           }
