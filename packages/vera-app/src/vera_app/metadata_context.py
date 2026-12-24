@@ -1,6 +1,6 @@
-"""Readable per-file metadata maps for the chat system message.
+"""Readable per-file user manifests for the chat system message.
 
-Each call reads ``archive_metadata["metadata_map"]`` from the persisted archive
+Each call reads ``archive_metadata["user_manifest"]`` from the persisted archive
 (or the collection index copy of that header). Nothing is cached in memory, so a
 retried answer re-resolves the map. Archives written before the map existed are
 backfilled once when a manifest can supply field cards, and skipped otherwise.
@@ -28,7 +28,7 @@ _HEADER_KEYS = (
 )
 
 
-def metadata_map_block(request: Request) -> str:
+def user_manifest_block(request: Request) -> str:
     """Return the system-message block for the archives in this answer's scope."""
     if not _has_scope(request):
         return ""
@@ -101,19 +101,25 @@ def _corpus_headers(corpus: VeraCorpus) -> list[tuple[str, dict[str, Any]]]:
 
 def _ensure_map(path: str | Path, metadata: dict[str, Any]) -> dict[str, Any]:
     """Re-read after a one-time backfill when this archive has no stored map."""
-    stored = metadata.get("metadata_map")
+    try:
+        from vera_ingest.user_manifest import map_fields
+    except ImportError:
+        map_fields = None
+    if map_fields is not None and map_fields(metadata):
+        return metadata
+    stored = metadata.get("user_manifest")
     if isinstance(stored, dict) and stored.get("fields"):
         return metadata
     archive = Path(path)
     if not archive.is_file():
         return metadata
     try:
-        from vera_ingest.metadata_map import backfill_metadata_map, map_fields
+        from vera_ingest.user_manifest import backfill_user_manifest, map_fields
     except ImportError:
         return metadata
     if map_fields(metadata):
         return metadata
-    if not backfill_metadata_map(archive):
+    if not backfill_user_manifest(archive):
         return metadata
     document = VeraDocument.open(archive)
     try:
@@ -128,7 +134,7 @@ def _label(path: str | Path) -> str:
 
 def _render(request: Request, headers: list[tuple[str, dict[str, Any]]]) -> str:
     library = _library_name(request, headers)
-    lines = ["Metadata map for the open scope."]
+    lines = ["User manifest for the open scope."]
     if library:
         lines.append(f"Library: {library}")
     shown = headers[:_DOCUMENT_CAP]
@@ -197,13 +203,17 @@ def _frozen_fields(fields: list[dict[str, Any]]) -> str:
 
 
 def _fields(metadata: dict[str, Any]) -> list[dict[str, Any]]:
-    stored = metadata.get("metadata_map")
-    if not isinstance(stored, dict):
-        return []
-    fields = stored.get("fields")
-    if not isinstance(fields, list):
-        return []
-    return [item for item in fields if isinstance(item, dict) and item.get("name")]
+    try:
+        from vera_ingest.user_manifest import map_fields
+    except ImportError:
+        stored = metadata.get("user_manifest")
+        if not isinstance(stored, dict):
+            return []
+        fields = stored.get("fields")
+        if not isinstance(fields, list):
+            return []
+        return [item for item in fields if isinstance(item, dict) and item.get("name")]
+    return map_fields(metadata)
 
 
 def _library_name(request: Request, headers: list[tuple[str, dict[str, Any]]]) -> str:

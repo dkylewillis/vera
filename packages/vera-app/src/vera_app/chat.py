@@ -43,7 +43,7 @@ from vera_app.llm import (
     list_models,
 )
 from vera_app.markdown_drafts import current_draft_block
-from vera_app.metadata_context import metadata_map_block
+from vera_app.metadata_context import user_manifest_block
 from vera_app.modes import Mode, load_modes, resolve_mode
 from vera_app.search import search
 from vera_app.types import Request, WriteEvent
@@ -1211,7 +1211,7 @@ def answer(
     if note:
         instructions += f"\n\n{note}"
     # Re-read each archive header here so a retried answer does not reuse an in-memory map.
-    metadata_note = metadata_map_block(request)
+    metadata_note = user_manifest_block(request)
     if metadata_note:
         instructions += f"\n\n{metadata_note}"
     attachment_preamble, _delivery = build_attachment_prompt(request, registry)

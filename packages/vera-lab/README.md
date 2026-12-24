@@ -38,10 +38,19 @@ of `viewer_blocks` and markdown in chunk text, not its own SQLite table),
 then Metadata, Schema, Issues, and Compare when more than one parser ran.
 Pages open full width. Blocks, chunks, figures, and tables keep the page
 viewer beside a list, and each row can jump to its box on the page. Metadata,
-schema, issues, and parser comparison use the full width. Each view names
+schema, issues, and parser comparison use the full width. Schema and Metadata
+share four sections — Document, Extraction, Embedding, and a collapsed
+Storage section. Embedding shows which fields were embedded into vectors and
+which stay filter-only. Schema lists field names, types, and relationships
+(including `viewer_pages`, `viewer_blocks`, and named `vera_metadata` header
+fields) under Storage; Metadata fills the same sections with stored values,
+record counts, pipeline key summaries, and lab stats. Each view names
 the SQLite table behind it and can jump to that table on the schema map.
-Clicking a box on the page opens that chunk's `metadata_json` and the linked
-`viewer_blocks` row without leaving the current icon. Default keys are blue
+Extraction lists stored locators as fields with optional page, bounding box,
+and page size instead of a separate regions bucket. Clicking a box on the page
+opens that chunk's `metadata_json` and the linked `viewer_blocks` row without
+leaving the current icon. The archive still stores those locators on chunk
+`regions`. Default keys are blue
 and keys added by the ingest pipeline are amber. The sheet boxes follow
 `block_type`: paragraph, heading, table, caption, image, or other.
 

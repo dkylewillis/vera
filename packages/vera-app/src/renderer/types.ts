@@ -274,15 +274,28 @@ export interface LibraryIndexBuildReport {
   moved: number;
 }
 
-export interface MetadataMapField {
+export interface FieldLocation {
+  block_id?: string;
+  kind?: string;
+  page_number?: number;
+  bbox?: number[];
+  page_width?: number;
+  page_height?: number;
+}
+
+export interface UserManifestField {
   name: string;
   kind?: string;
   type?: string;
   scope?: string;
   embed?: boolean;
+  /** Manifest asked to embed this field, but the stored vectors were not rebuilt. */
+  declared_embed?: boolean;
   hint?: string;
   title?: string;
   values?: string[];
+  /** Optional page and box. Present when this field carries a stored locator. */
+  location?: FieldLocation;
 }
 
 export interface InspectResult {
@@ -326,8 +339,14 @@ export interface InspectResult {
   ocr_pages?: string;
   ingest_warnings?: string[];
   ingest_notes?: string[];
-  /** Field cards stored on this archive as ``archive_metadata.metadata_map``. */
-  metadata_map?: { fields?: MetadataMapField[] };
+  /** Field cards stored on this archive as ``archive_metadata.user_manifest``. */
+  user_manifest?: {
+    fields?: UserManifestField[];
+    /** False when the map was backfilled onto vectors that were not rebuilt. */
+    embed_verified?: boolean;
+    /** True when the map was written onto an archive that predates it. */
+    backfilled?: boolean;
+  };
   directory?: string;
   file_count?: number;
   discovered_file_count?: number;

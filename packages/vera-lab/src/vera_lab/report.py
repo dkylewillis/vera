@@ -181,6 +181,10 @@ def _render_html(payload: dict[str, Any]) -> str:
       <div id="full-header"></div>
       <div class="full-body">
         <div data-full="metadata">
+          <div class="schema-tools">
+            <button type="button" id="metadata-expand">Expand all</button>
+            <button type="button" id="metadata-collapse">Collapse all</button>
+          </div>
           <div id="archive"></div>
           <p id="counts" class="counts"></p>
           <div id="metadata-stats"></div>

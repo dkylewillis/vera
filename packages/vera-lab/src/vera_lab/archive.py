@@ -61,7 +61,9 @@ def load_archive_document(archive_path: str | Path) -> LabDocument:
         block_ids_by_chunk = _block_ids_from_regions_and_attachments(document)
         chunks: list[LabChunk] = []
         stored_metadata: list[dict[str, Any]] = []
+        chunk_attachment_count = 0
         for record in document.get():
+            chunk_attachment_count += len(record.attachments)
             metadata = thaw_json(record.metadata)
             stored_metadata.append(metadata)
             regions_raw = get_chunk_regions(document, record.id)
@@ -136,6 +138,16 @@ def load_archive_document(archive_path: str | Path) -> LabDocument:
                 header=document.format_metadata(),
                 archive_metadata=dict(archive_meta),
                 chunk_metadata=stored_metadata,
+                counts={
+                    "pages": len(pages),
+                    "blocks": len(blocks),
+                    "chunks": len(chunks),
+                    "figures": len(lab_figures),
+                    "attachments": int(archive_info.get("attachments") or 0),
+                    "embeddings": len(chunks),
+                    "chunk_attachments": chunk_attachment_count,
+                    "chunks_fts": len(chunks),
+                },
             ),
         )
     finally:

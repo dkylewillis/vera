@@ -1,7 +1,7 @@
 import { SIDECAR_ACTIONS } from '../../shared/protocol';
-import { CheckCircle2, ChevronRight, Download, Info, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Download, Filter, Info, Search, ShieldCheck } from 'lucide-react';
 import type { SidecarCall } from '../lib/sidecarCall';
-import { formatChunkingStrategy, formatOcrSummary, metadataMapFields } from '../lib/documentInfo';
+import { formatChunkingStrategy, formatOcrSummary, userManifestFields } from '../lib/documentInfo';
 import { formatBytes, formatTimestamp } from '../lib/formatting';
 import type {
   ExportResult,
@@ -55,7 +55,10 @@ export function DocumentInfoPanel({
 }) {
   const ingestWarnings = ingestLines(viewerInspect?.ingest_warnings);
   const ingestNotes = ingestLines(viewerInspect?.ingest_notes);
-  const metadataFields = metadataMapFields(viewerInspect?.metadata_map);
+  const metadataFields = userManifestFields(
+    viewerInspect?.user_manifest
+      ?? (viewerInspect as { metadata_map?: unknown } | null | undefined)?.metadata_map,
+  );
 
   async function handleValidate() {
     const result = await call<ValidateResult>({ action: SIDECAR_ACTIONS.validate, path: viewerInfoPath }, 'Validating');
@@ -198,44 +201,63 @@ export function DocumentInfoPanel({
             </dl>
           )}
           {!viewerInfoIsCorpus && metadataFields.length ? (
-            <section className="infoSection metadataMap">
-              <h3>Metadata map</h3>
-              {metadataMapGroups(metadataFields).map((group) => (
-                <details className="metadataMapGroup" key={group.scope} open>
-                  <summary className="metadataMapHead">
-                    <span className="metadataMapTitle">
+            <section className="infoSection userManifest">
+              <h3>User manifest</h3>
+              {userManifestGroups(metadataFields).map((group) => (
+                <details className="userManifestGroup" key={group.scope} open>
+                  <summary className="userManifestHead">
+                    <span className="userManifestTitle">
                       <ChevronRight size={14} />
                       {group.title}
                     </span>
-                    <span className="metadataMapCount">{group.fields.length}</span>
+                    <span className="userManifestCount">{group.fields.length}</span>
                   </summary>
-                  <div className="metadataMapList">
+                  <div className="userManifestList">
                     {group.fields.map((field) => (
-                      <details className="metadataMapCard" key={field.name} open>
-                        <summary className="metadataMapCardHead">
+                      <details className="userManifestCard" key={field.name} open>
+                        <summary className="userManifestCardHead">
                           <ChevronRight size={14} />
                           <strong>{field.title || field.name}</strong>
-                          {field.kind ? <span className="metadataMapCardMeta">{field.kind}</span> : null}
-                          <span className="metadataMapCardMeta">{field.embed ? 'Embedded' : 'Not embedded'}</span>
+                          {field.kind ? <span className="userManifestCardMeta">{field.kind}</span> : null}
+                          <span
+                            className={`userManifestEmbedBadge ${field.embed ? 'userManifestEmbedBadge--embedded' : 'userManifestEmbedBadge--notEmbedded'}`}
+                            data-embedded={field.embed ? 'true' : 'false'}
+                            title={embedBadgeTitle(field)}
+                          >
+                            {field.embed ? <Search size={11} aria-hidden="true" /> : <Filter size={11} aria-hidden="true" />}
+                            <span>{field.embed ? 'Embedded' : 'Not embedded'}</span>
+                          </span>
                         </summary>
-                        <div className="metadataMapCardBody">
-                          <div className="metadataMapField">
-                            <span className="metadataMapLabel">Scope</span>
-                            <span className="metadataMapValue">{field.scope}</span>
+                        <div className="userManifestCardBody">
+                          <div className="userManifestField">
+                            <span className="userManifestLabel">Scope</span>
+                            <span className="userManifestValue">{field.scope}</span>
                           </div>
-                          <div className="metadataMapField">
-                            <span className="metadataMapLabel">Kind</span>
-                            <span className="metadataMapValue">{field.kind}</span>
+                          <div className="userManifestField">
+                            <span className="userManifestLabel">Kind</span>
+                            <span className="userManifestValue">{field.kind}</span>
                           </div>
-                          <div className="metadataMapField">
-                            <span className="metadataMapLabel">Embedded</span>
-                            <span className="metadataMapValue">{field.embed ? 'Embedded' : 'Not embedded'}</span>
+                          <div className="userManifestField">
+                            <span className="userManifestLabel">Vectors</span>
+                            <span className="userManifestValue">
+                              <span
+                                className={`userManifestEmbedBadge ${field.embed ? 'userManifestEmbedBadge--embedded' : 'userManifestEmbedBadge--notEmbedded'}`}
+                                data-embedded={field.embed ? 'true' : 'false'}
+                                title={embedBadgeTitle(field)}
+                              >
+                                {field.embed ? <Search size={11} aria-hidden="true" /> : <Filter size={11} aria-hidden="true" />}
+                                <span>{field.embed ? 'Embedded' : 'Not embedded'}</span>
+                              </span>
+                            </span>
                           </div>
-                          {field.title && field.title !== field.name ? <span className="metadataMapHint">{field.name}</span> : null}
-                          {field.hint ? <p className="metadataMapHint">{field.hint}</p> : null}
+                          {field.title && field.title !== field.name ? <span className="userManifestHint">{field.name}</span> : null}
+                          {field.hint ? <p className="userManifestHint">{field.hint}</p> : null}
+                          {locationLabel(field.location) ? (
+                            <p className="userManifestHint">{locationLabel(field.location)}</p>
+                          ) : null}
                           {field.values?.length ? (
-                            <div className="metadataMapField">
-                              <span className="metadataMapLabel">Values</span>
+                            <div className="userManifestField">
+                              <span className="userManifestLabel">Values</span>
                               <ul>
                                 {field.values.map((value) => <li key={value}>{value}</li>)}
                               </ul>
@@ -288,10 +310,31 @@ export function DocumentInfoPanel({
 const SCOPE_GROUPS = [
   { scope: 'document', title: 'Document' },
   { scope: 'sheet', title: 'Sheet' },
-  { scope: 'region', title: 'Regions' },
+  { scope: 'region', title: 'Fields' },
 ] as const;
 
-function metadataMapGroups(fields: ReturnType<typeof metadataMapFields>) {
+function locationLabel(location?: { page_number?: number; bbox?: number[]; page_width?: number; page_height?: number; block_id?: string }): string {
+  if (!location) return '';
+  const parts = [
+    location.page_number != null ? `p. ${location.page_number}` : '',
+    location.bbox?.length ? `bbox ${location.bbox.join(', ')}` : '',
+    location.page_width != null && location.page_height != null
+      ? `${location.page_width} × ${location.page_height}`
+      : '',
+    location.block_id || '',
+  ].filter(Boolean);
+  return parts.join(' · ');
+}
+
+function embedBadgeTitle(field: { embed?: boolean; declared_embed?: boolean }): string {
+  if (field.embed) return 'Embedded into vectors for semantic search';
+  if (field.declared_embed) {
+    return 'The extraction manifest asks to embed this field on reconvert. The vectors in this archive were built without it.';
+  }
+  return 'Stored as filterable metadata only (not embedded into vectors)';
+}
+
+function userManifestGroups(fields: ReturnType<typeof userManifestFields>) {
   const byScope = new Map<string, typeof fields>();
   for (const field of fields) {
     const scope = field.scope || 'document';

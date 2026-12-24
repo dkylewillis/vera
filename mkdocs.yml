@@ -131,6 +131,8 @@ nav:
   - vera-ingest:
       - Overview and concepts: packages/vera-ingest.md
       - Guides:
+          - Pipeline: pipeline.md
+          - Metadata origins: metadata-origins.md
           - Convert documents: conversion.md
           - Creating a pipeline plugin: creating-an-ingest-pipeline.md
           - Additional source formats: multi-format-ingest.md

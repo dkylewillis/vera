@@ -206,5 +206,11 @@ class IngestResult:
     # Scalar facts the pipeline wants on the archive header (set-level filters).
     archive_metadata: dict[str, Any] = field(default_factory=dict)
     # Per-file field cards (name, kind, scope, embed, hint). Stored as
-    # archive_metadata["metadata_map"] because archive_metadata itself is scalar-only.
-    metadata_map: dict[str, Any] | None = None
+    # archive_metadata["user_manifest"] because archive_metadata itself is scalar-only.
+    user_manifest: dict[str, Any] | None = None
+    # Older plugins still pass the previous field name.
+    metadata_map: dict[str, Any] | None = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.user_manifest is None and self.metadata_map is not None:
+            self.user_manifest = self.metadata_map

@@ -79,7 +79,7 @@
   <!-- Step 2: Command expansion & prompt assembly -->
   <rect x="236" y="176" width="216" height="48" rx="8" class="box-green"/>
   <text x="344" y="196" class="step-title">2. Expand /cmd &amp; build prompt</text>
-  <text x="344" y="213" class="step-sub">{{ input }}, rules, bindings, metadata map</text>
+  <text x="344" y="213" class="step-sub">{{ input }}, rules, bindings, user manifest</text>
 
   <!-- Step 3: Call model provider -->
   <path d="M 344 286 L 574 286" class="edge" marker-end="url(#arrow)"/>

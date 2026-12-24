@@ -2390,40 +2390,40 @@ div.convertTargetItem {
   white-space: normal;
 }
 
-.metadataMap {
+.userManifest {
   gap: 12px;
 }
 
-.metadataMapGroup {
+.userManifestGroup {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
 
-.metadataMapHead,
-.metadataMapCardHead {
+.userManifestHead,
+.userManifestCardHead {
   cursor: pointer;
   list-style: none;
 }
 
-.metadataMapHead::-webkit-details-marker,
-.metadataMapCardHead::-webkit-details-marker {
+.userManifestHead::-webkit-details-marker,
+.userManifestCardHead::-webkit-details-marker {
   display: none;
 }
 
-.metadataMapHead::marker,
-.metadataMapCardHead::marker {
+.userManifestHead::marker,
+.userManifestCardHead::marker {
   content: '';
 }
 
-.metadataMapHead {
+.userManifestHead {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
 
-.metadataMapTitle {
+.userManifestTitle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2434,30 +2434,30 @@ div.convertTargetItem {
   line-height: 1.2;
 }
 
-.metadataMapCount {
+.userManifestCount {
   color: var(--text-faint);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
-.metadataMapList {
+.userManifestList {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
 
-.metadataMapCard {
+.userManifestCard {
   min-width: 0;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
-.metadataMapCard[open] {
+.userManifestCard[open] {
   border-color: var(--border-strong);
 }
 
-.metadataMapCardHead {
+.userManifestCardHead {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -2469,19 +2469,19 @@ div.convertTargetItem {
   text-align: left;
 }
 
-.metadataMapTitle svg,
-.metadataMapCardHead svg {
+.userManifestTitle > svg,
+.userManifestCardHead > svg {
   flex: none;
   color: var(--text-faint);
   transition: transform 0.12s ease;
 }
 
-.metadataMapGroup[open] > .metadataMapHead .metadataMapTitle svg,
-.metadataMapCard[open] > .metadataMapCardHead svg {
+.userManifestGroup[open] > .userManifestHead .userManifestTitle > svg,
+.userManifestCard[open] > .userManifestCardHead > svg {
   transform: rotate(90deg);
 }
 
-.metadataMapCard strong {
+.userManifestCard strong {
   min-width: 0;
   margin-right: 2px;
   overflow: hidden;
@@ -2490,51 +2490,84 @@ div.convertTargetItem {
   white-space: nowrap;
 }
 
-.metadataMapCardMeta {
+.userManifestCardMeta {
   flex: none;
   color: var(--text-faint);
   font-size: 11px;
   font-weight: 500;
 }
 
-.metadataMapCardMeta + .metadataMapCardMeta {
+.userManifestCardMeta + .userManifestCardMeta {
   margin-left: 4px;
 }
 
-.metadataMapCardBody {
+.userManifestEmbedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.userManifestCardHead .userManifestEmbedBadge {
+  margin-left: auto;
+}
+
+.userManifestEmbedBadge svg {
+  flex: none;
+}
+
+.userManifestEmbedBadge--embedded {
+  color: var(--good);
+  background: var(--good-soft);
+  border: 1px solid color-mix(in srgb, var(--good) 35%, transparent);
+}
+
+.userManifestEmbedBadge--notEmbedded {
+  color: var(--text-muted);
+  background: var(--bg-surface-3);
+  border: 1px dashed var(--border-strong);
+}
+
+.userManifestCardBody {
   display: grid;
   gap: 8px;
   padding: 2px 8px 8px;
 }
 
-.metadataMapField {
+.userManifestField {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
 
-.metadataMapLabel {
+.userManifestLabel {
   color: var(--text-muted);
   font-size: 11px;
   font-weight: 650;
   line-height: 1.2;
 }
 
-.metadataMapValue {
+.userManifestValue {
   color: var(--text);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.35;
 }
 
-.metadataMapHint {
+.userManifestHint {
   margin: 0;
   color: var(--text-faint);
   font-size: 11px;
   line-height: 1.35;
 }
 
-.metadataMapCard ul {
+.userManifestCard ul {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 8px;
@@ -2543,7 +2576,7 @@ div.convertTargetItem {
   list-style: none;
 }
 
-.metadataMapCard li {
+.userManifestCard li {
   color: var(--text);
   font-size: 12px;
   font-weight: 500;

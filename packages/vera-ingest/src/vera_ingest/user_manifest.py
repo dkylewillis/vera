@@ -1,4 +1,4 @@
-"""Read and backfill the per-file metadata map stored on each archive."""
+"""Read and backfill the per-file user manifest stored on each archive."""
 
 from __future__ import annotations
 
@@ -12,12 +12,24 @@ from vera_doc.library import find_library_root, read_manifest
 
 from .extraction import field_cards_document, validate_extraction_manifest
 
+# Archives written before the rename stored the same object under this key.
+_PREVIOUS_KEY = "metadata_map"
+
+
+def stored_user_manifest(metadata: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Return the stored user manifest, including archives that use the previous key."""
+    if not isinstance(metadata, dict):
+        return None
+    stored = metadata.get("user_manifest")
+    if isinstance(stored, dict):
+        return stored
+    previous = metadata.get(_PREVIOUS_KEY)
+    return previous if isinstance(previous, dict) else None
+
 
 def map_fields(metadata: dict[str, Any] | None) -> list[dict[str, Any]]:
     """Return field cards already stored on an archive header."""
-    if not isinstance(metadata, dict):
-        return []
-    stored = metadata.get("metadata_map")
+    stored = stored_user_manifest(metadata)
     if not isinstance(stored, dict):
         return []
     fields = stored.get("fields")
@@ -26,8 +38,31 @@ def map_fields(metadata: dict[str, Any] | None) -> list[dict[str, Any]]:
     return [dict(item) for item in fields if isinstance(item, dict) and item.get("name")]
 
 
-def backfill_metadata_map(path: str | Path) -> bool:
-    """Write ``metadata_map`` onto a legacy archive when a manifest can supply it.
+def _legacy_map(cards: dict[str, Any]) -> dict[str, Any]:
+    """Record a backfilled map without claiming its fields were embedded.
+
+    The vectors already in the archive were built before this map existed.
+    A manifest that asks for ``embed: true`` is remembered as ``declared_embed``
+    and stored as filter-only until the file is converted again.
+    """
+    stored = dict(cards)
+    fields: list[dict[str, Any]] = []
+    for item in stored.get("fields") or []:
+        if not isinstance(item, dict):
+            continue
+        card = dict(item)
+        if card.get("embed") is True:
+            card["embed"] = False
+            card["declared_embed"] = True
+        fields.append(card)
+    stored["fields"] = fields
+    stored["backfilled"] = True
+    stored["embed_verified"] = False
+    return stored
+
+
+def backfill_user_manifest(path: str | Path) -> bool:
+    """Write ``user_manifest`` onto a legacy archive when a manifest can supply it.
 
     Idempotent: an archive that already has field cards is left unchanged, including
     its chunks and embeddings. Returns True when this call wrote the map.
@@ -41,7 +76,7 @@ def backfill_metadata_map(path: str | Path) -> bool:
         cards = _cards_for_archive(archive, metadata)
         if not cards.get("fields"):
             return False
-        metadata["metadata_map"] = cards
+        metadata["user_manifest"] = _legacy_map(cards)
         document.set_metadata(metadata)
     finally:
         document.close()
@@ -71,10 +106,15 @@ def _cards_for_archive(archive: Path, metadata: dict[str, Any]) -> dict[str, Any
     if parser_name in {"vision", "plansheet"} or extraction_id == "construction":
         for module_name in ("vera_ingest_vision.manifest", "vera_ingest_plansheet.manifest"):
             try:
-                module = __import__(module_name, fromlist=["metadata_map_document"])
+                module = __import__(module_name, fromlist=["user_manifest_document"])
             except ImportError:
                 continue
-            return module.metadata_map_document(None)
+            factory = getattr(module, "user_manifest_document", None) or getattr(
+                module, "metadata_map_document", None
+            )
+            if callable(factory):
+                return factory(None)
+            return {"fields": []}
         return {"fields": []}
     return {"fields": []}
 
@@ -106,7 +146,7 @@ def _refresh_index_metadata(archive: Path, metadata: dict[str, Any]) -> None:
             stored = {}
         if not isinstance(stored, dict):
             stored = {}
-        stored["metadata_map"] = metadata.get("metadata_map")
+        stored["user_manifest"] = stored_user_manifest(metadata)
         connection.execute(
             "UPDATE files SET metadata_json = ? WHERE relative_path = ?",
             (json.dumps(stored, sort_keys=True), relative),

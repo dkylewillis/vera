@@ -196,10 +196,6 @@
     return [...linked, ...extras];
   }
 
-  const DEFAULT_REGION_KEYS = new Set([
-    "block_id", "kind", "page_number", "bbox", "page_width", "page_height",
-  ]);
-
   function keyClass(origin) {
     return origin === "pipeline" ? "key-pipeline" : "key-default";
   }
@@ -301,7 +297,27 @@
     parent.appendChild(block);
   }
 
-  function appendKeys(parent, rows, originFor = () => "default") {
+  function embedBadge(embedded) {
+    const badge = document.createElement("span");
+    badge.className = embedded ? "embed-badge embedded" : "embed-badge not-embedded";
+    badge.dataset.embedded = embedded ? "true" : "false";
+    badge.title = embedded
+      ? "Embedded into vectors for semantic search"
+      : "Stored as filterable metadata only (not embedded into vectors)";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("class", "embed-icon");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = embedded
+      ? '<circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+      : '<path d="M2.5 3.5h11l-4.2 5v4l-2.6-1.3V8.5z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>';
+    const label = document.createElement("span");
+    label.textContent = embedded ? "Embedded" : "Not embedded";
+    badge.append(svg, label);
+    return badge;
+  }
+
+  function appendKeys(parent, rows, originFor = () => "default", embedFor = null) {
     if (!rows.length) return;
     const scalars = rows.filter(([, value]) => !isStructured(value));
     const structured = rows.filter(([, value]) => isStructured(value));
@@ -312,6 +328,8 @@
         const term = document.createElement("dt");
         term.className = keyClass(originFor(key));
         keyText(term, key);
+        const embedded = embedFor ? embedFor(key) : undefined;
+        if (typeof embedded === "boolean") term.append(embedBadge(embedded));
         const definition = document.createElement("dd");
         definition.textContent = formatValue(key, value);
         list.append(term, definition);
@@ -321,7 +339,7 @@
     for (const [key, value] of structured) appendStructured(parent, key, value, originFor(key));
   }
 
-  function appendStore(parent, name, { rows = [], names = [], nested = false, origin = "default", nameClass = "" } = {}) {
+  function appendStore(parent, name, { rows = [], names = [], nested = false, origin = "default", nameClass = "", embedFor = null } = {}) {
     const originFor = typeof origin === "function" ? origin : () => origin;
     const block = document.createElement("section");
     block.className = nested ? "store nested" : "store";
@@ -340,7 +358,7 @@
       }
       block.appendChild(list);
     }
-    if (rows.length) appendKeys(block, rows, originFor);
+    if (rows.length) appendKeys(block, rows, originFor, embedFor);
     parent.appendChild(block);
     return block;
   }
@@ -358,21 +376,34 @@
       .sort((left, right) => left[0].localeCompare(right[0]));
   }
 
-  function storedBlockRows(block) {
-    return [
-      ["block_id", block.block_id],
-      ["page_number", block.page_number],
-      ["block_type", block.block_type],
-      ["bbox", block.bbox],
-      ["heading_level", block.heading_level],
-      ["sort_order", block.sort_order],
-    ].filter(([, value]) => value !== undefined && value !== null && value !== "");
+  function findModelNode(nodes, targetId) {
+    for (const node of nodes || []) {
+      if (node.id === targetId) return node;
+      const found = findModelNode(node.children, targetId);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function viewerBlocksFieldNames(schema) {
+    const node = findModelNode(schema?.model?.nodes, "viewer_blocks");
+    if (node && Array.isArray(node.fields) && node.fields.length) {
+      return node.fields.map((field) => field.name);
+    }
+    return ["block_id", "page_number", "block_type", "text", "bbox", "heading_level", "sort_order"];
+  }
+
+  function storedBlockRows(run, block) {
+    return viewerBlocksFieldNames(run.document.schema)
+      .filter((name) => name !== "text")
+      .map((name) => [name, block[name]])
+      .filter(([, value]) => value !== undefined && value !== null && value !== "");
   }
 
   function appendViewerBlock(element, run, block) {
     const linked = appendStore(element, "viewer_blocks", {
       nested: true,
-      rows: storedBlockRows(block),
+      rows: storedBlockRows(run, block),
       origin: "default",
     });
     if (block.text) {
@@ -415,6 +446,7 @@
   function appendChunkRecord(element, run, chunk) {
     const schema = run.document.schema || {};
     const base = new Set(schema.base_chunk_keys || []);
+    const embedFlags = schema.embed_flags || {};
     const record = appendStore(element, "chunks", {
       rows: [["chunk_id", chunk.chunk_id]],
       origin: "default",
@@ -423,6 +455,7 @@
       nested: true,
       rows: storedKeys(chunk),
       origin: (key) => (base.has(key) ? "default" : "pipeline"),
+      embedFor: (key) => (Object.prototype.hasOwnProperty.call(embedFlags, key) ? embedFlags[key] : undefined),
     });
     const regions = chunk.regions || [];
     if (regions.length) {
@@ -714,13 +747,13 @@
   };
 
   const VIEWS = [
-    { id: "pages", tier: "data", label: "Pages", layout: "viewer", backing: "attachments / viewer_pages", schemaNode: "attachments", count: (run) => run.stats.page_count, visible: () => true },
+    { id: "pages", tier: "data", label: "Pages", layout: "viewer", backing: "attachments / viewer_pages", schemaNode: "attachments", schemaNest: "viewer_pages", count: (run) => run.stats.page_count, visible: () => true },
     { id: "blocks", tier: "data", label: "Blocks", layout: "split", backing: "attachments / viewer_blocks", schemaNode: "attachments", schemaNest: "viewer_blocks", count: (run) => run.stats.block_count, visible: () => true },
     { id: "chunks", tier: "data", label: "Chunks", layout: "split", backing: "chunks · chunks.metadata_json", schemaNode: "chunks", schemaNest: "metadata_json", count: (run) => run.stats.chunk_count, visible: () => true },
     { id: "figures", tier: "data", label: "Figures", layout: "split", backing: 'attachments + chunk_attachments (role="figure")', schemaNode: "attachments", count: (run) => run.stats.figure_count, visible: () => true },
     { id: "tables", tier: "data", label: "Tables", layout: "split", isFilter: true, backing: 'viewer_blocks (block_type="table") · filtered view', schemaNode: "attachments", schemaNest: "viewer_blocks", count: (run) => extractTables(run).length, visible: () => true },
     { id: "metadata", tier: "archive", label: "Metadata", layout: "full", backing: "vera_metadata · archive_metadata", schemaNode: "vera_metadata", schemaNest: "archive_metadata", count: (run) => metadataKeyCount(run), visible: () => true },
-    { id: "schema", tier: "archive", label: "Schema", layout: "full", backing: "SQLite archive schema (vera-spec v0.2)", count: (run) => Object.keys((run.document.schema || {}).tables || {}).length || 6, visible: () => true },
+    { id: "schema", tier: "archive", label: "Schema", layout: "full", backing: "SQLite archive schema (vera-spec v0.2)", count: (run) => ((run.document.schema || {}).model?.nodes || []).length || Object.keys((run.document.schema || {}).tables || {}).length || 6, visible: () => true },
     { id: "issues", tier: "archive", label: "Issues", layout: "full", backing: "Lint diagnostics (vera_lab.lint)", count: (run) => run.issues.length, visible: () => true },
     { id: "compare", tier: "archive", label: "Compare", layout: "full", backing: "Cross-run aggregate stats", count: () => data.runs.length, visible: () => data.runs.length >= 2 },
   ];
@@ -953,6 +986,8 @@
       }
     }
     if (!target) return;
+    const hood = target.closest(".storage-hood");
+    if (hood) hood.open = true;
     target.classList.add("schema-highlight");
     target.scrollIntoView({ block: "nearest" });
     window.setTimeout(() => target.classList.remove("schema-highlight"), 1600);
@@ -1596,62 +1631,22 @@
     return parts.join(" · ");
   }
 
-  function mapDisclosure(className, title, titleClass, nodeId) {
+  function mapDisclosure(className, title, titleClass, nodeId, { open = false, count = null } = {}) {
     const box = document.createElement("details");
     box.className = className;
     if (nodeId) box.dataset.schemaNode = nodeId;
+    if (open) box.open = true;
     const summary = document.createElement("summary");
     summary.className = titleClass;
-    summary.textContent = title;
+    summary.append(document.createTextNode(title));
+    if (count !== null && count !== undefined) {
+      const badge = document.createElement("span");
+      badge.className = "map-count";
+      badge.textContent = String(count);
+      summary.append(badge);
+    }
     box.appendChild(summary);
     return box;
-  }
-
-  function mapBox(title, columns) {
-    const box = mapDisclosure("map-box", title, "map-title", title);
-    mapCols(box, columns, "default");
-    return box;
-  }
-
-  function mapCols(parent, columns, origin = "default") {
-    if (!columns.length) return;
-    const list = document.createElement("ul");
-    list.className = "map-cols";
-    for (const column of columns) {
-      const item = document.createElement("li");
-      item.className = keyClass(origin);
-      item.textContent = column;
-      list.appendChild(item);
-    }
-    parent.appendChild(list);
-  }
-
-  function mapNest(parent, title, columns, origin = "default") {
-    const nest = mapDisclosure(
-      origin === "pipeline" ? "map-nest pipeline" : "map-nest",
-      title,
-      keyClass(origin),
-      title,
-    );
-    mapCols(nest, columns, origin);
-    parent.appendChild(nest);
-    return nest;
-  }
-
-  function mapValueKeys(parent, value, origin) {
-    if (!value || typeof value !== "object") return;
-    const source = Array.isArray(value) ? value.find((item) => item && typeof item === "object") : value;
-    if (!source || typeof source !== "object" || Array.isArray(source)) return;
-    const scalars = [];
-    const nested = [];
-    for (const [key, item] of Object.entries(source)) {
-      const records = Array.isArray(item) && item.some((entry) => entry && typeof entry === "object");
-      if (records || (item && typeof item === "object" && !Array.isArray(item))) nested.push([key, item]);
-      else scalars.push(key);
-    }
-    mapCols(parent, scalars.sort((left, right) => left.localeCompare(right)), origin);
-    nested.sort((left, right) => left[0].localeCompare(right[0]));
-    for (const [key, item] of nested) mapValueKeys(mapNest(parent, key, [], origin), item, origin);
   }
 
   function mapEdge(label) {
@@ -1661,105 +1656,311 @@
     return edge;
   }
 
-  function renderSchemaMap(parent, schema) {
-    const tables = schema.tables || {};
-    const map = document.createElement("figure");
-    map.className = "schema-map";
-
-    const header = mapBox("vera_metadata", tables.vera_metadata || ["key", "value"]);
-    const archive = mapNest(header, "archive_metadata", []);
-    mapValueKeys(archive, schema.convert_keys || {}, "default");
-    mapValueKeys(archive, schema.caller_keys || {}, "pipeline");
-    map.appendChild(header);
-    map.appendChild(mapEdge("*_attachment_id → attachment_id"));
-
-    const attachments = mapBox("attachments", tables.attachments || ["attachment_id"]);
-    mapNest(attachments, "viewer_blocks", [
-      "block_id", "page_number", "block_type", "text", "bbox", "heading_level", "sort_order",
-    ]);
-    map.appendChild(attachments);
-    map.appendChild(mapEdge("regions.block_id → block_id · many → one"));
-
-    const chunks = mapBox("chunks", tables.chunks || ["chunk_id", "text", "metadata_json"]);
-    const metadata = mapNest(chunks, "metadata_json", []);
-    mapCols(metadata, (schema.base_chunk_keys || []).filter((key) => key !== "regions"), "default");
-    const pipeline = schema.pipeline || {};
-    const pipelineKeys = (pipeline.keys || []).map((item) => item.key);
-    if (pipelineKeys.length) {
-      const label = [pipeline.name, pipeline.version].filter(Boolean).join(" ");
-      mapNest(metadata, label || "pipeline", pipelineKeys, "pipeline");
+  function nodeCount(node, run) {
+    if (node.count !== undefined && node.count !== null) return node.count;
+    if (node.count_key && run && run.stats && run.stats[node.count_key] != null) {
+      return run.stats[node.count_key];
     }
-    const regionKeys = schema.region_keys || ["block_id", "page_number", "bbox"];
-    const regions = mapNest(metadata, "regions", []);
-    mapCols(regions, regionKeys.filter((key) => DEFAULT_REGION_KEYS.has(key)), "default");
-    mapCols(regions, regionKeys.filter((key) => !DEFAULT_REGION_KEYS.has(key)), "pipeline");
-    const contained = document.createElement("p");
-    contained.className = "map-note";
-    contained.textContent = "1 chunk → many regions";
-    regions.appendChild(contained);
-    map.appendChild(chunks);
-    map.appendChild(mapEdge("embeddings.chunk_id → chunks.chunk_id · many → one"));
-    map.appendChild(mapBox("embeddings", tables.embeddings || ["chunk_id"]));
-    map.appendChild(mapEdge("chunk_id → chunks · attachment_id → attachments · many ↔ many"));
-    map.appendChild(mapBox("chunk_attachments", tables.chunk_attachments || ["chunk_id", "attachment_id", "role"]));
-    map.appendChild(mapEdge("chunks_fts.chunk_id → chunks.chunk_id · one → one"));
-    map.appendChild(mapBox("chunks_fts", tables.chunks_fts || ["chunk_id", "text"]));
-
-    parent.appendChild(map);
+    return null;
   }
 
-  function renderArchive() {
-    const run = currentRun();
-    const root = document.getElementById("archive");
+  function locationSummary(field) {
+    const location = isPlainObject(field.location) ? field.location : null;
+    if (!location) return "";
+    const parts = [];
+    if (location.page_number != null) parts.push("p. " + location.page_number);
+    if (location.bbox != null) parts.push("bbox " + formatValue("bbox", location.bbox));
+    if (location.page_width != null && location.page_height != null) {
+      parts.push(String(location.page_width) + " × " + String(location.page_height));
+    }
+    if (location.block_id) parts.push(String(location.block_id));
+    return parts.join(" · ");
+  }
+
+  function appendLocation(parent, field) {
+    const text = locationSummary(field);
+    if (!text) return;
+    const line = document.createElement("span");
+    line.className = "field-location";
+    line.textContent = text;
+    parent.append(line);
+  }
+
+  function renderFieldList(parent, fields) {
+    if (!fields || !fields.length) return;
+    const list = document.createElement("ul");
+    list.className = "map-cols";
+    for (const field of fields) {
+      const item = document.createElement("li");
+      item.className = keyClass(field.origin);
+      const name = document.createElement("span");
+      name.className = "field-name";
+      name.textContent = field.name;
+      item.append(name);
+      if (field.type) {
+        const type = document.createElement("span");
+        type.className = "field-type";
+        type.textContent = field.type;
+        item.append(type);
+      }
+      if (typeof field.embed === "boolean") {
+        item.append(embedBadge(field.embed));
+      }
+      appendLocation(item, field);
+      list.appendChild(item);
+    }
+    parent.appendChild(list);
+  }
+
+  function renderMetadataMapCards(parent, items) {
+    const grid = document.createElement("div");
+    grid.className = "mm-cards";
+    for (const item of items) {
+      if (!isPlainObject(item) || !item.name) continue;
+      const card = document.createElement("div");
+      card.className = "mm-card";
+      const head = document.createElement("div");
+      head.className = "mm-card-head";
+      const title = document.createElement("strong");
+      title.className = "mm-card-title";
+      title.textContent = String(item.title || item.name);
+      head.append(title);
+      const kind = item.kind || item.type;
+      if (kind) {
+        const kindSpan = document.createElement("span");
+        kindSpan.className = "field-type";
+        kindSpan.textContent = String(kind);
+        head.append(kindSpan);
+      }
+      if (item.scope) {
+        const scopeSpan = document.createElement("span");
+        scopeSpan.className = "mm-card-scope";
+        scopeSpan.textContent = String(item.scope);
+        head.append(scopeSpan);
+      }
+      head.append(embedBadge(item.embed === true));
+      card.append(head);
+      if (item.title && item.title !== item.name) {
+        const keyName = document.createElement("div");
+        keyName.className = "mm-card-key";
+        keyName.textContent = String(item.name);
+        card.append(keyName);
+      }
+      if (item.hint) {
+        const hint = document.createElement("p");
+        hint.className = "mm-card-hint";
+        hint.textContent = String(item.hint);
+        card.append(hint);
+      }
+      const located = locationSummary(item);
+      if (located) {
+        const line = document.createElement("p");
+        line.className = "field-location";
+        line.textContent = located;
+        card.append(line);
+      }
+      if (Array.isArray(item.values) && item.values.length) {
+        const values = document.createElement("div");
+        values.className = "mm-card-values";
+        for (const entry of item.values) {
+          const pill = document.createElement("span");
+          pill.className = "mm-value-pill";
+          pill.textContent = String(entry);
+          values.append(pill);
+        }
+        card.append(values);
+      }
+      grid.append(card);
+    }
+    parent.appendChild(grid);
+  }
+
+  function renderMetadataTable(parent, fields, items) {
+    const columns = (fields || []).map((field) => field.name);
+    if (!columns.length) return;
+    const originByName = new Map((fields || []).map((field) => [field.name, field.origin]));
+    const scroll = document.createElement("div");
+    scroll.className = "value-scroll map-table-wrap";
+    const table = document.createElement("table");
+    const headRow = document.createElement("tr");
+    for (const name of columns) {
+      const cell = document.createElement("th");
+      cell.className = keyClass(originByName.get(name) || "default");
+      keyText(cell, name);
+      headRow.appendChild(cell);
+    }
+    const thead = document.createElement("thead");
+    thead.appendChild(headRow);
+    const tbody = document.createElement("tbody");
+    for (const item of items) {
+      const row = document.createElement("tr");
+      for (const name of columns) {
+        const cell = document.createElement("td");
+        const itemValue = isPlainObject(item) ? item[name] : "";
+        cell.textContent = itemValue == null ? "" : formatValue(name, itemValue);
+        row.appendChild(cell);
+      }
+      tbody.appendChild(row);
+    }
+    table.append(thead, tbody);
+    scroll.appendChild(table);
+    parent.appendChild(scroll);
+  }
+
+  function renderMetadataFacts(parent, fields, { pipeline = false } = {}) {
+    if (!fields || !fields.length) return;
+    const inlineFields = [];
+    const listFields = [];
+    for (const field of fields) {
+      if (!pipeline && field.present !== false && isLongList(field.value)) {
+        listFields.push(field);
+      } else {
+        inlineFields.push(field);
+      }
+    }
+    if (inlineFields.length) {
+      const list = document.createElement("dl");
+      list.className = "facts map-facts";
+      for (const field of inlineFields) {
+        const term = document.createElement("dt");
+        term.className = keyClass(field.origin);
+        keyText(term, field.name);
+        if (field.type) {
+          const type = document.createElement("span");
+          type.className = "field-type";
+          type.textContent = field.type;
+          term.append(type);
+        }
+        if (typeof field.embed === "boolean") {
+          term.append(embedBadge(field.embed));
+        }
+        const definition = document.createElement("dd");
+        if (pipeline) {
+          definition.textContent = pipelineKeyValue(field);
+        } else if (field.present === false) {
+          definition.className = "value-absent";
+          definition.textContent = "—";
+          definition.title = "Not stored in this run";
+        } else {
+          definition.textContent = formatValue(field.name, field.value);
+        }
+        appendLocation(definition, field);
+        list.append(term, definition);
+      }
+      parent.appendChild(list);
+    }
+    for (const field of listFields) {
+      appendStructured(parent, field.name, field.value, field.origin);
+    }
+  }
+
+  function renderModelNode(node, mode, run, nested) {
+    const className = nested
+      ? (node.origin === "pipeline" ? "map-nest pipeline" : "map-nest")
+      : "map-box";
+    const titleClass = nested ? keyClass(node.origin) : "map-title";
+    const count = mode === "metadata" && node.cardinality === "many"
+      ? nodeCount(node, run)
+      : null;
+    const box = mapDisclosure(className, node.name, titleClass, node.id, {
+      open: mode === "metadata",
+      count,
+    });
+
+    const fields = node.fields || [];
+    if (mode === "schema") {
+      renderFieldList(box, fields);
+    } else if (node.card_kind === "user_manifest_fields" && Array.isArray(node.items)) {
+      renderMetadataMapCards(box, node.items);
+    } else if (node.kind === "array" && Array.isArray(node.items)) {
+      renderMetadataTable(box, fields, node.items);
+    } else if (node.kind === "pipeline") {
+      renderMetadataFacts(box, fields, { pipeline: true });
+    } else if (node.cardinality === "single") {
+      renderMetadataFacts(box, fields);
+    } else {
+      renderFieldList(box, fields);
+    }
+
+    for (const child of node.children || []) {
+      box.appendChild(renderModelNode(child, mode, run, true));
+    }
+    if (node.note) {
+      const note = document.createElement("p");
+      note.className = "map-note";
+      note.textContent = node.note;
+      box.appendChild(note);
+    }
+    return box;
+  }
+
+  function renderModelMap(nodes, edges, mode, run) {
+    const map = document.createElement("figure");
+    map.className = mode === "metadata" ? "schema-map metadata-view" : "schema-map";
+    for (const node of nodes) {
+      map.appendChild(renderModelNode(node, mode, run, false));
+      for (const edge of edges) {
+        if (edge.after === node.id) map.appendChild(mapEdge(edge.label));
+      }
+    }
+    return map;
+  }
+
+  function renderSection(section, mode, run) {
+    const body = document.createElement("div");
+    body.className = "model-section-body";
+    if (section.subtitle) {
+      const subtitle = document.createElement("p");
+      subtitle.className = "model-section-subtitle";
+      subtitle.textContent = section.subtitle;
+      body.appendChild(subtitle);
+    }
+    body.appendChild(renderModelMap(section.nodes || [], section.edges || [], mode, run));
+    if (section.collapsed_by_default) {
+      const hood = document.createElement("details");
+      hood.className = "storage-hood";
+      const summary = document.createElement("summary");
+      summary.className = "model-section-head";
+      summary.textContent = section.title;
+      hood.append(summary, body);
+      return hood;
+    }
+    const block = document.createElement("section");
+    block.className = "model-section";
+    block.dataset.section = section.id;
+    const heading = document.createElement("h3");
+    heading.className = "model-section-head";
+    heading.textContent = section.title;
+    block.append(heading, body);
+    return block;
+  }
+
+  function renderModel(parent, model, mode, run) {
+    const sections = model && model.sections;
+    if (sections && sections.length) {
+      for (const section of sections) parent.appendChild(renderSection(section, mode, run));
+      return;
+    }
+    const nodes = (model && model.nodes) || [];
+    const edges = (model && model.edges) || [];
+    parent.appendChild(renderModelMap(nodes, edges, mode, run));
+  }
+
+  function renderModelView(rootId, mode) {
+    const root = document.getElementById(rootId);
     if (!root) return;
     root.replaceChildren();
+    const run = currentRun();
     const schema = run.document.schema || {};
     const legend = document.createElement("p");
     legend.className = "key-legend";
     legend.append(swatch("default"), document.createTextNode(" default "), swatch("pipeline"), document.createTextNode(" pipeline"));
     root.appendChild(legend);
-    const caller = new Set(Object.keys(schema.caller_keys || {}));
-    const base = new Set(schema.base_chunk_keys || []);
-    const header = appendStore(root, "vera_metadata", {
-      rows: Object.entries(schema.format_keys || {}),
-      origin: "default",
-    });
-    const archiveRows = [
-      ...Object.entries(schema.convert_keys || {}),
-      ...Object.entries(schema.caller_keys || {}),
-    ].sort((left, right) => left[0].localeCompare(right[0]));
-    appendStore(header, "archive_metadata", {
-      nested: true,
-      rows: archiveRows,
-      origin: (key) => (caller.has(key) ? "pipeline" : "default"),
-    });
+    if (schema.model) renderModel(root, schema.model, mode, run);
+  }
 
-    const pipeline = schema.pipeline || {};
-    const metadataRows = (pipeline.keys || []).map((item) => [item.key, pipelineKeyValue(item)]);
-    const baseNames = (schema.base_chunk_keys || []).filter((key) => key !== "regions");
-    const chunks = appendStore(root, "chunks", {
-      names: ["chunk_id", "text", "created_at", "updated_at"],
-      origin: "default",
-    });
-    const metadata = appendStore(chunks, "metadata_json", {
-      nested: true,
-      names: baseNames,
-      rows: metadataRows,
-      origin: (key) => (base.has(key) ? "default" : "pipeline"),
-    });
-    if ((schema.region_keys || []).length) {
-      appendStore(metadata, "regions", {
-        nested: true,
-        names: schema.region_keys,
-        origin: (key) => (DEFAULT_REGION_KEYS.has(key) ? "default" : "pipeline"),
-      });
-    }
-
-    const tables = schema.tables || {};
-    for (const name of Object.keys(tables)) {
-      if (name === "vera_metadata" || name === "chunks") continue;
-      appendStore(root, name, { names: tables[name] || [] });
-    }
+  function renderArchive() {
+    renderModelView("archive", "metadata");
   }
 
   function compareValue(run, key) {
@@ -1844,15 +2045,7 @@
   }
 
   function renderMap() {
-    const root = document.getElementById("schema-map");
-    if (!root) return;
-    root.replaceChildren();
-    const schema = currentRun().document.schema || {};
-    const legend = document.createElement("p");
-    legend.className = "key-legend";
-    legend.append(swatch("default"), document.createTextNode(" default "), swatch("pipeline"), document.createTextNode(" pipeline"));
-    root.appendChild(legend);
-    renderSchemaMap(root, schema);
+    renderModelView("schema-map", "schema");
   }
 
   function renderAll() {
@@ -1876,6 +2069,12 @@
       highlightSelection();
     });
   }
+  document.getElementById("metadata-expand")?.addEventListener("click", () => {
+    document.querySelectorAll("#archive details").forEach((node) => { node.open = true; });
+  });
+  document.getElementById("metadata-collapse")?.addEventListener("click", () => {
+    document.querySelectorAll("#archive details").forEach((node) => { node.open = false; });
+  });
   document.getElementById("schema-expand")?.addEventListener("click", () => {
     document.querySelectorAll("#schema-map details").forEach((node) => { node.open = true; });
   });

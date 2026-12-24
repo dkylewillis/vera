@@ -372,12 +372,12 @@ def test_search_defers_figure_bytes_until_requested(tmp_path):
     assert loaded["result"][0]["data_url"].startswith("data:image/")
 
 
-def test_inspect_returns_the_stored_metadata_map(tmp_path):
+def test_inspect_returns_the_stored_user_manifest(tmp_path):
     archive = tmp_path / "plans.vera"
     with VeraDocument.create(archive, model="hashing") as document:
         document.add([ChunkRecord(id="chunk_0001", text="Cover", metadata={"page_start": 1})])
         header = document.metadata
-        header["metadata_map"] = {
+        header["user_manifest"] = {
             "fields": [
                 {
                     "name": "city",
@@ -392,7 +392,7 @@ def test_inspect_returns_the_stored_metadata_map(tmp_path):
 
     response = handle({"id": "inspect-map", "action": "inspect", "path": str(archive)})
     assert response["ok"] is True
-    assert response["result"]["metadata_map"]["fields"][0]["hint"] == "City on the cover sheet."
+    assert response["result"]["user_manifest"]["fields"][0]["hint"] == "City on the cover sheet."
 
 
 def test_library_inspect_streams_request_scoped_progress(monkeypatch, nested_app_library):
@@ -1860,7 +1860,7 @@ def test_answer_system_message_attachments_instructions_and_write_markdown_tool(
     assert "Keep the chat reply short." in writer_schema["description"]
 
 
-def test_answer_rereads_metadata_map_from_the_archive(tmp_path, monkeypatch):
+def test_answer_rereads_user_manifest_from_the_archive(tmp_path, monkeypatch):
     pdf = tmp_path / "manual.pdf"
     out = tmp_path / "manual.vera"
     make_pdf(pdf)
@@ -1869,7 +1869,7 @@ def test_answer_rereads_metadata_map_from_the_archive(tmp_path, monkeypatch):
     try:
         header = document.metadata
         header["title"] = "Pond Manual"
-        header["metadata_map"] = {
+        header["user_manifest"] = {
             "fields": [
                 {
                     "name": "city",
@@ -1913,7 +1913,7 @@ def test_answer_rereads_metadata_map_from_the_archive(tmp_path, monkeypatch):
     document = VeraDocument.open(out, mode="write")
     try:
         header = document.metadata
-        header["metadata_map"]["fields"][0]["hint"] = "Municipality printed on the cover."
+        header["user_manifest"]["fields"][0]["hint"] = "Municipality printed on the cover."
         document.set_metadata(header)
     finally:
         document.close()
@@ -1924,7 +1924,7 @@ def test_answer_rereads_metadata_map_from_the_archive(tmp_path, monkeypatch):
     assert "City on the cover sheet." not in seen[1]
 
 
-def test_answer_prints_each_distinct_metadata_map_once(tmp_path, monkeypatch):
+def test_answer_prints_each_distinct_user_manifest_once(tmp_path, monkeypatch):
     from vera_doc import ChunkRecord
 
     folder = tmp_path / "library"
@@ -1971,7 +1971,7 @@ def test_answer_prints_each_distinct_metadata_map_once(tmp_path, monkeypatch):
             header = document.metadata
             header["title"] = title
             if fields is not None:
-                header["metadata_map"] = {"fields": fields}
+                header["user_manifest"] = {"fields": fields}
             document.set_metadata(header)
 
     write_archive("alpha.vera", "Alpha Set", shared)
@@ -2029,12 +2029,12 @@ def test_answer_prints_each_distinct_metadata_map_once(tmp_path, monkeypatch):
     ):
         document = VeraDocument.open(folder / name)
         try:
-            assert document.metadata["metadata_map"]["fields"] == fields
+            assert document.metadata["user_manifest"]["fields"] == fields
         finally:
             document.close()
     plain = VeraDocument.open(folder / "notes.vera")
     try:
-        assert "metadata_map" not in plain.metadata
+        assert "user_manifest" not in plain.metadata
     finally:
         plain.close()
 

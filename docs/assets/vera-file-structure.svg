@@ -71,7 +71,7 @@
     <rect x="412" y="170" width="272" height="178" rx="8" class="box-amber"/>
     <text x="428" y="194" class="col-title">Ingest &amp; Embeddings</text>
     <text x="428" y="220" class="col-item mono">vera-ingest/</text>
-    <text x="428" y="236" class="col-note">registry · chunking · metadata_map</text>
+    <text x="428" y="236" class="col-note">registry · chunking · user_manifest</text>
     <text x="428" y="258" class="col-item mono">vera-ingest-pymupdf/</text>
     <text x="428" y="274" class="col-note">default PDF parser · OCR · tessdata</text>
     <text x="428" y="296" class="col-item mono">vera-ingest-ooxml/</text>

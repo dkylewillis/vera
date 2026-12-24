@@ -517,18 +517,28 @@ An archive created this way remains searchable, but:
 - validation reports the missing original document as a warning;
 - viewers cannot obtain the original source from the archive.
 
-## Per-file metadata map
+## Per-file user manifest
 
-An ingest plugin can emit a metadata map on `IngestResult.metadata_map`. Convert
-stores that JSON object on the archive header as `archive_metadata.metadata_map`.
+An ingest plugin can emit a user manifest on `IngestResult.user_manifest`. Convert
+stores that JSON object on the archive header as `archive_metadata.user_manifest`
+and sets `embed_verified` to true. When a field card has `embed: true`, convert
+appends `name: value` to the text it embeds unless that line is already present,
+so the flag is applied here instead of only by plugin convention.
 Plansheet writes one field card per declared field: `name`, `kind`, `scope`
-(`document`, `sheet`, or `region`), `embed`, and `hint`. Chat reads this map
-from the archive when it builds the system message. Archives converted before
-the map existed can be filled later with `backfill_metadata_map` without
-rewriting chunks or embeddings.
+(`document`, `sheet`, or `region`), `embed`, and `hint`. A field may also
+carry `location` with optional `page_number`, `bbox`, `page_width`,
+`page_height`, and `block_id`. A manifest that still lists `regions` is read
+as those fields. Chat reads this map from the archive when it builds the
+system message. Archives converted before the map existed can be filled later
+with `backfill_user_manifest` without rewriting chunks or embeddings. A
+backfilled card that declared `embed: true` is stored as `embed: false` with
+`declared_embed: true`, and the map records `backfilled: true` and
+`embed_verified: false`, because those vectors were not rebuilt.
 
 Plansheet also nests extracted document fields under `document` and sheet fields
-under `sheet` on each chunk. Region geometry stays on `regions`. Filters accept
+under `sheet` on each chunk. Older archives keep highlight geometry on chunk
+`regions`. New field cards carry that geometry as optional location on the
+field, and readers still accept the stored `regions` array. Filters accept
 both the older flat keys and dotted paths such as `document.lot_acres` and
 `document.lot_acres.gte`.
 

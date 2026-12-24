@@ -36,7 +36,7 @@
 
 ## Data layer
 
-- Metadata map
+- User manifest
 - System prompt structure
 - Archive validation
 - Source export

@@ -66,19 +66,27 @@ compared) sit after a divider and use the full width. Pages open full width;
 the other extracted types keep the page image beside their list, and a row
 jumps to that record's box on the page. Each view names its backing table,
 such as `chunks.metadata_json` or `attachments` / `viewer_blocks`, and can
-open that node on the schema map. The map draws the tables and the links
-between them: `regions` is stored on the chunk, and `regions.block_id`
-points at one object in the `viewer_blocks` attachment. Keys added by the
-ingest pipeline are listed on that map in amber. Open a box to list every key stored on that object. The file structure uses the stored
-names: `vera_metadata`, the `archive_metadata` object inside it, `chunks`
-with `metadata_json` and `regions`, then `embeddings`, `attachments`,
-`chunk_attachments`, and `chunks_fts`. Default keys are blue. Keys added
-by the ingest pipeline are amber. Scalar fields stay in a key/value
-table. Nested objects stay nested. A long list, such as `ingest_warnings`
-or `title_mismatches`, sits full width under its key. The sheet boxes are `viewer_blocks`, filtered by `block_type`: paragraph,
+open that node on the schema map. Schema and Metadata share the same
+four sections. Document, Extraction, and Embedding stay open. Embedding is
+the connective thread: it lists which extraction fields were embedded into
+vectors and which stay filter-only. Storage — Under the hood starts collapsed
+and holds the SQLite tables, nested JSON objects, and join lines:
+`vera_metadata` (named format header fields plus nested `archive_metadata`),
+`attachments` (`viewer_pages` and `viewer_blocks`), `chunks` (`metadata_json`
+and pipeline keys), `embeddings`, `chunk_attachments`, and `chunks_fts`.
+Stored chunk `regions` stay on disk for older archives. Extraction shows each
+one as a field with optional location: page, bounding box, and page size.
+`field.block_id` points at one object in `viewer_blocks`.
+Schema shows the blueprint (field names, types, nesting, and relationships);
+Metadata renders that same collapsible card tree populated with stored values,
+record counts, pipeline key summaries, and lab stats (block-type bar and token
+histogram). Default keys are blue; keys added by the ingest pipeline are
+amber. Long lists, such as `ingest_warnings` or `title_mismatches`, render
+full width inside their card. The sheet boxes are `viewer_blocks`, filtered by `block_type`: paragraph,
 heading, table, caption, image, or other. Click a box on the page. The selection shows that
 chunk's `chunk_id`, its `metadata_json`, and the `viewer_blocks` object
-linked by `regions.block_id` without switching icons. Chunks are grouped by
+linked by that field's `block_id` without switching icons. The on-disk locator
+is still the chunk `regions` array. Chunks are grouped by
 `record_type`. Success prints the output path; failures print `vera-lab: ...`
 to stderr and exit 1.
 

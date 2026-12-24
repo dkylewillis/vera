@@ -35,6 +35,8 @@ from vera_ingest import (
     reset_ingest_pipeline_registry,
 )
 from vera_ingest.chunking import build_chunks_from_blocks
+from vera_ingest.convert import ReservedMetadataKeyError
+from vera_ingest.metadata_keys import is_reserved_metadata_key
 from vera_ingest.pipeline import parse_ingest_pipeline_spec
 from vera_ingest_pymupdf.options import PyMuPDFOptions
 
@@ -1231,7 +1233,7 @@ def test_chunk_parent_metadata_survives_convert(tmp_path):
         doc.close()
 
 
-def test_convert_stores_pipeline_metadata_map(tmp_path):
+def test_convert_stores_pipeline_user_manifest(tmp_path):
     pdf = tmp_path / "source.pdf"
     out = tmp_path / "source.vera"
     pdf.write_bytes(b"%PDF body")
@@ -1266,7 +1268,7 @@ def test_convert_stores_pipeline_metadata_map(tmp_path):
                 parser_name="example",
                 parser_version="1",
                 chunking_strategy="example",
-                metadata_map=cards,
+                user_manifest=cards,
             )
 
     class Embedder:
@@ -1282,7 +1284,7 @@ def test_convert_stores_pipeline_metadata_map(tmp_path):
         convert(str(pdf), str(out), parser="map-example", embedding_function=Embedder())
         document = VeraDocument.open(out)
         try:
-            stored = document.metadata["metadata_map"]["fields"][0]
+            stored = document.metadata["user_manifest"]["fields"][0]
         finally:
             document.close()
     finally:
@@ -1292,3 +1294,142 @@ def test_convert_stores_pipeline_metadata_map(tmp_path):
     assert stored["scope"] == "document"
     assert stored["embed"] is False
     assert stored["hint"] == "Lot area in acres from the cover sheet."
+
+
+def test_metadata_keys_reserve_preview_id_and_allow_title():
+    assert is_reserved_metadata_key("viewer_preview_attachment_id")
+    assert not is_reserved_metadata_key("title")
+
+
+def test_convert_rejects_reserved_preview_id_and_keeps_title(tmp_path):
+    pdf = tmp_path / "source.pdf"
+    pdf.write_bytes(b"%PDF body")
+
+    class Pipeline:
+        def ingest(self, source_path: str, options: IngestOptions) -> IngestResult:
+            del source_path, options
+            return IngestResult(
+                pages=[ParsedPage(1, 612.0, 792.0, "Title page")],
+                blocks=[],
+                chunks=[
+                    IngestChunk(
+                        chunk_id="chunk-1",
+                        text="Title page",
+                        page_start=1,
+                        page_end=1,
+                        heading_path="",
+                        token_count=2,
+                    )
+                ],
+                parser_name="example",
+                parser_version="1",
+                chunking_strategy="example",
+            )
+
+    class Embedder:
+        model_name = "key-test"
+        dimension = 2
+        normalization = "l2"
+
+        def embed(self, texts):
+            return np.asarray([[1.0, 0.0] for _ in texts], dtype=np.float32)
+
+    register_ingest_pipeline("key-example", lambda _variant: Pipeline())
+    try:
+        with pytest.raises(ReservedMetadataKeyError):
+            convert(
+                str(pdf),
+                str(tmp_path / "blocked.vera"),
+                parser="key-example",
+                embedding_function=Embedder(),
+                metadata={"viewer_preview_attachment_id": "nope"},
+            )
+        out = tmp_path / "titled.vera"
+        convert(
+            str(pdf),
+            str(out),
+            parser="key-example",
+            embedding_function=Embedder(),
+            metadata={"title": "Cover"},
+        )
+        document = VeraDocument.open(out)
+        try:
+            assert document.metadata["title"] == "Cover"
+        finally:
+            document.close()
+    finally:
+        reset_ingest_pipeline_registry()
+
+
+def test_convert_folds_embed_true_fields_into_vectors(tmp_path):
+    pdf = tmp_path / "source.pdf"
+    out = tmp_path / "source.vera"
+    pdf.write_bytes(b"%PDF body")
+    seen: list[str] = []
+
+    class Pipeline:
+        def ingest(self, source_path: str, options: IngestOptions) -> IngestResult:
+            del source_path, options
+            return IngestResult(
+                pages=[ParsedPage(1, 612.0, 792.0, "Lot is 2 acres")],
+                blocks=[],
+                chunks=[
+                    IngestChunk(
+                        chunk_id="chunk-1",
+                        text="Lot is 2 acres",
+                        page_start=1,
+                        page_end=1,
+                        heading_path="",
+                        token_count=4,
+                    ),
+                    IngestChunk(
+                        chunk_id="chunk-2",
+                        text="Already folded",
+                        embedding_text="city: Peachtree City\nAlready folded",
+                        page_start=1,
+                        page_end=1,
+                        heading_path="",
+                        token_count=2,
+                    ),
+                ],
+                parser_name="example",
+                parser_version="1",
+                chunking_strategy="example",
+                archive_metadata={"city": "Peachtree City"},
+                user_manifest={
+                    "fields": [
+                        {
+                            "name": "city",
+                            "kind": "string",
+                            "scope": "document",
+                            "embed": True,
+                            "hint": "City on the cover sheet.",
+                        }
+                    ]
+                },
+            )
+
+    class Embedder:
+        model_name = "embed-flag-test"
+        dimension = 2
+        normalization = "l2"
+
+        def embed(self, texts):
+            seen.extend(texts)
+            return np.asarray([[1.0, 0.0] for _ in texts], dtype=np.float32)
+
+    register_ingest_pipeline("embed-flag-example", lambda _variant: Pipeline())
+    try:
+        convert(str(pdf), str(out), parser="embed-flag-example", embedding_function=Embedder())
+        document = VeraDocument.open(out)
+        try:
+            stored = document.metadata["user_manifest"]
+        finally:
+            document.close()
+    finally:
+        reset_ingest_pipeline_registry()
+    assert seen[0] == "Lot is 2 acres\ncity: Peachtree City"
+    assert seen[1] == "city: Peachtree City\nAlready folded"
+    assert seen[1].count("city: Peachtree City") == 1
+    assert stored["embed_verified"] is True
+    assert stored["fields"][0]["embed"] is True

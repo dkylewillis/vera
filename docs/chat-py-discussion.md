@@ -14,7 +14,7 @@ Improvements noticed while tracing the app, in the order they came up. Add to th
 
   `write_markdown` is already in the tool list, but the system message also always says: if the user asks for a report, document, or file, call `write_markdown` and keep the chat reply short. That extra nudge should go. Claude Code, Cursor, and Cline register a general Write tool and put "when to use this" in the tool description, not in a standing "if they ask for a report, call this" sentence. Vera should follow that pattern. Aider is the odd one out: it has no tools and parses file writes out of the reply.
 
-- Give the agent a metadata map of each file in scope, including each field's hint, library name, available documents, and key document-level metadata, as readable context in the system message rather than as a binding. Done for storage and for a first rendering. Plugins emit the map at ingest into `archive_metadata.metadata_map`. Chat re-reads that row on every answer, including a retry, and can backfill archives that predate the row. When `answer()` builds the system message, it emits each distinct map once and lists the files that share it. Each archive keeps its own full copy. Dedup is only in that rendering step, not in storage.
+- Give the agent a user manifest of each file in scope, including each field's hint, library name, available documents, and key document-level metadata, as readable context in the system message rather than as a binding. Done for storage and for a first rendering. Plugins emit the map at ingest into `archive_metadata.user_manifest`. Chat re-reads that row on every answer, including a retry, and can backfill archives that predate the row. When `answer()` builds the system message, it emits each distinct map once and lists the files that share it. Each archive keeps its own full copy. Dedup is only in that rendering step, not in storage.
 
   The map is the point: field names, types, nesting such as document, sheet, and region, which fields are searchable or filterable, and the per-field hint. Hint is the natural-language instruction on each plansheet field card, stored as the key `hint` in `vera-ingest-vision` `manifest.py` and labeled "What to look for" in the form. It tells the model what to do with that field. Library name, the documents in scope, and the key document-level values sit on that map. Append it in `answer()` the same way as the attachments note and the bindings lines. Not a locked tool argument. Not implemented.
 
@@ -46,7 +46,7 @@ system message
 |    From the mode file or a slash command.                        |
 |    States the locked value. Not the library context.             |
 +------------------------------------------------------------------+
-| 4. Metadata map                          when a scope is open    |
+| 4. User manifest                          when a scope is open    |
 |    Field names, types, document/sheet/region nesting, which      |
 |    fields are searchable or filterable, and each field's hint    |
 |    ("What to look for"). Includes library name, available        |

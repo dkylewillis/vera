@@ -16,7 +16,13 @@ from vera_lab.lint import lint_document, lint_ingest_result
 from vera_lab.model import LabBlock, LabChunk, LabDocument, LabPage, lab_document_from_ingest_result
 from vera_lab.report import build_report
 from vera_lab.run import load_live_document, validate_pipeline_options
-from vera_lab.schema import build_key_schema
+from vera_lab.schema import (
+    FORMAT_HEADER_KEYS,
+    SCHEMA_EDGES,
+    VIEWER_BLOCKS_FIELDS,
+    VIEWER_PAGES_FIELDS,
+    build_key_schema,
+)
 from vera_lab.stats import compute_stats
 
 
@@ -318,6 +324,27 @@ def test_archive_round_trip(tmp_path: Path):
     assert schema["convert_keys"]["parser_name"] == "pymupdf"
     assert "page_start" in schema["base_chunk_keys"]
     assert "chunks" in schema["tables"]
+    model = schema["model"]
+    assert [node["id"] for node in model["nodes"]] == [
+        "vera_metadata",
+        "attachments",
+        "chunks",
+        "embeddings",
+        "chunk_attachments",
+        "chunks_fts",
+    ]
+    assert len(model["edges"]) == len(SCHEMA_EDGES) == 5
+    nodes_by_id = {node["id"]: node for node in model["nodes"]}
+    vera_fields = {f["name"]: f for f in nodes_by_id["vera_metadata"]["fields"]}
+    assert set(vera_fields) == set(FORMAT_HEADER_KEYS)
+    assert vera_fields["format_name"]["present"] is True
+    assert vera_fields["format_version"]["value"] == schema["format_keys"]["format_version"]
+    attachments_children = {c["id"]: c for c in nodes_by_id["attachments"]["children"]}
+    assert attachments_children["viewer_pages"]["count"] == len(document["pages"])
+    assert attachments_children["viewer_blocks"]["count"] == len(document["blocks"])
+    assert nodes_by_id["chunks"]["count"] == len(document["chunks"])
+    assert 'id="metadata-expand"' in html
+    assert 'id="schema-expand"' in html
 
 
 def test_key_schema_splits_format_convert_and_pipeline():
@@ -363,6 +390,143 @@ def test_key_schema_splits_format_convert_and_pipeline():
     assert by_key["cd_sheet_number"]["values"]["C100"] == 1
     assert "values" not in by_key["cd_description"]
     assert by_key["cd_description"]["record_types"] == ["detail"]
+
+    # Reconciled model tree shares one structure between Schema and Metadata.
+    model = schema["model"]
+    assert [node["id"] for node in model["nodes"]] == [
+        "vera_metadata",
+        "attachments",
+        "chunks",
+        "embeddings",
+        "chunk_attachments",
+        "chunks_fts",
+    ]
+    assert [edge["label"] for edge in model["edges"]] == [edge["label"] for edge in SCHEMA_EDGES]
+
+    nodes_by_id = {node["id"]: node for node in model["nodes"]}
+    vera_node = nodes_by_id["vera_metadata"]
+    vera_fields = {field["name"]: field for field in vera_node["fields"]}
+    assert list(vera_fields) == list(FORMAT_HEADER_KEYS)
+    assert vera_fields["format_version"]["type"] == "string"
+    assert vera_fields["format_version"]["present"] is True
+    assert vera_fields["format_version"]["value"] == "0.2"
+    assert vera_fields["default_embedding_dimension"]["type"] == "integer"
+    assert vera_fields["created_at"]["present"] is False
+    assert "value" not in vera_fields["created_at"]
+
+    archive_node = vera_node["children"][0]
+    assert archive_node["id"] == "archive_metadata"
+    archive_fields = {field["name"]: field for field in archive_node["fields"]}
+    assert archive_fields["parser_name"]["origin"] == "default"
+    assert archive_fields["parser_name"]["value"] == "vision"
+    assert archive_fields["company"]["origin"] == "pipeline"
+    assert archive_fields["company"]["value"] == "GRID"
+    ocr_node = next(child for child in archive_node["children"] if child["id"] == "ocr")
+    assert ocr_node["fields"][0]["name"] == "ocr_engine"
+    assert ocr_node["fields"][0]["value"] == "tesseract"
+
+    attachments_children = {child["id"]: child for child in nodes_by_id["attachments"]["children"]}
+    assert [f["name"] for f in attachments_children["viewer_pages"]["fields"]] == [
+        name for name, _ in VIEWER_PAGES_FIELDS
+    ]
+    assert [f["name"] for f in attachments_children["viewer_blocks"]["fields"]] == [
+        name for name, _ in VIEWER_BLOCKS_FIELDS
+    ]
+
+    metadata_json = nodes_by_id["chunks"]["children"][0]
+    assert metadata_json["id"] == "metadata_json"
+    assert [f["name"] for f in metadata_json["fields"]] == ["page_end", "page_start"]
+    meta_children = {child["id"]: child for child in metadata_json["children"]}
+    assert meta_children["pipeline"]["name"] == "vision 0.2.0"
+    pipeline_fields = {f["name"]: f for f in meta_children["pipeline"]["fields"]}
+    assert pipeline_fields["record_type"]["type"] == "string"
+    assert pipeline_fields["record_type"]["values"] == {"detail": 1, "sheet": 1}
+    assert "regions" not in meta_children
+    sections = {section["id"]: section for section in schema["model"]["sections"]}
+    assert list(sections) == ["document", "extraction", "embedding", "storage"]
+    assert sections["storage"]["collapsed_by_default"] is True
+    extraction_children = {
+        child["id"]: child for child in sections["extraction"]["nodes"][0]["children"]
+    }
+    located = {field["name"]: field for field in extraction_children["extraction_fields"]["fields"]}
+    assert located["page_bbox"]["location"] == {
+        "kind": "page_bbox",
+        "page_number": 1,
+        "bbox": [0.0, 0.0, 1.0, 1.0],
+    }
+
+
+def test_key_schema_live_mode_keeps_format_fields_absent():
+    schema = build_key_schema(
+        chunk_metadata=[{"page_start": 1, "page_end": 1}],
+        parser_name="pymupdf",
+        counts={"pages": 2, "blocks": 5, "chunks": 1},
+    )
+    vera_node = schema["model"]["nodes"][0]
+    assert vera_node["id"] == "vera_metadata"
+    assert [f["name"] for f in vera_node["fields"]] == list(FORMAT_HEADER_KEYS)
+    assert all(f["present"] is False for f in vera_node["fields"])
+    assert vera_node["children"][0]["id"] == "archive_metadata"
+
+
+def test_key_schema_propagates_user_manifest_embed_flags():
+    schema = build_key_schema(
+        archive_metadata={
+            "parser_name": "vision",
+            "document": {"city": "Peachtree City"},
+            "user_manifest": {
+                "fields": [
+                    {
+                        "name": "city",
+                        "title": "City",
+                        "kind": "string",
+                        "scope": "document",
+                        "embed": False,
+                        "hint": "City on the cover sheet.",
+                    },
+                    {
+                        "name": "cd_detail_type",
+                        "title": "Detail type",
+                        "kind": "enum",
+                        "scope": "region",
+                        "embed": True,
+                        "hint": "What the detail draws.",
+                    },
+                ]
+            },
+        },
+        chunk_metadata=[
+            {
+                "page_start": 1,
+                "cd_detail_type": "section",
+            }
+        ],
+    )
+    assert schema["embed_flags"] == {"city": False, "cd_detail_type": True}
+    nodes_by_id = {node["id"]: node for node in schema["model"]["nodes"]}
+    archive_node = nodes_by_id["vera_metadata"]["children"][0]
+    archive_children = {child["id"]: child for child in archive_node["children"]}
+    city_field = next(f for f in archive_children["document"]["fields"] if f["name"] == "city")
+    assert city_field["embed"] is False
+    mm_fields_node = archive_children["user_manifest"]["children"][0]
+    assert mm_fields_node["id"] == "fields"
+    assert mm_fields_node["card_kind"] == "user_manifest_fields"
+    sections = {section["id"]: section for section in schema["model"]["sections"]}
+    assert [section["id"] for section in schema["model"]["sections"]] == [
+        "document",
+        "extraction",
+        "embedding",
+        "storage",
+    ]
+    routing = next(node for node in sections["embedding"]["nodes"] if node["id"] == "embed_routing")
+    routed = {child["id"]: child for child in routing["children"]}
+    assert [field["name"] for field in routed["embedded"]["fields"]] == ["cd_detail_type"]
+    assert [field["name"] for field in routed["filter_only"]["fields"]] == ["city"]
+
+    metadata_json = nodes_by_id["chunks"]["children"][0]
+    pipeline_node = next(c for c in metadata_json["children"] if c["id"] == "pipeline")
+    detail_field = next(f for f in pipeline_node["fields"] if f["name"] == "cd_detail_type")
+    assert detail_field["embed"] is True
 
 
 def test_compare_mode_emits_multiple_runs(tmp_path: Path):

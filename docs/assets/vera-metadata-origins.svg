@@ -1,0 +1,256 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 842" width="1120" height="842" role="img" aria-label="Diagram of VERA metadata construction from inputs through ingest and convert into the VERA file">
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#6ea0f7"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#10b981"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: Consolas, "Courier New", ui-monospace, monospace; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+      .title { fill: #f8fafc; font-size: 18px; font-weight: 600; text-anchor: middle; }
+      .subtitle { fill: #94a3b8; font-size: 11.5px; font-weight: 400; text-anchor: middle; }
+      .legend-text { fill: #cbd5e1; font-size: 10.5px; font-weight: 500; }
+      .stage-tag { fill: #64748b; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; }
+
+      .panel { fill: #10141b; stroke: #475569; stroke-width: 1.4; }
+      .panel-pill { fill: #0a0c10; }
+      .panel-title { fill: #f8fafc; font-size: 13px; font-weight: 600; text-anchor: middle; }
+
+      .box-blue { fill: #111c2d; stroke: #3b82f6; stroke-width: 1.5; }
+      .box-amber { fill: #231b0e; stroke: #f59e0b; stroke-width: 1.5; }
+
+      .card-bg { fill: #141923; stroke: #2b3547; stroke-width: 1.2; }
+      .card-companion { fill: #121721; stroke: #334155; stroke-width: 1.1; }
+      .card-title { fill: #f8fafc; font-size: 13.5px; font-weight: 600; }
+      .card-title-center { fill: #f8fafc; font-size: 13.5px; font-weight: 600; text-anchor: middle; }
+      .card-sub { fill: #e2e8f0; font-size: 10.8px; font-weight: 500; }
+      .card-sub-center { fill: #cbd5e1; font-size: 11px; font-weight: 400; text-anchor: middle; }
+      .card-muted { fill: #94a3b8; font-size: 9.8px; font-weight: 400; }
+      .card-muted-center { fill: #94a3b8; font-size: 10px; font-weight: 400; text-anchor: middle; }
+      .cols-line { fill: #93c5fd; font-size: 9.6px; font-weight: 500; }
+
+      .nested-amber { fill: #1e180d; stroke: #f59e0b; stroke-width: 1.1; }
+      .nested-dashed { fill: #121721; stroke: #64748b; stroke-width: 1.1; stroke-dasharray: 4 3; }
+
+      .badge-embed { fill: #112920; stroke: #10b981; stroke-width: 1; }
+      .badge-embed-text { fill: #7dd3a7; font-size: 9.6px; font-weight: 600; text-anchor: middle; }
+      .badge-filter { fill: #1a202c; stroke: #64748b; stroke-width: 1; stroke-dasharray: 3 2; }
+      .badge-filter-text { fill: #94a3b8; font-size: 9.6px; font-weight: 600; text-anchor: middle; }
+
+      .edge-blue { fill: none; stroke: #6ea0f7; stroke-width: 1.5; }
+      .edge-amber { fill: none; stroke: #f59e0b; stroke-width: 1.5; }
+      .edge-green { fill: none; stroke: #10b981; stroke-width: 1.5; }
+      .edge-pill { fill: #0a0c10; }
+      .edge-label { fill: #cbd5e1; font-size: 10px; font-weight: 500; text-anchor: middle; }
+    </style>
+  </defs>
+
+  <!-- Dark canvas -->
+  <rect x="0" y="0" width="1120" height="842" rx="12" fill="#0a0c10"/>
+
+  <!-- Header -->
+  <text x="560" y="34" class="title">VERA Metadata Origins</text>
+  <text x="560" y="54" class="subtitle">How inputs flow through ingest and convert into the VERA file</text>
+
+  <!-- Legend -->
+  <g transform="translate(214, 68)">
+    <rect x="0" y="0" width="10" height="10" rx="2" fill="#3b82f6"/>
+    <text x="16" y="9" class="legend-text">Default / Convert keys</text>
+
+    <rect x="166" y="0" width="10" height="10" rx="2" fill="#f59e0b"/>
+    <text x="182" y="9" class="legend-text">Pipeline / Extraction / Caller</text>
+
+    <rect x="366" y="0" width="10" height="10" rx="2" fill="#10b981"/>
+    <text x="382" y="9" class="legend-text">Embedded (embed: true)</text>
+
+    <rect x="536" y="0" width="10" height="10" rx="2" fill="#1a202c" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 2"/>
+    <text x="552" y="9" class="legend-text">Filter-only / Backfill</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- STAGE 1: INPUTS                                           -->
+  <!-- ========================================================= -->
+  <text x="48" y="102" class="stage-tag">1 · INPUTS</text>
+
+  <g>
+    <rect x="48" y="112" width="320" height="72" rx="10" class="box-blue"/>
+    <text x="208" y="135" class="card-title-center">Document file</text>
+    <text x="208" y="153" class="card-sub-center">PDF · Markdown · Office</text>
+    <text x="208" y="170" class="card-muted-center">bytes · filename · SHA-256 hash · MIME type · pages</text>
+  </g>
+
+  <g>
+    <rect x="400" y="112" width="320" height="72" rx="10" class="box-amber"/>
+    <text x="560" y="135" class="card-title-center">Extraction manifest</text>
+    <text x="560" y="153" class="card-sub-center">Declared fields (<tspan class="mono">extraction_manifest</tspan>)</text>
+    <text x="560" y="170" class="card-muted-center">name · kind · scope · embed · hint · optional location</text>
+  </g>
+
+  <g>
+    <rect x="752" y="112" width="320" height="72" rx="10" class="box-amber"/>
+    <text x="912" y="135" class="card-title-center">Caller <tspan class="mono">--metadata</tspan></text>
+    <text x="912" y="153" class="card-sub-center">Explicit tags passed to <tspan class="mono">convert()</tspan></text>
+    <text x="912" y="170" class="card-muted-center">scalar KEY=VALUE stamped on header &amp; every chunk</text>
+  </g>
+
+  <!-- Arrows from Inputs -->
+  <path d="M 208 184 L 208 218" class="edge-blue" marker-end="url(#arrow-blue)"/>
+  <path d="M 560 184 L 560 218" class="edge-amber" marker-end="url(#arrow-amber)"/>
+  <path d="M 912 184 L 912 316" class="edge-amber" marker-end="url(#arrow-amber)"/>
+  <rect x="854" y="242" width="116" height="20" rx="4" class="edge-pill"/>
+  <text x="912" y="256" class="edge-label">caller tags</text>
+
+  <!-- ========================================================= -->
+  <!-- STAGE 2: INGEST & CONVERT                                 -->
+  <!-- ========================================================= -->
+  <text x="48" y="210" class="stage-tag">2 · INGEST &amp; CONVERT</text>
+
+  <g>
+    <rect x="48" y="220" width="672" height="64" rx="10" class="box-amber"/>
+    <text x="384" y="244" class="card-title-center">Ingest / extraction plugin</text>
+    <text x="384" y="263" class="card-sub-center">Parses pages, blocks &amp; chunks · extracts field values with optional location (page, bbox, size, block_id)</text>
+    <text x="384" y="277" class="card-muted-center">Returns <tspan class="mono">IngestResult</tspan>: parser info, OCR diagnostics, chunk metadata, archive scalars &amp; <tspan class="mono">user_manifest</tspan> cards</text>
+  </g>
+
+  <path d="M 384 284 L 384 316" class="edge-amber" marker-end="url(#arrow-amber)"/>
+  <rect x="234" y="290" width="300" height="19" rx="4" class="edge-pill"/>
+  <text x="384" y="303" class="edge-label">IngestResult (chunks · fields · location · user_manifest)</text>
+
+  <g>
+    <rect x="48" y="318" width="1024" height="66" rx="10" class="box-blue"/>
+    <text x="560" y="343" class="card-title-center">Convert (<tspan class="mono">convert()</tspan>)</text>
+    <text x="560" y="363" class="card-sub-center">Stamps header &amp; chunk metadata · folds <tspan class="mono" fill="#7dd3a7">embed: true</tspan> fields into vectors · writes the VERA file</text>
+  </g>
+
+  <!-- Three aligned vertical arrows straight onto the VERA file node -->
+  <path d="M 227 384 L 227 438" class="edge-blue" marker-end="url(#arrow-blue)"/>
+  <rect x="150" y="400" width="154" height="19" rx="4" class="edge-pill"/>
+  <text x="227" y="413" class="edge-label">header &amp; user manifest</text>
+
+  <path d="M 560 384 L 560 438" class="edge-amber" marker-end="url(#arrow-amber)"/>
+  <rect x="478" y="400" width="164" height="19" rx="4" class="edge-pill"/>
+  <text x="560" y="413" class="edge-label">chunks &amp; metadata_json</text>
+
+  <path d="M 893 384 L 893 438" class="edge-green" marker-end="url(#arrow-green)"/>
+  <rect x="816" y="400" width="154" height="19" rx="4" class="edge-pill"/>
+  <text x="893" y="413" class="edge-label">vectors &amp; embed text</text>
+
+  <!-- ========================================================= -->
+  <!-- STAGE 3: VERA FILE (SQLITE SCHEMA v0.2)                   -->
+  <!-- ========================================================= -->
+  <rect x="48" y="440" width="1024" height="382" rx="14" class="panel"/>
+  <text x="70" y="464" class="card-title">VERA file</text>
+  <text x="148" y="464" class="card-muted">SQLite archive schema (v0.2)</text>
+  <text x="1050" y="464" class="card-muted" text-anchor="end">Output of convert() · read by search, chat, CLI, MCP &amp; vera-lab</text>
+
+  <g transform="translate(0, 20)">
+  <!-- Table 1: vera_metadata -->
+  <g>
+    <rect x="70" y="454" width="314" height="252" rx="10" class="card-bg"/>
+    <rect x="70" y="454" width="314" height="5" rx="2.5" fill="#3b82f6"/>
+    <text x="86" y="480" class="card-title mono">vera_metadata</text>
+    <text x="368" y="480" class="cols-line mono" text-anchor="end">key · value</text>
+
+    <circle cx="91" cy="503" r="3.5" fill="#3b82f6"/>
+    <text x="103" y="507" class="card-sub">Format &amp; embedding headers</text>
+    <text x="103" y="520" class="card-muted mono">format_version · created_at · default_embed*</text>
+
+    <circle cx="91" cy="542" r="3.5" fill="#3b82f6"/>
+    <text x="103" y="546" class="card-sub"><tspan class="mono">archive_metadata</tspan> · file &amp; parser facts</text>
+    <text x="103" y="559" class="card-muted mono">title · source_file_name · hash · page_count</text>
+    <text x="103" y="572" class="card-muted mono">parser_name · version · chunking_strategy · ocr</text>
+
+    <circle cx="91" cy="595" r="3.5" fill="#f59e0b"/>
+    <text x="103" y="599" class="card-sub">Caller tags &amp; plugin archive facts</text>
+    <text x="103" y="612" class="card-muted"><tspan class="mono">--metadata</tspan> scalars · nested <tspan class="mono">document.*</tspan> fields</text>
+
+    <!-- Nested user_manifest inside archive_metadata -->
+    <rect x="86" y="628" width="282" height="64" rx="7" class="nested-amber"/>
+    <text x="98" y="646" class="card-sub" fill="#fcd34d"><tspan class="mono">user_manifest</tspan> (stored field cards)</text>
+    <text x="98" y="661" class="card-muted">name · kind · scope · embed · hint · optional location</text>
+    <text x="98" y="675" class="card-muted">stamped <tspan class="mono" fill="#7dd3a7">embed_verified: true</tspan> by <tspan class="mono">convert()</tspan></text>
+  </g>
+
+  <!-- Table 2: chunks -->
+  <g>
+    <rect x="403" y="454" width="314" height="252" rx="10" class="card-bg"/>
+    <rect x="403" y="454" width="314" height="5" rx="2.5" fill="#f59e0b"/>
+    <text x="419" y="480" class="card-title mono">chunks</text>
+    <text x="701" y="480" class="cols-line mono" text-anchor="end">chunk_id · text · metadata_json</text>
+
+    <circle cx="424" cy="503" r="3.5" fill="#3b82f6"/>
+    <text x="436" y="507" class="card-sub">Base keys in <tspan class="mono">metadata_json</tspan></text>
+    <text x="436" y="520" class="card-muted mono">document_id · source_filename · page_start</text>
+    <text x="436" y="533" class="card-muted mono">page_end · heading_path · token_count</text>
+
+    <circle cx="424" cy="559" r="3.5" fill="#f59e0b"/>
+    <text x="436" y="563" class="card-sub">Pipeline keys &amp; extraction fields</text>
+    <text x="436" y="576" class="card-muted">Plugin chunk keys, <tspan class="mono">record_type</tspan>, nested <tspan class="mono">sheet.*</tspan></text>
+
+    <circle cx="424" cy="603" r="3.5" fill="#f59e0b"/>
+    <text x="436" y="607" class="card-sub">Optional location &amp; on-disk <tspan class="mono">regions</tspan></text>
+    <text x="436" y="620" class="card-muted mono">page_number · bbox · page_width · page_height</text>
+    <text x="436" y="633" class="card-muted"><tspan class="mono">block_id</tspan> · highlight geometry stays readable on disk</text>
+
+    <circle cx="424" cy="660" r="3.5" fill="#f59e0b"/>
+    <text x="436" y="664" class="card-sub">Caller <tspan class="mono">--metadata</tspan> tags copied</text>
+    <text x="436" y="677" class="card-muted">Written onto every chunk so <tspan class="mono">--where</tspan> filters</text>
+    <text x="436" y="690" class="card-muted">match both single-file and corpus search</text>
+  </g>
+
+  <!-- Table 3: embeddings -->
+  <g>
+    <rect x="736" y="454" width="314" height="252" rx="10" class="card-bg"/>
+    <rect x="736" y="454" width="314" height="5" rx="2.5" fill="#10b981"/>
+    <text x="752" y="480" class="card-title mono">embeddings</text>
+    <text x="1034" y="480" class="cols-line mono" text-anchor="end">chunk_id · model · vector</text>
+
+    <circle cx="757" cy="503" r="3.5" fill="#3b82f6"/>
+    <text x="769" y="507" class="card-sub">Base vector text</text>
+    <text x="769" y="520" class="card-muted"><tspan class="mono">chunk.embedding_text</tspan> (if set) or <tspan class="mono">chunk.text</tspan></text>
+
+    <rect x="752" y="534" width="80" height="20" rx="10" class="badge-embed"/>
+    <text x="792" y="547.5" class="badge-embed-text">Embedded</text>
+    <text x="841" y="547.5" class="card-sub"><tspan class="mono">embed: true</tspan> fields</text>
+    <text x="752" y="566" class="card-muted"><tspan class="mono">compose_embedding_text()</tspan> appends <tspan class="mono">name: value</tspan></text>
+    <text x="752" y="579" class="card-muted">once before calling the embedder</text>
+
+    <rect x="752" y="592" width="80" height="20" rx="10" class="badge-filter"/>
+    <text x="792" y="605.5" class="badge-filter-text">Filter-only</text>
+    <text x="841" y="605.5" class="card-sub"><tspan class="mono">embed: false</tspan> &amp; default keys</text>
+    <text x="752" y="623" class="card-muted">Stored for <tspan class="mono">--where</tspan> filters only · omitted from vectors</text>
+
+    <!-- Legacy backfill note -->
+    <rect x="752" y="634" width="282" height="58" rx="7" class="nested-dashed"/>
+    <text x="764" y="650" class="card-sub" fill="#cbd5e1">Legacy backfill (<tspan class="mono">backfill_user_manifest</tspan>)</text>
+    <text x="764" y="664" class="card-muted">Adds <tspan class="mono">user_manifest</tspan> without rebuilding vectors:</text>
+    <text x="764" y="678" class="card-muted mono">embed: false · declared_embed: true · unverified</text>
+  </g>
+
+  <!-- Companion SQLite tables row -->
+  <g>
+    <rect x="70" y="720" width="314" height="66" rx="8" class="card-companion"/>
+    <text x="86" y="741" class="card-sub mono" fill="#93c5fd">attachments</text>
+    <text x="368" y="741" class="card-muted mono" text-anchor="end">attachment_id · data · hash</text>
+    <text x="86" y="758" class="card-muted">Stores <tspan class="mono">source_original</tspan>, <tspan class="mono">viewer_pages</tspan>,</text>
+    <text x="86" y="772" class="card-muted"><tspan class="mono">viewer_blocks</tspan>, figure rasters &amp; plugin attachments</text>
+
+    <rect x="403" y="720" width="314" height="66" rx="8" class="card-companion"/>
+    <text x="419" y="741" class="card-sub mono" fill="#93c5fd">chunk_attachments</text>
+    <text x="701" y="741" class="card-muted mono" text-anchor="end">chunk_id · attachment_id · role</text>
+    <text x="419" y="758" class="card-muted">Links each chunk to its <tspan class="mono">source</tspan> and <tspan class="mono">figure</tspan></text>
+    <text x="419" y="772" class="card-muted">attachments (many-to-many join table)</text>
+
+    <rect x="736" y="720" width="314" height="66" rx="8" class="card-companion"/>
+    <text x="752" y="741" class="card-sub mono" fill="#93c5fd">chunks_fts</text>
+    <text x="1034" y="741" class="card-muted mono" text-anchor="end">FTS5 · chunk_id · text</text>
+    <text x="752" y="758" class="card-muted">Full-text keyword index synced with <tspan class="mono">chunks</tspan></text>
+    <text x="752" y="772" class="card-muted">for keyword and hybrid search</text>
+  </g>
+  </g>
+</svg>

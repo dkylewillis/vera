@@ -510,6 +510,40 @@ body:not(.show-other) .overlay.block.other { display: none; }
   margin: 0 0 1rem;
 }
 
+.model-section {
+  margin: 0 0 1.1rem;
+}
+
+.model-section-head {
+  margin: 0 0 0.25rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.storage-hood > .model-section-head {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.field-location {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.model-section-subtitle {
+  margin: 0 0 0.55rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.model-section-body .schema-map {
+  margin-bottom: 0.35rem;
+}
+
 .map-box {
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -564,6 +598,145 @@ body:not(.show-other) .overlay.block.other { display: none; }
   list-style: none;
   color: var(--key-default);
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.68rem;
+}
+
+.map-cols li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.field-type {
+  color: var(--muted);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.64rem;
+  font-weight: 400;
+}
+
+.map-count {
+  margin-left: 0.45rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-facts {
+  margin: 0.35rem 0 0.2rem;
+}
+
+.map-facts dt .field-type {
+  margin-left: 0.4rem;
+}
+
+.map-table-wrap {
+  margin: 0.35rem 0 0.2rem;
+}
+
+.value-absent {
+  color: var(--muted);
+}
+
+.embed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 999px;
+  padding: 0.05rem 0.42rem;
+  font-family: Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.embed-badge.embedded {
+  color: var(--heading);
+  background: color-mix(in srgb, var(--heading) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--heading) 42%, var(--border));
+}
+
+.embed-badge.not-embedded {
+  color: var(--muted);
+  background: var(--panel-2);
+  border: 1px dashed var(--border-strong);
+}
+
+.embed-icon {
+  width: 0.68rem;
+  height: 0.68rem;
+  flex: none;
+}
+
+.facts dt .embed-badge,
+.map-facts dt .embed-badge {
+  margin-left: 0.4rem;
+}
+
+.mm-cards {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.35rem 0 0.2rem;
+}
+
+.mm-card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  padding: 0.45rem 0.6rem;
+}
+
+.mm-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.mm-card-head .embed-badge {
+  margin-left: auto;
+}
+
+.mm-card-title {
+  color: var(--text-strong);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.mm-card-scope {
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.mm-card-key {
+  margin-top: 0.12rem;
+  color: var(--muted);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.68rem;
+}
+
+.mm-card-hint {
+  margin: 0.25rem 0 0;
+  color: var(--text);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.mm-card-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.3rem;
+}
+
+.mm-value-pill {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.05rem 0.4rem;
+  background: var(--panel-2);
+  color: var(--text);
   font-size: 0.68rem;
 }
 

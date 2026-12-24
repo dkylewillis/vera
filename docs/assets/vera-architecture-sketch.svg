@@ -97,7 +97,7 @@
     <text x="262" y="539" class="node-sub">.vera SQLite · Chunks</text>
 
     <rect x="346" y="486" width="140" height="80" rx="8" class="box-green"/>
-    <text x="416" y="520" class="node-title">Metadata Map</text>
+    <text x="416" y="520" class="node-title">User Manifest</text>
     <text x="416" y="539" class="node-sub">Field cards · Hints</text>
 
     <rect x="500" y="486" width="140" height="80" rx="8" class="box-green"/>

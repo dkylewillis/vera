@@ -94,16 +94,16 @@
     <text x="872" y="375" class="src-sub">If mode / command binds</text>
   </g>
 
-  <!-- Layer 5: Metadata map -->
+  <!-- Layer 5: User manifest -->
   <g>
     <circle cx="90" cy="439" r="14" fill="#1c3314" stroke="#76b900" stroke-width="1.4"/>
     <text x="90" y="439" class="step-num">5</text>
     <rect x="122" y="408" width="636" height="62" rx="8" class="bar-green"/>
-    <text x="140" y="433" class="bar-title">Metadata Map &amp; Scope Context</text>
+    <text x="140" y="433" class="bar-title">User Manifest &amp; Scope Context</text>
     <text x="140" y="453" class="bar-sub">Library name, open documents, header facts, and deduped field cards with extraction hints</text>
     <path d="M 780 439 L 760 439" class="feed" marker-end="url(#arrow-muted)"/>
     <rect x="780" y="417" width="184" height="44" rx="6" class="src-box"/>
-    <text x="872" y="435" class="src-title">metadata_map_block()</text>
+    <text x="872" y="435" class="src-title">user_manifest_block()</text>
     <text x="872" y="451" class="src-sub">If open scope has maps</text>
   </g>
 

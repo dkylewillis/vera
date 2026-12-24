@@ -1,9 +1,10 @@
 """Versioned extraction manifests shared by ingest plugins and libraries.
 
-A manifest lists attribute fields and layout region types. Convert validates
-it before a pipeline runs, including when that pipeline executes in a
-separate Python environment: the mapping travels on
-``pipeline_options["extraction_manifest"]``.
+A manifest lists fields. A field may carry optional location (page, bounding
+box, and page size). Older manifests that still list ``regions`` are read as
+those fields. Convert validates the manifest before a pipeline runs, including
+when that pipeline executes in a separate Python environment: the mapping
+travels on ``pipeline_options["extraction_manifest"]``.
 """
 
 from __future__ import annotations
@@ -29,6 +30,34 @@ class ExtractionManifestError(ValueError):
 
 
 @dataclass(frozen=True)
+class FieldLocation:
+    """Optional page and box for a field. Missing pieces stay unset."""
+
+    block_id: str | None = None
+    kind: str | None = None
+    page_number: int | None = None
+    bbox: tuple[float, float, float, float] | None = None
+    page_width: float | None = None
+    page_height: float | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        if self.block_id:
+            payload["block_id"] = self.block_id
+        if self.kind:
+            payload["kind"] = self.kind
+        if self.page_number is not None:
+            payload["page_number"] = self.page_number
+        if self.bbox is not None:
+            payload["bbox"] = list(self.bbox)
+        if self.page_width is not None:
+            payload["page_width"] = self.page_width
+        if self.page_height is not None:
+            payload["page_height"] = self.page_height
+        return payload
+
+
+@dataclass(frozen=True)
 class ExtractionAttribute:
     name: str
     type: str
@@ -36,10 +65,15 @@ class ExtractionAttribute:
     scope: str
     embed: bool = False
     values: tuple[str, ...] = ()
+    crop: bool = False
+    layout: bool = False
+    location: FieldLocation | None = None
 
 
 @dataclass(frozen=True)
 class ExtractionRegion:
+    """Compatibility view of a field that was declared as a layout region."""
+
     name: str
     hint: str
     crop: bool = False
@@ -50,26 +84,41 @@ class ExtractionManifest:
     id: str
     version: int
     attributes: tuple[ExtractionAttribute, ...]
-    regions: tuple[ExtractionRegion, ...]
+
+    @property
+    def regions(self) -> tuple[ExtractionRegion, ...]:
+        """Layout fields from a legacy ``regions`` list, as the old type."""
+        return tuple(
+            ExtractionRegion(item.name, item.hint, item.crop)
+            for item in self.attributes
+            if item.layout
+        )
 
     def as_dict(self) -> dict[str, Any]:
+        attributes: list[dict[str, Any]] = []
+        for item in self.attributes:
+            card: dict[str, Any] = {
+                "name": item.name,
+                "type": item.type,
+                "hint": item.hint,
+                "scope": item.scope,
+                "embed": item.embed,
+            }
+            if item.values:
+                card["values"] = list(item.values)
+            if item.crop:
+                card["crop"] = True
+            if item.layout:
+                card["layout"] = True
+            if item.location is not None:
+                location = item.location.as_dict()
+                if location:
+                    card["location"] = location
+            attributes.append(card)
         return {
             "id": self.id,
             "version": self.version,
-            "attributes": [
-                {
-                    "name": item.name,
-                    "type": item.type,
-                    "hint": item.hint,
-                    "scope": item.scope,
-                    "embed": item.embed,
-                    **({"values": list(item.values)} if item.values else {}),
-                }
-                for item in self.attributes
-            ],
-            "regions": [
-                {"name": item.name, "hint": item.hint, "crop": item.crop} for item in self.regions
-            ],
+            "attributes": attributes,
         }
 
     def content_hash(self) -> str:
@@ -84,6 +133,50 @@ def _reserved(name: str) -> bool:
     from .convert import _is_reserved_metadata_key
 
     return _is_reserved_metadata_key(name)
+
+
+def _optional_number(raw: Any, label: str) -> float | None:
+    if raw is None or raw == "":
+        return None
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        raise ExtractionManifestError(f"{label} must be a number")
+    return float(raw)
+
+
+def _field_location(raw: Any, label: str) -> FieldLocation | None:
+    """Read optional location from a field or a legacy region object."""
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping):
+        raise ExtractionManifestError(f"{label} location must be an object")
+    block_id = str(raw.get("block_id") or "").strip() or None
+    kind = str(raw.get("kind") or "").strip() or None
+    page = raw.get("page_number")
+    page_number: int | None
+    if page is None or page == "":
+        page_number = None
+    elif isinstance(page, bool) or not isinstance(page, int):
+        raise ExtractionManifestError(f"{label} page_number must be an integer")
+    else:
+        page_number = page
+    bbox_raw = raw.get("bbox")
+    bbox: tuple[float, float, float, float] | None = None
+    if bbox_raw is not None:
+        if not isinstance(bbox_raw, list) or len(bbox_raw) != 4:
+            raise ExtractionManifestError(f"{label} bbox must be four numbers")
+        coords: list[float] = []
+        for item in bbox_raw:
+            number = _optional_number(item, f"{label} bbox")
+            if number is None:
+                raise ExtractionManifestError(f"{label} bbox must be four numbers")
+            coords.append(number)
+        bbox = (coords[0], coords[1], coords[2], coords[3])
+    page_width = _optional_number(raw.get("page_width"), f"{label} page_width")
+    page_height = _optional_number(raw.get("page_height"), f"{label} page_height")
+    location = FieldLocation(block_id, kind, page_number, bbox, page_width, page_height)
+    if not location.as_dict():
+        return None
+    return location
 
 
 def _attribute(raw: Any, seen: set[str]) -> ExtractionAttribute:
@@ -119,10 +212,23 @@ def _attribute(raw: Any, seen: set[str]) -> ExtractionAttribute:
     embed = raw.get("embed", False)
     if not isinstance(embed, bool):
         raise ExtractionManifestError(f"attribute {name!r} embed must be true or false")
-    return ExtractionAttribute(name, kind, hint, scope, embed, values)
+    crop = raw.get("crop", False)
+    if not isinstance(crop, bool):
+        raise ExtractionManifestError(f"attribute {name!r} crop must be true or false")
+    layout = raw.get("layout", False)
+    if not isinstance(layout, bool):
+        raise ExtractionManifestError(f"attribute {name!r} layout must be true or false")
+    location_raw = raw.get("location")
+    if location_raw is None and any(
+        key in raw for key in ("block_id", "page_number", "bbox", "page_width", "page_height")
+    ):
+        location_raw = raw
+    location = _field_location(location_raw, f"attribute {name!r}")
+    return ExtractionAttribute(name, kind, hint, scope, embed, values, crop, layout, location)
 
 
-def _region(raw: Any, seen: set[str]) -> ExtractionRegion:
+def _region_as_attribute(raw: Any, seen: set[str]) -> ExtractionAttribute:
+    """Read a legacy region declaration as a field with optional location."""
     if not isinstance(raw, Mapping):
         raise ExtractionManifestError("each region must be an object")
     name = str(raw.get("name") or "").strip()
@@ -131,15 +237,26 @@ def _region(raw: Any, seen: set[str]) -> ExtractionRegion:
             f"region name {name!r} must start with a letter and use letters, digits, or _"
         )
     if name in seen:
-        raise ExtractionManifestError(f"duplicate region name {name!r}")
+        raise ExtractionManifestError(f"duplicate field name {name!r}")
     seen.add(name)
     hint = str(raw.get("hint") or "").strip()
     if not hint:
-        raise ExtractionManifestError(f"region {name!r} needs a hint")
+        raise ExtractionManifestError(f"field {name!r} needs a hint")
     crop = raw.get("crop", False)
     if not isinstance(crop, bool):
-        raise ExtractionManifestError(f"region {name!r} crop must be true or false")
-    return ExtractionRegion(name, hint, crop)
+        raise ExtractionManifestError(f"field {name!r} crop must be true or false")
+    location = _field_location(raw, f"field {name!r}")
+    return ExtractionAttribute(
+        name,
+        "string",
+        hint,
+        "region",
+        False,
+        (),
+        crop,
+        True,
+        location,
+    )
 
 
 def is_json_schema_document(payload: Any) -> bool:
@@ -215,15 +332,14 @@ def validate_extraction_manifest(
         raise ExtractionManifestError("manifest regions must be a list")
     if require_attributes and not raw_attributes:
         raise ExtractionManifestError("manifest needs an attributes list")
-    if require_regions and not raw_regions:
-        raise ExtractionManifestError("manifest needs a regions list")
-    if not raw_attributes and not raw_regions:
-        raise ExtractionManifestError("manifest needs at least one attribute or region")
-    seen_attributes: set[str] = set()
-    attributes = tuple(_attribute(item, seen_attributes) for item in raw_attributes)
-    seen_regions: set[str] = set()
-    regions = tuple(_region(item, seen_regions) for item in raw_regions)
-    return ExtractionManifest(manifest_id, version, attributes, regions)
+    seen: set[str] = set()
+    attributes = [_attribute(item, seen) for item in raw_attributes]
+    attributes.extend(_region_as_attribute(item, seen) for item in raw_regions)
+    if require_regions and not any(item.layout or item.location is not None for item in attributes):
+        raise ExtractionManifestError("manifest needs a field with location")
+    if not attributes:
+        raise ExtractionManifestError("manifest needs at least one field")
+    return ExtractionManifest(manifest_id, version, tuple(attributes))
 
 
 def manifest_from_options(
@@ -284,6 +400,70 @@ def normalize_string(value: Any) -> str:
     return _EDGE_PUNCT.sub("", text).strip()
 
 
+def _embed_shown(value: Any) -> str:
+    if value is None or value == "":
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return str(value)
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        parts = [_embed_shown(item) for item in value]
+        return ", ".join(part for part in parts if part)
+    return ""
+
+
+def compose_embedding_text(
+    chunk: Any,
+    *,
+    archive_metadata: Mapping[str, Any] | None = None,
+    user_manifest: Mapping[str, Any] | None = None,
+) -> str:
+    """Build the text sent to the embedder, folding in ``embed: true`` fields.
+
+    Starts from ``chunk.embedding_text`` when the pipeline already wrote one,
+    otherwise ``chunk.text``. Each embedded field is appended as ``name: value``
+    only when that line is not already in the text, so a plugin that folded the
+    field in itself is not duplicated.
+    """
+    provided = getattr(chunk, "embedding_text", None)
+    base = str(chunk.text if provided is None else provided or "")
+    text = base
+    if not isinstance(user_manifest, Mapping):
+        return text
+    fields = user_manifest.get("fields")
+    if not isinstance(fields, list):
+        return text
+    header = archive_metadata if isinstance(archive_metadata, Mapping) else {}
+    document = header.get("document")
+    if not isinstance(document, Mapping):
+        document = {}
+    chunk_metadata = getattr(chunk, "metadata", None)
+    if not isinstance(chunk_metadata, Mapping):
+        chunk_metadata = {}
+    for card in fields:
+        if not isinstance(card, Mapping) or card.get("embed") is not True:
+            continue
+        name = str(card.get("name") or "").strip()
+        if not name:
+            continue
+        scope = str(card.get("scope") or "document").strip().lower()
+        if scope in {"document", "set", "parent"}:
+            raw = header.get(name, document.get(name))
+        else:
+            raw = chunk_metadata.get(name)
+        shown = _embed_shown(raw)
+        if not shown:
+            continue
+        piece = f"{name}: {shown}"
+        if piece in text:
+            continue
+        text = f"{text}\n{piece}" if text else piece
+    return text
+
+
 def embedding_preview(
     manifest: ExtractionManifest,
     values: Mapping[str, Any],
@@ -332,9 +512,11 @@ def _card_scope(scope: str) -> str:
 
 
 def field_cards_document(manifest: ExtractionManifest | Mapping[str, Any]) -> dict[str, Any]:
-    """Field cards stored on each archive as ``archive_metadata["metadata_map"]``.
+    """Field cards stored on each archive as ``archive_metadata["user_manifest"]``.
 
     The shape matches a vision field card: name, kind, scope, embed, and hint.
+    A field may also carry ``crop`` and ``location`` (page, bbox, page size).
+    A legacy ``regions`` list on a mapping is folded into those fields.
     ``set`` and ``parent`` scopes are stored as ``document``.
     """
     if isinstance(manifest, ExtractionManifest):
@@ -344,6 +526,8 @@ def field_cards_document(manifest: ExtractionManifest | Mapping[str, Any]) -> di
         attributes = list(raw) if isinstance(raw, list) else []
     fields: list[dict[str, Any]] = []
     for item in attributes:
+        location: dict[str, Any] | None = None
+        crop = False
         if isinstance(item, ExtractionAttribute):
             name, kind, scope, embed, hint = (
                 item.name,
@@ -354,6 +538,9 @@ def field_cards_document(manifest: ExtractionManifest | Mapping[str, Any]) -> di
             )
             values: Any = list(item.values)
             title = ""
+            crop = item.crop
+            if item.location is not None:
+                location = item.location.as_dict() or None
         elif isinstance(item, Mapping):
             name = str(item.get("name") or "").strip()
             kind = str(item.get("kind") or item.get("type") or "string").strip()
@@ -362,6 +549,21 @@ def field_cards_document(manifest: ExtractionManifest | Mapping[str, Any]) -> di
             hint = str(item.get("hint") or "")
             values = item.get("values") or []
             title = str(item.get("title") or "")
+            crop = item.get("crop") is True
+            raw_location = item.get("location")
+            if isinstance(raw_location, Mapping):
+                location = {
+                    key: raw_location[key]
+                    for key in (
+                        "block_id",
+                        "kind",
+                        "page_number",
+                        "bbox",
+                        "page_width",
+                        "page_height",
+                    )
+                    if raw_location.get(key) not in (None, "")
+                } or None
         else:
             continue
         if not name:
@@ -377,5 +579,62 @@ def field_cards_document(manifest: ExtractionManifest | Mapping[str, Any]) -> di
             card["title"] = title
         if values:
             card["values"] = list(values)
+        if crop:
+            card["crop"] = True
+        if location:
+            card["location"] = location
         fields.append(card)
+    if isinstance(manifest, Mapping):
+        existing = {card["name"] for card in fields}
+        for region in manifest.get("regions") or []:
+            if not isinstance(region, Mapping):
+                continue
+            try:
+                folded = _region_as_attribute(region, set(existing))
+            except ExtractionManifestError:
+                continue
+            existing.add(folded.name)
+            folded_cards = field_cards_document(ExtractionManifest("folded", 1, (folded,)))
+            fields.extend(folded_cards["fields"])
     return {"fields": fields}
+
+
+def fields_from_region_records(records: list[Any] | None) -> list[dict[str, Any]]:
+    """Project stored chunk ``regions`` arrays onto fields with location.
+
+    Existing archives keep ``regions`` on chunk metadata. Callers that present
+    extraction fields use this view instead of a separate region bucket.
+    """
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for metadata in records or []:
+        if not isinstance(metadata, Mapping):
+            continue
+        regions = metadata.get("regions")
+        if not isinstance(regions, list):
+            continue
+        for region in regions:
+            if not isinstance(region, Mapping):
+                continue
+            try:
+                location = _field_location(region, "stored region")
+            except ExtractionManifestError:
+                location = None
+            payload = location.as_dict() if location is not None else {}
+            name = str(payload.get("kind") or "region")
+            grouped.setdefault(name, []).append(payload)
+    fields: list[dict[str, Any]] = []
+    for name in sorted(grouped):
+        locations = [item for item in grouped[name] if item]
+        field: dict[str, Any] = {
+            "name": name,
+            "type": "string",
+            "origin": "default",
+            "present": True,
+            "count": len(grouped[name]),
+        }
+        if locations:
+            field["location"] = locations[0]
+        if len(locations) > 1:
+            field["locations"] = locations
+        fields.append(field)
+    return fields

@@ -21,19 +21,14 @@ from vera_doc import (
     get_embedder,
 )
 from vera_doc.library import legacy_sibling_archive_path, sibling_archive_path
-from vera_doc.models import (
-    METADATA_DOCUMENT_ID,
-    METADATA_HEADING_PATH,
-    METADATA_PAGE_END,
-    METADATA_PAGE_START,
-    METADATA_SOURCE_FILENAME,
-)
+from .metadata_keys import is_reserved_metadata_key as _is_reserved_metadata_key
 from vera_doc.validation import validate_document
 
 from .cancellation import clear_user_skip, is_user_skip_error, raise_if_cancelled
 from .external import run_external_convert
 from .extraction import (
     EXTRACTION_OPTION_KEY,
+    compose_embedding_text,
     leaves_extraction_to_pipeline,
     validate_extraction_manifest,
 )
@@ -58,65 +53,6 @@ from .types import IngestBlock, IngestRequest, IngestResult
 
 class ReservedMetadataKeyError(ValueError):
     """Caller ``metadata`` collided with a reserved convert or format key."""
-
-
-_FORMAT_HEADER_KEYS = frozenset(
-    {
-        "format_name",
-        "format_version",
-        "created_at",
-        "created_by",
-        "creator_library",
-        "default_embedding_model",
-        "default_embedding_dimension",
-        "archive_metadata",
-        "default_embedding_normalization",
-    }
-)
-_CONVERT_OWNED_ARCHIVE_KEYS = frozenset(
-    {
-        "source_file_hash",
-        "source_file_name",
-        "source_mime_type",
-        "chunking_strategy",
-        "parser_name",
-        "parser_version",
-        "ocr",
-        "page_count",
-        "viewer_pages_attachment_id",
-        "viewer_blocks_attachment_id",
-        "source_attachment_id",
-        "ingest_warnings",
-        "ingest_notes",
-    }
-)
-_RESERVED_CALLER_METADATA_KEYS = frozenset(
-    {
-        *_FORMAT_HEADER_KEYS,
-        METADATA_PAGE_START,
-        METADATA_PAGE_END,
-        METADATA_HEADING_PATH,
-        METADATA_SOURCE_FILENAME,
-        METADATA_DOCUMENT_ID,
-        "token_count",
-        "regions",
-        # CLI/MCP JSON locators and get-protocol keys. Stamping these onto
-        # chunks lets metadata overwrite vera get / search transport fields.
-        "file",
-        "path",
-        "ok",
-        "error",
-        *_CONVERT_OWNED_ARCHIVE_KEYS,
-    }
-)
-
-
-def _is_reserved_metadata_key(key: str) -> bool:
-    return (
-        key in _RESERVED_CALLER_METADATA_KEYS
-        or key.startswith("_vera_")
-        or key.startswith("default_embedding_")
-    )
 
 
 def _pipeline_archive_metadata(metadata: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -686,8 +622,10 @@ def convert(
             archive_metadata["ingest_warnings"] = list(ingest_result.warnings)
         if ingest_result.notes:
             archive_metadata["ingest_notes"] = list(ingest_result.notes)
-        if ingest_result.metadata_map:
-            archive_metadata["metadata_map"] = dict(ingest_result.metadata_map)
+        if ingest_result.user_manifest:
+            stored_map = dict(ingest_result.user_manifest)
+            stored_map["embed_verified"] = True
+            archive_metadata["user_manifest"] = stored_map
         for extra in ingest_result.attachments:
             attachments.append(
                 AttachmentRecord(
@@ -703,8 +641,15 @@ def convert(
         # sets embedding_text when the vector should differ from the readable
         # text. Embed both here so the timing line counts every chunk; records
         # then carry vectors and the archive write does not embed them again.
+        user_manifest = archive_metadata.get("user_manifest") if ingest_result.user_manifest else None
         embed_texts = [
-            chunk.embedding_text if chunk.embedding_text is not None else chunk.text
+            compose_embedding_text(
+                chunk,
+                archive_metadata=archive_metadata,
+                user_manifest=user_manifest,
+            )
+            if user_manifest
+            else (chunk.embedding_text if chunk.embedding_text is not None else chunk.text)
             for chunk in chunks
         ]
         vectors_by_index: dict[int, Any] = {}

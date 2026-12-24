@@ -75,6 +75,39 @@ def test_number_and_string_coercion():
     assert normalize_string("  Peachtree City, ") == "Peachtree City"
 
 
+def test_legacy_regions_become_fields_with_location():
+    loaded = validate_extraction_manifest(
+        {
+            "id": "site",
+            "version": 1,
+            "regions": [
+                {
+                    "name": "title_block",
+                    "hint": "Title block.",
+                    "crop": True,
+                    "page_number": 1,
+                    "bbox": [0, 0, 10, 20],
+                    "page_width": 612,
+                    "page_height": 792,
+                    "block_id": "block_000001",
+                }
+            ],
+        }
+    )
+    assert loaded.regions[0].name == "title_block"
+    field = loaded.attributes[0]
+    assert field.layout is True
+    assert field.scope == "region"
+    assert field.location is not None
+    assert field.location.page_number == 1
+    assert field.location.bbox == (0.0, 0.0, 10.0, 20.0)
+    stored = loaded.as_dict()
+    assert "regions" not in stored
+    again = validate_extraction_manifest(stored)
+    assert again.attributes[0].location == field.location
+    assert again.regions[0].crop is True
+
+
 def test_manifest_allows_fields_only_unless_regions_are_required():
     fields_only = {
         "id": "contracts",
@@ -92,9 +125,9 @@ def test_manifest_allows_fields_only_unless_regions_are_required():
     loaded = validate_extraction_manifest(fields_only)
     assert loaded.id == "contracts"
     assert loaded.regions == ()
-    with pytest.raises(ExtractionManifestError, match="regions"):
+    with pytest.raises(ExtractionManifestError, match="location"):
         validate_extraction_manifest(fields_only, require_regions=True)
-    with pytest.raises(ExtractionManifestError, match="attribute or region"):
+    with pytest.raises(ExtractionManifestError, match="at least one field"):
         validate_extraction_manifest({"id": "empty", "version": 1, "attributes": [], "regions": []})
 
 

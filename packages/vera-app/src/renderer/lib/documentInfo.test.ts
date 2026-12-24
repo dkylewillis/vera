@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatChunkingStrategy, formatOcrSummary, metadataMapFields } from './documentInfo';
+import { formatChunkingStrategy, formatOcrSummary, userManifestFields } from './documentInfo';
 
 describe('formatChunkingStrategy', () => {
   it('formats heading-aware sliding windows', () => {
@@ -34,9 +34,9 @@ describe('formatOcrSummary', () => {
   });
 });
 
-describe('metadataMapFields', () => {
+describe('userManifestFields', () => {
   it('returns the stored field cards and drops cards with no name', () => {
-    expect(metadataMapFields({
+    expect(userManifestFields({
       fields: [
         {
           name: 'city',
@@ -61,7 +61,7 @@ describe('metadataMapFields', () => {
   });
 
   it('returns nothing when the archive has no map', () => {
-    expect(metadataMapFields(undefined)).toEqual([]);
-    expect(metadataMapFields({})).toEqual([]);
+    expect(userManifestFields(undefined)).toEqual([]);
+    expect(userManifestFields({})).toEqual([]);
   });
 });

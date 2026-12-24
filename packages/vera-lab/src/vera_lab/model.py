@@ -329,6 +329,12 @@ def lab_document_from_ingest_result(
             ],
             parser_name=result.parser_name,
             parser_version=result.parser_version,
+            counts={
+                "pages": len(pages),
+                "blocks": len(blocks),
+                "chunks": len(chunks),
+                "figures": len(figures),
+            },
         ),
     )
 
