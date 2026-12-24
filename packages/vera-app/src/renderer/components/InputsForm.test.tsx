@@ -2,7 +2,7 @@ import type { RJSFSchema } from '@rjsf/utils';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PipelineDescriptor } from '../../shared/contracts';
-import { addButtonLabel, defaultInputSection, formDataForSchema, inputItemKind, inputItemSummary, inputSections, InputsForm, mergePipelineFieldValues, optionsForPlugin, optionsFromFormData, parsePluginTemplate, pluginInputsSchema, serializePluginTemplate, templateToSave } from './InputsForm';
+import { addButtonLabel, defaultInputSection, formDataForSchema, inputItemKind, inputItemSummary, inputSections, InputsForm, mergePipelineFieldValues, optionsForPlugin, optionsFromFormData, parsePluginConfig, pluginConfigToSave, pluginInputsSchema, resolvePluginConfigFromFile, serializePluginConfig } from './InputsForm';
 
 const pymupdfDescriptor: PipelineDescriptor = {
   provider: 'pymupdf',
@@ -175,7 +175,7 @@ describe('InputsForm', () => {
     });
   });
 
-  it('renders descriptor fields from generated JSON Schema', () => {
+  it('renders descriptor fields from generated JSON Schema with a plugin config editor header', () => {
     const html = renderToStaticMarkup(
       <InputsForm
         descriptor={pymupdfDescriptor}
@@ -183,6 +183,11 @@ describe('InputsForm', () => {
         onChange={() => undefined}
       />,
     );
+    expect(html).toContain('Plugin config editor');
+    expect(html).toContain('>pymupdf<');
+    expect(html).toContain('Editing plugin config options for pymupdf');
+    expect(html).toContain('declared schema');
+    expect(html).not.toContain('Plugin config entries below');
     expect(html).toContain('Chunk size (words)');
     expect(html).toContain('Overlap (words)');
     expect(html).not.toContain('role="tablist"');
@@ -191,6 +196,18 @@ describe('InputsForm', () => {
     expect(html).toContain('OCR language');
     expect(html).toContain('value="500"');
     expect(html).toContain('value="75"');
+  });
+
+  it('omits the plugin config editor banner when rendering a standalone schema without a descriptor', () => {
+    const html = renderToStaticMarkup(
+      <InputsForm
+        schema={{ type: 'object', properties: { batch_size: { type: 'integer', title: 'Batch size' } } }}
+        values={{ batch_size: 32 }}
+        onChange={() => undefined}
+      />,
+    );
+    expect(html).not.toContain('Plugin config editor');
+    expect(html).toContain('Batch size');
   });
 
   it('keeps a custom OCR language string in the schema form', () => {
@@ -230,13 +247,20 @@ describe('InputsForm', () => {
     const html = renderToStaticMarkup(
       <InputsForm descriptor={plansheetDescriptor} values={{}} onChange={() => undefined} />,
     );
+    expect(html).toContain('Plugin config editor');
+    expect(html).toContain('>plansheet<');
+    expect(html).toContain('Building the plugin config for plansheet.');
+    expect(html).toContain('declared schema');
     expect(html).toContain('role="tablist"');
     expect(html).toMatch(/aria-selected="false"[^>]*>Settings</);
     expect(html).toMatch(/aria-selected="true"[^>]*>Extract</);
     const hiddenPanel = html.slice(html.indexOf('hidden=""'), html.lastIndexOf('role="tabpanel"'));
     expect(hiddenPanel).toContain('Default vision model');
     expect(hiddenPanel).toContain('Layout render DPI');
-    expect(html.slice(html.lastIndexOf('role="tabpanel"'))).toContain('What to look for');
+    const extractPanel = html.slice(html.lastIndexOf('role="tabpanel"'));
+    expect(extractPanel).toContain('Plugin config entries below follow plansheet');
+    expect(extractPanel).toContain('add, edit, reorder, or remove fields, sheets, and regions');
+    expect(extractPanel).toContain('What to look for');
     expect(html).toContain('Include the value in search text');
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('>Sheet number<');
@@ -248,19 +272,19 @@ describe('InputsForm', () => {
     expect(html).toContain('value="cd_sheet_title"');
     const saved = optionsFromFormData(schema!, formData, {});
     expect(saved.vlm_model).toBe('google/gemini-3-flash-preview');
-    expect(saved.extraction_manifest).toMatchObject({
+    expect(saved.plugin_config).toMatchObject({
       settings: { vlm_model: 'google/gemini-3-flash-preview' },
       extract: { fields: extract.fields },
     });
   });
 
-  it('loads a saved template for the plugin and otherwise uses the plugin default', () => {
+  it('loads a saved plugin config for the plugin and otherwise uses the plugin default', () => {
     const shipped = JSON.stringify(plansheetDescriptor.extraction_templates?.[0]?.manifest);
     expect(optionsForPlugin(plansheetDescriptor, undefined)).toEqual({});
     expect(optionsForPlugin(pymupdfDescriptor, undefined).chunk_size).toBe(500);
-    const saved = templateToSave(plansheetDescriptor, {
+    const saved = pluginConfigToSave(plansheetDescriptor, {
       vlm_model: 'local/model',
-      extraction_manifest: {
+      plugin_config: {
         settings: { vlm_model: 'local/model' },
         extract: {
           fields: [{ name: 'city', title: 'City', kind: 'string', hint: 'City.', embed: false }],
@@ -269,7 +293,7 @@ describe('InputsForm', () => {
       },
     });
     expect(saved.vlm_model).toBe('local/model');
-    const extract = (saved.extraction_manifest as { extract: { fields: { name: string }[] } }).extract;
+    const extract = (saved.plugin_config as { extract: { fields: { name: string }[] } }).extract;
     expect(extract.fields.map((field) => field.name)).toEqual(['city']);
     expect(JSON.stringify(plansheetDescriptor.extraction_templates?.[0]?.manifest)).toBe(shipped);
     const loaded = optionsForPlugin(plansheetDescriptor, saved);
@@ -278,19 +302,19 @@ describe('InputsForm', () => {
     expect(optionsForPlugin(pymupdfDescriptor, { chunk_size: 800 }).overlap).toBe(75);
   });
 
-  it('reads a saved template file and refuses the plugin schema', () => {
-    const saved = templateToSave(plansheetDescriptor, {
-      extraction_manifest: {
+  it('reads a saved plugin config file and refuses the plugin schema', () => {
+    const saved = pluginConfigToSave(plansheetDescriptor, {
+      plugin_config: {
         extract: {
           fields: [{ name: 'city', title: 'City', kind: 'string', hint: 'City.', embed: false }],
           regions: [],
         },
       },
     });
-    const parsed = parsePluginTemplate(serializePluginTemplate(saved));
+    const parsed = parsePluginConfig(serializePluginConfig(saved));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(parsed.options.vlm_model).toBe('google/gemini-3-flash-preview');
-    const wrapped = parsePluginTemplate(JSON.stringify({
+    const wrapped = parsePluginConfig(JSON.stringify({
       settings: { vlm_model: 'local/model' },
       extract: { fields: [], regions: [] },
     }));
@@ -298,9 +322,21 @@ describe('InputsForm', () => {
     if (wrapped.ok) {
       expect(optionsForPlugin(plansheetDescriptor, wrapped.options).vlm_model).toBe('local/model');
     }
-    const schemaFile = parsePluginTemplate(JSON.stringify(plansheetSchema));
-    expect(schemaFile).toEqual({ ok: false, error: 'That file is the plugin template, not a saved template.' });
-    expect(parsePluginTemplate('{')).toEqual({ ok: false, error: 'That file is not valid JSON.' });
+    const resolved = resolvePluginConfigFromFile(
+      plansheetDescriptor,
+      JSON.stringify({ settings: { vlm_model: 'attached/model' }, extract: { fields: [], regions: [] } }),
+    );
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect(resolved.options.vlm_model).toBe('attached/model');
+      expect(resolved.options.plugin_config).toEqual({
+        settings: { vlm_model: 'attached/model' },
+        extract: { fields: [], regions: [] },
+      });
+    }
+    const schemaFile = parsePluginConfig(JSON.stringify(plansheetSchema));
+    expect(schemaFile).toEqual({ ok: false, error: 'That file is the plugin schema, not a saved plugin config.' });
+    expect(parsePluginConfig('{')).toEqual({ ok: false, error: 'That file is not valid JSON.' });
     expect(JSON.stringify(plansheetDescriptor.extraction_templates?.[0]?.manifest)).toBe(JSON.stringify(plansheetSchema));
   });
 
@@ -349,7 +385,7 @@ describe('InputsForm', () => {
       },
     } as RJSFSchema;
     const form = formDataForSchema(schema, {
-      extraction_manifest: {
+      plugin_config: {
         settings: {},
         extract: {
           fields: [

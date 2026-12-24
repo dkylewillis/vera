@@ -34,10 +34,10 @@ describe('visionRulesToUpdate', () => {
     )).toEqual([]);
   });
 
-  it('omits extraction_manifest when renaming a plansheet rule', () => {
+  it('omits plugin_config when renaming a plansheet rule', () => {
     expect(visionRulesToUpdate(
       [{ folder: '', parser: 'plansheet', pipeline_options: {} }],
-      { ...config, extraction_manifest: { id: 'construction', version: 1 } },
+      { ...config, plugin_config: { id: 'construction', version: 1 } },
     )).toEqual([
       { folder: '', pipeline_options: config },
     ]);

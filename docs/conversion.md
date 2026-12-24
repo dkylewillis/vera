@@ -89,8 +89,8 @@ Convert sends each sheet to a vision model (OpenRouter by default,
 set attributes. Searchable text is the PDF text inside each box. Detail and
 view crops, descriptions, tags, and callouts such as `SEE DET 4/C-501` are
 stored on the archive. Vision does not apply a field list on its own.
-Pass `extraction_manifest` as a JSON object or as a path to one
-(`--pipeline-option extraction_manifest=construction.json`). A JSON Schema
+Pass `plugin_config` as a JSON object or as a path to one
+(`--pipeline-option plugin_config=construction.json`). A JSON Schema
 inputs document is handed to the pipeline unchanged. The construction
 template is that schema: settings, plus an extract document. Document-level
 fields (development type, lot size, and the other set-wide values) are resolved
@@ -101,10 +101,12 @@ disagreement is kept in the archive diagnostics (`document_discrepancies`) and
 in the convert warnings, and the resolved value is still searchable. Each sheet nested under that document carries its
 own fields and regions; sheet-level fields are copied onto the chunks from that
 sheet. A field tagged region stays on the one region that produced it. Desktop
-Convert uses it as the form and the starting values. A template saved for that
-reader replaces those values until you load another file. **Load template**
-and **Save template** read and write that one JSON file. The shipped template
-is not changed. Desktop
+Convert uses it as the form and the starting values. **Attach plugin config**
+binds a JSON plugin config file as the live source of truth for conversion —
+the form reflects the file, edits write back to it, and `convert()` reads the
+attached file's contents. **Save plugin config** writes the current inputs to a
+JSON file and attaches it; detaching returns to internal app settings. The
+shipped plugin schema is not changed. Desktop
 Convert previews one page and shows which fields stay metadata-only versus
 which text would be embedded. Drawings leave the machine when the default
 backend is used. There is no offline fallback.

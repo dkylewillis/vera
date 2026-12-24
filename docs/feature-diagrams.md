@@ -28,7 +28,7 @@
 - Plugins
 - Embeddings
 - OCR language packs
-- Extraction manifests
+- Plugin configs
 - Library health
 - Multi-library search
 - Retrieval evaluation

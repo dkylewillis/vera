@@ -1,0 +1,16 @@
+---
+description: Use "plugin config" everywhere instead of the old extraction-manifest name
+alwaysApply: true
+---
+
+# Plugin config
+
+The user-provided configuration passed to ingest plugins is the **plugin config**. Do not call it an extraction manifest.
+
+- Prose and UI: `plugin config`
+- Python, JSON, CLI `--pipeline-option`, and TypeScript keys: `plugin_config`
+- Classes and helpers follow the same stem, for example `PluginConfig`, `PluginConfigError`, `validate_plugin_config`, `pop_plugin_config`, and `PLUGIN_CONFIG_OPTION_KEY`
+
+The user manifest (`user_manifest`) is a different thing: it is the stored field-card object that `convert()` writes on the VERA file. The plugin config (`plugin_config`) is the input passed in `pipeline_options["plugin_config"]`.
+
+Do not add legacy fallbacks for `extraction_manifest`; use `plugin_config` exclusively.

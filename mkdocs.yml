@@ -105,6 +105,18 @@ extra_css:
 
 nav:
   - Home: index.md
+  - Developers:
+      - VERA guide: vera-guide.md
+      - Feature diagrams: feature-diagrams.md
+      - Architecture: architecture.md
+      - Desktop app architecture: desktop-app-architecture.md
+      - Conversion flow: conversion-flow.md
+      - Creating a pipeline plugin: creating-an-ingest-pipeline.md
+      - Creating an embedding provider: creating-an-embedding-provider.md
+      - Design & ADRs:
+          - Overview & ADR format: design/README.md
+          - "0001: Plugin config & conversion flow naming": design/0001-plugin-config-and-conversion-flow-naming.md
+          - Construction documents ingest design: design/construction-docs-ingest.md
   - Packages:
       - Choose a package: packages/index.md
       - API reference overview: reference/index.md
@@ -132,7 +144,7 @@ nav:
       - Overview and concepts: packages/vera-ingest.md
       - Guides:
           - Pipeline: pipeline.md
-          - Metadata origins: metadata-origins.md
+          - Conversion flow: conversion-flow.md
           - Convert documents: conversion.md
           - Creating a pipeline plugin: creating-an-ingest-pipeline.md
           - Additional source formats: multi-format-ingest.md

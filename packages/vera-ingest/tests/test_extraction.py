@@ -1,4 +1,4 @@
-"""Extraction manifest validation and library config identity."""
+"""Plugin config validation and library config identity."""
 
 import json
 from pathlib import Path
@@ -16,10 +16,10 @@ from vera_ingest import (
     reset_ingest_pipeline_registry,
 )
 from vera_ingest.extraction import (
-    ExtractionManifestError,
+    PluginConfigError,
     coerce_number,
     normalize_string,
-    validate_extraction_manifest,
+    validate_plugin_config,
 )
 from vera_ingest.library import (
     _PipelineResolver,
@@ -30,7 +30,7 @@ from vera_ingest.library import (
 )
 
 
-def _manifest() -> dict:
+def _plugin_config() -> dict:
     return {
         "id": "construction",
         "version": 1,
@@ -47,23 +47,23 @@ def _manifest() -> dict:
     }
 
 
-def test_manifest_rejects_reserved_and_duplicate_names():
-    payload = _manifest()
+def test_plugin_config_rejects_reserved_and_duplicate_names():
+    payload = _plugin_config()
     payload["attributes"].append(
         {"name": "regions", "type": "string", "scope": "set", "embed": False, "hint": "nope"}
     )
-    with pytest.raises(ExtractionManifestError, match="reserved"):
-        validate_extraction_manifest(payload)
-    payload = _manifest()
+    with pytest.raises(PluginConfigError, match="reserved"):
+        validate_plugin_config(payload)
+    payload = _plugin_config()
     payload["attributes"].append(dict(payload["attributes"][0]))
-    with pytest.raises(ExtractionManifestError, match="duplicate"):
-        validate_extraction_manifest(payload)
+    with pytest.raises(PluginConfigError, match="duplicate"):
+        validate_plugin_config(payload)
 
 
-def test_manifest_loads_from_a_json_file(tmp_path: Path):
+def test_plugin_config_loads_from_a_json_file(tmp_path: Path):
     path = tmp_path / "construction.json"
-    path.write_text(json.dumps(_manifest()), encoding="utf-8")
-    loaded = validate_extraction_manifest(str(path))
+    path.write_text(json.dumps(_plugin_config()), encoding="utf-8")
+    loaded = validate_plugin_config(str(path))
     assert loaded.id == "construction"
     assert loaded.attributes[0].name == "city"
 
@@ -76,7 +76,7 @@ def test_number_and_string_coercion():
 
 
 def test_legacy_regions_become_fields_with_location():
-    loaded = validate_extraction_manifest(
+    loaded = validate_plugin_config(
         {
             "id": "site",
             "version": 1,
@@ -103,12 +103,12 @@ def test_legacy_regions_become_fields_with_location():
     assert field.location.bbox == (0.0, 0.0, 10.0, 20.0)
     stored = loaded.as_dict()
     assert "regions" not in stored
-    again = validate_extraction_manifest(stored)
+    again = validate_plugin_config(stored)
     assert again.attributes[0].location == field.location
     assert again.regions[0].crop is True
 
 
-def test_manifest_allows_fields_only_unless_regions_are_required():
+def test_plugin_config_allows_fields_only_unless_regions_are_required():
     fields_only = {
         "id": "contracts",
         "version": 1,
@@ -122,13 +122,13 @@ def test_manifest_allows_fields_only_unless_regions_are_required():
             }
         ],
     }
-    loaded = validate_extraction_manifest(fields_only)
+    loaded = validate_plugin_config(fields_only)
     assert loaded.id == "contracts"
     assert loaded.regions == ()
-    with pytest.raises(ExtractionManifestError, match="location"):
-        validate_extraction_manifest(fields_only, require_regions=True)
-    with pytest.raises(ExtractionManifestError, match="at least one field"):
-        validate_extraction_manifest({"id": "empty", "version": 1, "attributes": [], "regions": []})
+    with pytest.raises(PluginConfigError, match="location"):
+        validate_plugin_config(fields_only, require_regions=True)
+    with pytest.raises(PluginConfigError, match="at least one field"):
+        validate_plugin_config({"id": "empty", "version": 1, "attributes": [], "regions": []})
 
 
 def test_descriptor_round_trips_extraction_capabilities_and_templates():
@@ -147,7 +147,7 @@ def test_descriptor_round_trips_extraction_capabilities_and_templates():
                 id="msa",
                 label="Master services agreement",
                 description="Standard commercial fields.",
-                manifest=_manifest(),
+                manifest=_plugin_config(),
             ),
         ),
     )
@@ -167,7 +167,7 @@ def test_preview_ingest_extraction_dispatches_to_registered_plugin():
                 "ok": True,
                 "path": source_path,
                 "page_number": page_number,
-                "manifest_id": manifest["id"] if manifest else "",
+                "config_id": manifest["id"] if manifest else "",
                 "options": pipeline_options,
             }
 
@@ -177,14 +177,14 @@ def test_preview_ingest_extraction_dispatches_to_registered_plugin():
             "contracts",
             "agreement.pdf",
             page_number=2,
-            manifest=_manifest(),
+            manifest=_plugin_config(),
             pipeline_options={"temperature": 0},
         )
         assert result == {
             "ok": True,
             "path": "agreement.pdf",
             "page_number": 2,
-            "manifest_id": "construction",
+            "config_id": "construction",
             "options": {"temperature": 0},
         }
     finally:
@@ -194,19 +194,19 @@ def test_preview_ingest_extraction_dispatches_to_registered_plugin():
 def test_saved_config_changes_the_pipeline_key_and_options(tmp_path: Path):
     init_library(str(tmp_path))
     save_extraction_config(
-        str(tmp_path), _manifest(), folder="Plans", parser="contracts", assign=True
+        str(tmp_path), _plugin_config(), folder="Plans", parser="contracts", assign=True
     )
     manifest = read_manifest(tmp_path)
     resolver = _PipelineResolver(manifest)
     parser, options = resolver.resolve("Plans/site.pdf")
     assert parser == "contracts"
-    assert options["extraction_manifest"]["id"] == "construction"
+    assert options["plugin_config"]["id"] == "construction"
     assert resolver.extraction_identity("Plans/site.pdf") == "construction@1"
     assert "construction@1" in resolver.wanted_key("Plans/site.pdf")
     listed = library_pipelines(str(tmp_path))
     assert listed["extraction_configs"][0]["id"] == "construction"
 
-    changed = _manifest()
+    changed = _plugin_config()
     changed["attributes"][0]["hint"] = "City or town of the site."
     saved = save_extraction_config(
         str(tmp_path), changed, folder="Plans", parser="contracts", assign=True

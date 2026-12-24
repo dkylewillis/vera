@@ -1,10 +1,10 @@
-# Metadata origins
+# Conversion flow
 
-Every piece of metadata in a `.vera` archive comes from one of three inputs —
-the document file, an extraction manifest, or caller `--metadata` tags — and is
-assembled by ingest and `convert()` into the `.vera` SQLite archive schema.
+The VERA conversion flow takes up to three inputs — the document file, a
+plugin config, and caller `--metadata` tags — runs an ingest pipeline and
+`convert()`, and writes the resulting VERA file (SQLite archive schema 0.2).
 
-![VERA metadata origins](assets/vera-metadata-origins.svg)
+![VERA conversion flow](assets/vera-conversion-flow.svg)
 
 ## Archive header (`vera_metadata`)
 
@@ -63,3 +63,7 @@ The same `.vera` SQLite file also stores `attachments` (`source_original`,
 `chunks_fts` (the FTS5 keyword index synced with `chunks`). The finished `.vera`
 file is the result of `convert()` and the input read by search, chat, CLI, MCP,
 and `vera-lab`.
+
+For how an ingest plugin itself is structured — entry points, `PipelineDescriptor`,
+optional JSON Schema `extraction_templates`, and the `IngestPipeline` callable —
+see [Plugin structure](creating-an-ingest-pipeline.md#plugin-structure).

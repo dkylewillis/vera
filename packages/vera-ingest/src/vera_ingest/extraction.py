@@ -1,10 +1,10 @@
-"""Versioned extraction manifests shared by ingest plugins and libraries.
+"""Versioned plugin configs shared by ingest plugins and libraries.
 
-A manifest lists fields. A field may carry optional location (page, bounding
-box, and page size). Older manifests that still list ``regions`` are read as
-those fields. Convert validates the manifest before a pipeline runs, including
-when that pipeline executes in a separate Python environment: the mapping
-travels on ``pipeline_options["extraction_manifest"]``.
+A plugin config lists fields. A field may carry optional location (page,
+bounding box, and page size). Older configs that still list ``regions`` are
+read as those fields. Convert validates the plugin config before a pipeline
+runs, including when that pipeline executes in a separate Python environment:
+the mapping travels on ``pipeline_options["plugin_config"]``.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-EXTRACTION_OPTION_KEY = "extraction_manifest"
+PLUGIN_CONFIG_OPTION_KEY = "plugin_config"
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _TYPES = frozenset({"string", "number", "enum"})
 _SCOPES = frozenset({"document", "sheet", "region", "set", "parent"})
@@ -25,8 +25,8 @@ _UNIT = re.compile(r"(?i)\b(square\s*feet|sq\.?\s*ft\.?|sqft|s\.f\.|sf|acres?|ac
 _EDGE_PUNCT = re.compile(r"^[\s,;:]+|[\s,;:]+$")
 
 
-class ExtractionManifestError(ValueError):
-    """The extraction manifest is missing a required field or uses a reserved name."""
+class PluginConfigError(ValueError):
+    """The plugin config is missing a required field or uses a reserved name."""
 
 
 @dataclass(frozen=True)
@@ -80,7 +80,7 @@ class ExtractionRegion:
 
 
 @dataclass(frozen=True)
-class ExtractionManifest:
+class PluginConfig:
     id: str
     version: int
     attributes: tuple[ExtractionAttribute, ...]
@@ -139,7 +139,7 @@ def _optional_number(raw: Any, label: str) -> float | None:
     if raw is None or raw == "":
         return None
     if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-        raise ExtractionManifestError(f"{label} must be a number")
+        raise PluginConfigError(f"{label} must be a number")
     return float(raw)
 
 
@@ -148,7 +148,7 @@ def _field_location(raw: Any, label: str) -> FieldLocation | None:
     if raw is None:
         return None
     if not isinstance(raw, Mapping):
-        raise ExtractionManifestError(f"{label} location must be an object")
+        raise PluginConfigError(f"{label} location must be an object")
     block_id = str(raw.get("block_id") or "").strip() or None
     kind = str(raw.get("kind") or "").strip() or None
     page = raw.get("page_number")
@@ -156,19 +156,19 @@ def _field_location(raw: Any, label: str) -> FieldLocation | None:
     if page is None or page == "":
         page_number = None
     elif isinstance(page, bool) or not isinstance(page, int):
-        raise ExtractionManifestError(f"{label} page_number must be an integer")
+        raise PluginConfigError(f"{label} page_number must be an integer")
     else:
         page_number = page
     bbox_raw = raw.get("bbox")
     bbox: tuple[float, float, float, float] | None = None
     if bbox_raw is not None:
         if not isinstance(bbox_raw, list) or len(bbox_raw) != 4:
-            raise ExtractionManifestError(f"{label} bbox must be four numbers")
+            raise PluginConfigError(f"{label} bbox must be four numbers")
         coords: list[float] = []
         for item in bbox_raw:
             number = _optional_number(item, f"{label} bbox")
             if number is None:
-                raise ExtractionManifestError(f"{label} bbox must be four numbers")
+                raise PluginConfigError(f"{label} bbox must be four numbers")
             coords.append(number)
         bbox = (coords[0], coords[1], coords[2], coords[3])
     page_width = _optional_number(raw.get("page_width"), f"{label} page_width")
@@ -181,43 +181,43 @@ def _field_location(raw: Any, label: str) -> FieldLocation | None:
 
 def _attribute(raw: Any, seen: set[str]) -> ExtractionAttribute:
     if not isinstance(raw, Mapping):
-        raise ExtractionManifestError("each attribute must be an object")
+        raise PluginConfigError("each attribute must be an object")
     name = str(raw.get("name") or "").strip()
     if not _NAME.match(name):
-        raise ExtractionManifestError(
+        raise PluginConfigError(
             f"attribute name {name!r} must start with a letter and use letters, digits, or _"
         )
     if name in seen:
-        raise ExtractionManifestError(f"duplicate attribute name {name!r}")
+        raise PluginConfigError(f"duplicate attribute name {name!r}")
     if _reserved(name):
-        raise ExtractionManifestError(f"attribute name {name!r} is reserved")
+        raise PluginConfigError(f"attribute name {name!r} is reserved")
     seen.add(name)
     kind = str(raw.get("type") or "").strip().lower()
     if kind not in _TYPES:
-        raise ExtractionManifestError(f"attribute {name!r} type must be string, number, or enum")
+        raise PluginConfigError(f"attribute {name!r} type must be string, number, or enum")
     scope = str(raw.get("scope") or "set").strip().lower()
     if scope not in _SCOPES:
-        raise ExtractionManifestError(
+        raise PluginConfigError(
             f"attribute {name!r} scope must be document, sheet, region, or set"
         )
     hint = str(raw.get("hint") or "").strip()
     if not hint:
-        raise ExtractionManifestError(f"attribute {name!r} needs a hint")
+        raise PluginConfigError(f"attribute {name!r} needs a hint")
     values_raw = raw.get("values") or []
     if values_raw and not isinstance(values_raw, list):
-        raise ExtractionManifestError(f"attribute {name!r} values must be a list")
+        raise PluginConfigError(f"attribute {name!r} values must be a list")
     values = tuple(str(item).strip() for item in values_raw if str(item).strip())
     if kind == "enum" and not values:
-        raise ExtractionManifestError(f"attribute {name!r} needs enum values")
+        raise PluginConfigError(f"attribute {name!r} needs enum values")
     embed = raw.get("embed", False)
     if not isinstance(embed, bool):
-        raise ExtractionManifestError(f"attribute {name!r} embed must be true or false")
+        raise PluginConfigError(f"attribute {name!r} embed must be true or false")
     crop = raw.get("crop", False)
     if not isinstance(crop, bool):
-        raise ExtractionManifestError(f"attribute {name!r} crop must be true or false")
+        raise PluginConfigError(f"attribute {name!r} crop must be true or false")
     layout = raw.get("layout", False)
     if not isinstance(layout, bool):
-        raise ExtractionManifestError(f"attribute {name!r} layout must be true or false")
+        raise PluginConfigError(f"attribute {name!r} layout must be true or false")
     location_raw = raw.get("location")
     if location_raw is None and any(
         key in raw for key in ("block_id", "page_number", "bbox", "page_width", "page_height")
@@ -230,21 +230,21 @@ def _attribute(raw: Any, seen: set[str]) -> ExtractionAttribute:
 def _region_as_attribute(raw: Any, seen: set[str]) -> ExtractionAttribute:
     """Read a legacy region declaration as a field with optional location."""
     if not isinstance(raw, Mapping):
-        raise ExtractionManifestError("each region must be an object")
+        raise PluginConfigError("each region must be an object")
     name = str(raw.get("name") or "").strip()
     if not _NAME.match(name):
-        raise ExtractionManifestError(
+        raise PluginConfigError(
             f"region name {name!r} must start with a letter and use letters, digits, or _"
         )
     if name in seen:
-        raise ExtractionManifestError(f"duplicate field name {name!r}")
+        raise PluginConfigError(f"duplicate field name {name!r}")
     seen.add(name)
     hint = str(raw.get("hint") or "").strip()
     if not hint:
-        raise ExtractionManifestError(f"field {name!r} needs a hint")
+        raise PluginConfigError(f"field {name!r} needs a hint")
     crop = raw.get("crop", False)
     if not isinstance(crop, bool):
-        raise ExtractionManifestError(f"field {name!r} crop must be true or false")
+        raise PluginConfigError(f"field {name!r} crop must be true or false")
     location = _field_location(raw, f"field {name!r}")
     return ExtractionAttribute(
         name,
@@ -261,7 +261,7 @@ def _region_as_attribute(raw: Any, seen: set[str]) -> ExtractionAttribute:
 
 def is_json_schema_document(payload: Any) -> bool:
     """True when ``payload`` is a JSON Schema document the pipeline interprets."""
-    document = _manifest_payload(payload) if isinstance(payload, str) else payload
+    document = _plugin_config_payload(payload) if isinstance(payload, str) else payload
     return isinstance(document, Mapping) and isinstance(document.get("$schema"), str)
 
 
@@ -271,7 +271,7 @@ def leaves_extraction_to_pipeline(payload: Any) -> bool:
     A JSON Schema is the form. A ``settings`` plus ``extract`` object is the
     filled-in form. Both pass through to the pipeline that declared them.
     """
-    document = _manifest_payload(payload) if isinstance(payload, str) else payload
+    document = _plugin_config_payload(payload) if isinstance(payload, str) else payload
     if not isinstance(document, Mapping):
         return False
     if isinstance(document.get("$schema"), str):
@@ -281,7 +281,7 @@ def leaves_extraction_to_pipeline(payload: Any) -> bool:
     )
 
 
-def _manifest_payload(payload: Any) -> Any:
+def _plugin_config_payload(payload: Any) -> Any:
     """Accept a mapping, a JSON object string, or a path to a JSON config."""
     if not isinstance(payload, str):
         return payload
@@ -290,36 +290,36 @@ def _manifest_payload(payload: Any) -> Any:
         try:
             return json.loads(text)
         except json.JSONDecodeError as exc:
-            raise ExtractionManifestError("extraction manifest JSON could not be read") from exc
+            raise PluginConfigError("plugin config JSON could not be read") from exc
     path = Path(text)
     try:
         raw = path.read_text(encoding="utf-8")
     except OSError as exc:
-        raise ExtractionManifestError(
-            "extraction_manifest must be an object or a path to a JSON config"
+        raise PluginConfigError(
+            "plugin_config must be an object or a path to a JSON config"
         ) from exc
     try:
         return json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise ExtractionManifestError("extraction manifest JSON could not be read") from exc
+        raise PluginConfigError("plugin config JSON could not be read") from exc
 
 
-def validate_extraction_manifest(
+def validate_plugin_config(
     payload: Any,
     *,
     require_attributes: bool = False,
     require_regions: bool = False,
-) -> ExtractionManifest:
-    """Return a manifest or raise :class:`ExtractionManifestError`."""
-    payload = _manifest_payload(payload)
+) -> PluginConfig:
+    """Return a plugin config or raise :class:`PluginConfigError`."""
+    payload = _plugin_config_payload(payload)
     if not isinstance(payload, Mapping):
-        raise ExtractionManifestError("extraction manifest must be an object")
-    manifest_id = str(payload.get("id") or "").strip()
-    if not _NAME.match(manifest_id):
-        raise ExtractionManifestError("manifest id must start with a letter")
+        raise PluginConfigError("plugin config must be an object")
+    config_id = str(payload.get("id") or "").strip()
+    if not _NAME.match(config_id):
+        raise PluginConfigError("plugin config id must start with a letter")
     version = payload.get("version", 1)
     if isinstance(version, bool) or not isinstance(version, int) or version < 1:
-        raise ExtractionManifestError("manifest version must be an integer >= 1")
+        raise PluginConfigError("plugin config version must be an integer >= 1")
     raw_attributes = payload.get("attributes")
     raw_regions = payload.get("regions")
     if raw_attributes is None:
@@ -327,48 +327,48 @@ def validate_extraction_manifest(
     if raw_regions is None:
         raw_regions = []
     if not isinstance(raw_attributes, list):
-        raise ExtractionManifestError("manifest attributes must be a list")
+        raise PluginConfigError("plugin config attributes must be a list")
     if not isinstance(raw_regions, list):
-        raise ExtractionManifestError("manifest regions must be a list")
+        raise PluginConfigError("plugin config regions must be a list")
     if require_attributes and not raw_attributes:
-        raise ExtractionManifestError("manifest needs an attributes list")
+        raise PluginConfigError("plugin config needs an attributes list")
     seen: set[str] = set()
     attributes = [_attribute(item, seen) for item in raw_attributes]
     attributes.extend(_region_as_attribute(item, seen) for item in raw_regions)
     if require_regions and not any(item.layout or item.location is not None for item in attributes):
-        raise ExtractionManifestError("manifest needs a field with location")
+        raise PluginConfigError("plugin config needs a field with location")
     if not attributes:
-        raise ExtractionManifestError("manifest needs at least one field")
-    return ExtractionManifest(manifest_id, version, tuple(attributes))
+        raise PluginConfigError("plugin config needs at least one field")
+    return PluginConfig(config_id, version, tuple(attributes))
 
 
-def manifest_from_options(
+def plugin_config_from_options(
     options: Mapping[str, Any] | None,
     *,
     require_attributes: bool = False,
     require_regions: bool = False,
-) -> ExtractionManifest | None:
-    """Validate ``extraction_manifest`` when a caller passed one."""
-    if not options or EXTRACTION_OPTION_KEY not in options:
+) -> PluginConfig | None:
+    """Validate ``plugin_config`` when a caller passed one."""
+    if not options or PLUGIN_CONFIG_OPTION_KEY not in options:
         return None
-    return validate_extraction_manifest(
-        options.get(EXTRACTION_OPTION_KEY),
+    return validate_plugin_config(
+        options.get(PLUGIN_CONFIG_OPTION_KEY),
         require_attributes=require_attributes,
         require_regions=require_regions,
     )
 
 
-def pop_extraction_manifest(
+def pop_plugin_config(
     options: dict[str, Any],
     *,
     require_attributes: bool = False,
     require_regions: bool = False,
-) -> ExtractionManifest | None:
-    """Remove and validate the manifest so pipeline option parsers ignore it."""
-    if EXTRACTION_OPTION_KEY not in options:
+) -> PluginConfig | None:
+    """Remove and validate the plugin config so pipeline option parsers ignore it."""
+    if PLUGIN_CONFIG_OPTION_KEY not in options:
         return None
-    payload = options.pop(EXTRACTION_OPTION_KEY)
-    return validate_extraction_manifest(
+    payload = options.pop(PLUGIN_CONFIG_OPTION_KEY)
+    return validate_plugin_config(
         payload,
         require_attributes=require_attributes,
         require_regions=require_regions,
@@ -465,7 +465,7 @@ def compose_embedding_text(
 
 
 def embedding_preview(
-    manifest: ExtractionManifest,
+    plugin_config: PluginConfig,
     values: Mapping[str, Any],
     *,
     region_name: str = "",
@@ -475,12 +475,12 @@ def embedding_preview(
     """Show which attributes stay metadata-only and the text that would be embedded."""
     fields = []
     pieces = [part for part in (raw_text.strip(), description_text.strip()) if part]
-    region = next((item for item in manifest.regions if item.name == region_name), None)
+    region = next((item for item in plugin_config.regions if item.name == region_name), None)
     if region is not None:
         phrase = " ".join(region.hint.split())
         if phrase and phrase not in "\n".join(pieces):
             pieces.append(phrase)
-    for attribute in manifest.attributes:
+    for attribute in plugin_config.attributes:
         if attribute.scope != "set":
             continue
         raw = values.get(attribute.name)
@@ -511,7 +511,7 @@ def _card_scope(scope: str) -> str:
     return scope
 
 
-def field_cards_document(manifest: ExtractionManifest | Mapping[str, Any]) -> dict[str, Any]:
+def field_cards_document(plugin_config: PluginConfig | Mapping[str, Any]) -> dict[str, Any]:
     """Field cards stored on each archive as ``archive_metadata["user_manifest"]``.
 
     The shape matches a vision field card: name, kind, scope, embed, and hint.
@@ -519,10 +519,10 @@ def field_cards_document(manifest: ExtractionManifest | Mapping[str, Any]) -> di
     A legacy ``regions`` list on a mapping is folded into those fields.
     ``set`` and ``parent`` scopes are stored as ``document``.
     """
-    if isinstance(manifest, ExtractionManifest):
-        attributes: list[Any] = list(manifest.attributes)
+    if isinstance(plugin_config, PluginConfig):
+        attributes: list[Any] = list(plugin_config.attributes)
     else:
-        raw = manifest.get("attributes") or manifest.get("fields") or []
+        raw = plugin_config.get("attributes") or plugin_config.get("fields") or []
         attributes = list(raw) if isinstance(raw, list) else []
     fields: list[dict[str, Any]] = []
     for item in attributes:
@@ -584,17 +584,17 @@ def field_cards_document(manifest: ExtractionManifest | Mapping[str, Any]) -> di
         if location:
             card["location"] = location
         fields.append(card)
-    if isinstance(manifest, Mapping):
+    if isinstance(plugin_config, Mapping):
         existing = {card["name"] for card in fields}
-        for region in manifest.get("regions") or []:
+        for region in plugin_config.get("regions") or []:
             if not isinstance(region, Mapping):
                 continue
             try:
                 folded = _region_as_attribute(region, set(existing))
-            except ExtractionManifestError:
+            except PluginConfigError:
                 continue
             existing.add(folded.name)
-            folded_cards = field_cards_document(ExtractionManifest("folded", 1, (folded,)))
+            folded_cards = field_cards_document(PluginConfig("folded", 1, (folded,)))
             fields.extend(folded_cards["fields"])
     return {"fields": fields}
 
@@ -617,7 +617,7 @@ def fields_from_region_records(records: list[Any] | None) -> list[dict[str, Any]
                 continue
             try:
                 location = _field_location(region, "stored region")
-            except ExtractionManifestError:
+            except PluginConfigError:
                 location = None
             payload = location.as_dict() if location is not None else {}
             name = str(payload.get("kind") or "region")

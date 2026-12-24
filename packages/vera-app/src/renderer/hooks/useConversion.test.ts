@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createConversionController, pipelineForRun, type ConversionHost } from './useConversion';
+import { createConversionController, pipelineForRun, resolvePipelineOptionsForRun, type ConversionHost } from './useConversion';
 import type { BatchConvertResult, LibrarySyncReport, StreamEvent } from '../types';
 
 function host(overrides: Partial<ConversionHost> = {}): ConversionHost {
@@ -629,6 +629,116 @@ describe('createConversionController', () => {
       await controller.quickConvert({ paths: ['C:\\library\\new\\report.pdf'] });
 
       expect(setSideView).toHaveBeenCalledWith('convert');
+    });
+  });
+
+  describe('attached plugin config file', () => {
+    const visionDescriptor = {
+      provider: 'vision',
+      variant: '',
+      spec: 'vision',
+      label: 'Vision',
+      description: 'Vision reader',
+      installed: true,
+      capabilities: { source_formats: ['pdf'], extraction_supported: true },
+      fields: [],
+    };
+
+    it('uses internal pipeline options unchanged when no plugin config file is attached', async () => {
+      const readPluginConfigFile = vi.fn();
+      vi.stubGlobal('window', { vera: { readPluginConfigFile } });
+      const resolved = await resolvePipelineOptionsForRun(
+        host({ ingestPipeline: 'vision', ingestPipelineDescriptors: [visionDescriptor] }),
+        { ingestPipeline: 'vision', pipelineOptions: { vlm_model: 'internal/model' } },
+      );
+
+      expect(resolved).toEqual({ ok: true, pipelineOptions: { vlm_model: 'internal/model' } });
+      expect(readPluginConfigFile).not.toHaveBeenCalled();
+    });
+
+    it('passes the live attached plugin config file contents to convert()', async () => {
+      const liveConfig = {
+        settings: { vlm_model: 'attached/live-model' },
+        extract: {
+          fields: [{ name: 'city', title: 'City', kind: 'string', hint: 'City.', embed: false }],
+          regions: [],
+        },
+      };
+      const readPluginConfigFile = vi.fn(async () => ({ ok: true as const, text: JSON.stringify(liveConfig) }));
+      const request = vi.fn(async (_payload: Record<string, unknown>) => ({
+        ok: true,
+        result: {
+          converted: 1,
+          skipped: 0,
+          failed: 0,
+          malformed: 0,
+          outputs: ['C:\\docs\\plans.pdf.vera'],
+        },
+      }));
+      const setPipelineOptions = vi.fn();
+      vi.stubGlobal('window', {
+        vera: {
+          request,
+          readPluginConfigFile,
+          syncLibrary: async () => ({ managed: false }),
+          onAnswerEvent: () => () => undefined,
+        },
+      });
+      const call = vi.fn(async () => ({ ok: true })) as unknown as ConversionHost['call'];
+      const controller = createConversionController(() => host({
+        convertMode: 'selected',
+        ingestPipeline: 'vision',
+        ingestPipelineDescriptors: [visionDescriptor],
+        pipelineOptions: { vlm_model: 'stale/internal-model' },
+        pluginConfigFiles: { vision: 'C:\\configs\\construction.json' },
+        call,
+        setPipelineOptions,
+      }));
+
+      const outcome = await controller.batchConvertPdfs({ paths: ['C:\\docs\\plans.pdf'] });
+
+      expect(outcome).toBe('ok');
+      expect(readPluginConfigFile).toHaveBeenCalledWith('C:\\configs\\construction.json');
+      expect(setPipelineOptions).toHaveBeenCalledWith({
+        vlm_model: 'attached/live-model',
+        plugin_config: liveConfig,
+      });
+      const convertCall = request.mock.calls[0]?.[0] as { pipeline_options?: Record<string, unknown> };
+      expect(convertCall.pipeline_options).toEqual({
+        vlm_model: 'attached/live-model',
+        plugin_config: liveConfig,
+      });
+    });
+
+    it('blocks conversion when the attached plugin config file cannot be read', async () => {
+      const readPluginConfigFile = vi.fn(async () => ({ ok: false as const, error: 'ENOENT: no such file' }));
+      const request = vi.fn();
+      const setConversionError = vi.fn();
+      vi.stubGlobal('window', {
+        vera: {
+          request,
+          readPluginConfigFile,
+          syncLibrary: async () => ({ managed: false }),
+          onAnswerEvent: () => () => undefined,
+        },
+      });
+      const call = vi.fn(async () => ({ ok: true })) as unknown as ConversionHost['call'];
+      const controller = createConversionController(() => host({
+        convertMode: 'selected',
+        ingestPipeline: 'vision',
+        ingestPipelineDescriptors: [visionDescriptor],
+        pluginConfigFiles: { vision: 'C:\\configs\\missing.json' },
+        call,
+        setConversionError,
+      }));
+
+      const outcome = await controller.batchConvertPdfs({ paths: ['C:\\docs\\plans.pdf'] });
+
+      expect(outcome).toBe('attention');
+      expect(request).not.toHaveBeenCalled();
+      expect(setConversionError).toHaveBeenCalledWith(
+        expect.stringContaining('Could not read attached plugin config (missing.json)'),
+      );
     });
   });
 });

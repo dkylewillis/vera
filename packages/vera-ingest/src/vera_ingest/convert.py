@@ -27,10 +27,10 @@ from vera_doc.validation import validate_document
 from .cancellation import clear_user_skip, is_user_skip_error, raise_if_cancelled
 from .external import run_external_convert
 from .extraction import (
-    EXTRACTION_OPTION_KEY,
+    PLUGIN_CONFIG_OPTION_KEY,
     compose_embedding_text,
     leaves_extraction_to_pipeline,
-    validate_extraction_manifest,
+    validate_plugin_config,
 )
 from .formats import (
     installed_source_formats,
@@ -461,10 +461,10 @@ def convert(
     )
     resolved_parser = resolve_ingest_parser(source, settings.parser)
     settings = replace(settings, parser=resolved_parser)
-    if EXTRACTION_OPTION_KEY in (settings.pipeline_options or {}):
-        payload = settings.pipeline_options[EXTRACTION_OPTION_KEY]
+    if PLUGIN_CONFIG_OPTION_KEY in (settings.pipeline_options or {}):
+        payload = settings.pipeline_options[PLUGIN_CONFIG_OPTION_KEY]
         if not leaves_extraction_to_pipeline(payload):
-            validate_extraction_manifest(payload)
+            validate_plugin_config(payload)
     external_python = external_pipeline_python(settings.parser)
     if external_python is not None:
         return _convert_in_external_environment(external_python, source, target, settings)

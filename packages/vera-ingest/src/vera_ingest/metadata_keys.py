@@ -2,7 +2,7 @@
 
 ``vera-ingest`` and ``vera-lab`` import this module so the two packages cannot
 drift on which keys convert owns, which keys a caller may stamp, and which
-keys an extraction manifest may declare.
+keys a plugin config may declare.
 """
 
 from __future__ import annotations

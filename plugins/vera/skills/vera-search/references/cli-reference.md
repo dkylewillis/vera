@@ -125,7 +125,7 @@ Options:
   strings (they are not passed through `float()`). Typed `from_mapping`
   validation then checks each key, so `ocr_download=1` is usable.
   Explicit `--pipeline-option` values always override compatibility aliases
-  for the same key. For vision, `extraction_manifest` may be a path to a
+  for the same key. For vision, `plugin_config` may be a path to a
   saved JSON config.
 - `--embedder-option KEY=VALUE` is repeatable. Sets provider-owned
   `embedder_options` entries (for example `--embedder-option batch_size=64`

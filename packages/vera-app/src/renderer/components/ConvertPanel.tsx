@@ -13,11 +13,10 @@ import { useEffect, useState } from 'react';
 import { EmbedderConfigForm } from './EmbedderConfigForm';
 import {
   InputsForm,
-  optionsForPlugin,
-  parsePluginTemplate,
+  pluginConfigToSave,
   pluginInputsSchema,
-  serializePluginTemplate,
-  templateToSave,
+  resolvePluginConfigFromFile,
+  serializePluginConfig,
 } from './InputsForm';
 import { OcrLanguagePackManager } from './OcrLanguagePackManager';
 import {
@@ -56,6 +55,9 @@ export function ConvertPanel({
   ingestPipeline,
   ingestPipelineDescriptors,
   pipelineOptions,
+  attachedPluginConfigPath = '',
+  pluginConfigNotice = '',
+  pluginConfigNoticeError = false,
   libraryModel,
   libraryPolicyNote = null,
   busy,
@@ -78,6 +80,9 @@ export function ConvertPanel({
   onSaveEmbedderOptions,
   onSaveIngestPipeline,
   onSavePipelineOptions,
+  onAttachPluginConfig,
+  onDetachPluginConfig,
+  onReloadPluginConfig,
   onChoosePdfs,
   onChooseDirectory,
   onToggleSelectedPdf,
@@ -98,6 +103,10 @@ export function ConvertPanel({
   ingestPipeline: string;
   ingestPipelineDescriptors: PipelineDescriptor[];
   pipelineOptions: PipelineOptions;
+  /** Attached JSON plugin config file acting as live source of truth, if any. */
+  attachedPluginConfigPath?: string;
+  pluginConfigNotice?: string;
+  pluginConfigNoticeError?: boolean;
   /** Model already used by the library the target belongs to. */
   libraryModel: { library: string; model: string } | null;
   /** Shown when Convert will sync a library instead of using the options below. */
@@ -123,6 +132,9 @@ export function ConvertPanel({
   onSaveEmbedderOptions: (next: PipelineOptions) => void;
   onSaveIngestPipeline: (pipeline: string) => void;
   onSavePipelineOptions: (next: PipelineOptions) => void;
+  onAttachPluginConfig?: (filePath: string, options: PipelineOptions) => void;
+  onDetachPluginConfig?: () => void;
+  onReloadPluginConfig?: () => void;
   onChoosePdfs: () => void;
   onChooseDirectory: () => void;
   onToggleSelectedPdf: (pdfPath: string) => void;
@@ -133,12 +145,12 @@ export function ConvertPanel({
   const activePipelineDescriptor = ingestPipelineDescriptors.find(
     (item) => item.spec === ingestPipeline || item.provider === ingestPipeline,
   ) ?? null;
-  const [templateNotice, setTemplateNotice] = useState('');
-  const [templateNoticeError, setTemplateNoticeError] = useState(false);
+  const [localConfigNotice, setLocalConfigNotice] = useState('');
+  const [localConfigNoticeError, setLocalConfigNoticeError] = useState(false);
   useEffect(() => {
-    setTemplateNotice('');
-    setTemplateNoticeError(false);
-  }, [ingestPipeline]);
+    setLocalConfigNotice('');
+    setLocalConfigNoticeError(false);
+  }, [ingestPipeline, attachedPluginConfigPath]);
   const activeEmbedderProvider = embeddingProviderFromSpec(embeddingModel);
   const activeEmbedderDescriptor = embeddingDescriptors.find(
     (item) => item.provider === activeEmbedderProvider,
@@ -161,29 +173,40 @@ export function ConvertPanel({
   const listedFiles = selectedPdfs.slice(0, MAX_LISTED_FILES);
   const unlistedFiles = selectedPdfs.length - listedFiles.length;
 
-  async function loadTemplate() {
-    const text = await window.vera.openTextFile();
-    if (!text) return;
-    const parsed = parsePluginTemplate(text);
-    if (!parsed.ok) {
-      setTemplateNotice(parsed.error);
-      setTemplateNoticeError(true);
+  async function attachPluginConfig() {
+    const picked = await window.vera.pickPluginConfigFile();
+    if (!picked) return;
+    const resolved = resolvePluginConfigFromFile(activePipelineDescriptor, picked.text);
+    if (!resolved.ok) {
+      setLocalConfigNotice(resolved.error);
+      setLocalConfigNoticeError(true);
       return;
     }
-    onSavePipelineOptions(optionsForPlugin(activePipelineDescriptor, parsed.options));
-    setTemplateNotice('Loaded template.');
-    setTemplateNoticeError(false);
+    if (onAttachPluginConfig) {
+      onAttachPluginConfig(picked.path, resolved.options);
+    } else {
+      onSavePipelineOptions(resolved.options);
+    }
+    setLocalConfigNotice(`Attached ${fileName(picked.path)}.`);
+    setLocalConfigNoticeError(false);
   }
 
-  async function saveTemplate() {
-    const options = templateToSave(activePipelineDescriptor, pipelineOptions);
-    const name = `${activePipelineDescriptor?.spec || ingestPipeline || 'pipeline'}-template.json`;
-    const savedPath = await window.vera.saveTextFile(name, serializePluginTemplate(options));
+  async function savePluginConfigAs() {
+    const options = pluginConfigToSave(activePipelineDescriptor, pipelineOptions);
+    const name = `${activePipelineDescriptor?.spec || ingestPipeline || 'pipeline'}-plugin-config.json`;
+    const savedPath = await window.vera.saveTextFile(name, serializePluginConfig(options));
     if (!savedPath) return;
-    onSavePipelineOptions(options);
-    setTemplateNotice('Saved template.');
-    setTemplateNoticeError(false);
+    if (onAttachPluginConfig) {
+      onAttachPluginConfig(savedPath, options);
+    } else {
+      onSavePipelineOptions(options);
+    }
+    setLocalConfigNotice(`Saved and attached ${fileName(savedPath)}.`);
+    setLocalConfigNoticeError(false);
   }
+
+  const activeConfigNotice = localConfigNotice || pluginConfigNotice;
+  const activeConfigNoticeError = localConfigNotice ? localConfigNoticeError : pluginConfigNoticeError;
 
   const convertLabel = conversionInProgress
     ? 'Converting…'
@@ -485,31 +508,76 @@ export function ConvertPanel({
           descriptor={activePipelineDescriptor}
           values={pipelineOptions}
           disabled={convertLocked}
+          headerSlot={pluginInputsSchema(activePipelineDescriptor) ? (
+            <div className="inputsPluginConfig" role="region" aria-label="Plugin config source">
+              <div className="inputsPluginConfigHead">
+                <span className="inputsPluginConfigLabel">Config source</span>
+                <span className="inputsPluginConfigMode">
+                  {attachedPluginConfigPath ? 'Attached file' : 'App settings'}
+                </span>
+              </div>
+              {attachedPluginConfigPath ? (
+                <div className="convertTargetItem" title={attachedPluginConfigPath}>
+                  <FileText size={14} aria-hidden="true" />
+                  <span className="convertTargetName">
+                    {fileName(attachedPluginConfigPath)}
+                    <span className="convertTargetHint"> · live plugin config</span>
+                  </span>
+                  {onDetachPluginConfig ? (
+                    <button
+                      type="button"
+                      className="ghostIcon tiny visible"
+                      onClick={onDetachPluginConfig}
+                      disabled={convertLocked}
+                      title="Detach plugin config file"
+                      aria-label="Detach plugin config file"
+                    >
+                      <X size={12} />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="inputsPluginConfigActions">
+                <button
+                  type="button"
+                  className="sideLink"
+                  disabled={convertLocked}
+                  onClick={() => { void attachPluginConfig(); }}
+                >
+                  {attachedPluginConfigPath ? 'Change plugin config' : 'Attach plugin config'}
+                </button>
+                {attachedPluginConfigPath && onReloadPluginConfig ? (
+                  <button
+                    type="button"
+                    className="sideLink"
+                    disabled={convertLocked}
+                    onClick={onReloadPluginConfig}
+                  >
+                    Reload
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="sideLink"
+                  disabled={convertLocked}
+                  onClick={() => { void savePluginConfigAs(); }}
+                >
+                  {attachedPluginConfigPath ? 'Save plugin config as…' : 'Save plugin config'}
+                </button>
+              </div>
+              {activeConfigNotice ? (
+                <p className={activeConfigNoticeError ? 'inputsPluginConfigNotice is-error' : 'inputsPluginConfigNotice'}>
+                  {activeConfigNotice}
+                </p>
+              ) : attachedPluginConfigPath ? (
+                <p className="inputsPluginConfigNotice">
+                  Form edits save directly to {fileName(attachedPluginConfigPath)}.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           onChange={(next) => { void onSavePipelineOptions(next); }}
         />
-        {pluginInputsSchema(activePipelineDescriptor) ? (
-          <div className="inputsTemplateActions">
-            <button
-              type="button"
-              className="sideLink"
-              disabled={convertLocked}
-              onClick={() => { void loadTemplate(); }}
-            >
-              Load template
-            </button>
-            <button
-              type="button"
-              className="sideLink"
-              disabled={convertLocked}
-              onClick={() => { void saveTemplate(); }}
-            >
-              Save template
-            </button>
-            {templateNotice ? (
-              <p className={templateNoticeError ? 'inputsTemplateNotice is-error' : 'inputsTemplateNotice'}>{templateNotice}</p>
-            ) : null}
-          </div>
-        ) : null}
         {activePipelineDescriptor?.capabilities?.ocr_engine === 'tesseract' ? (
           <OcrLanguagePackManager
             language={String(pipelineOptions.ocr_language ?? 'eng')}

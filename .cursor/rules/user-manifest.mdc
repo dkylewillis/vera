@@ -12,6 +12,6 @@ The stored field cards on an archive are the **user manifest**. Do not call them
 - CSS and file names: `user-manifest`
 - Functions follow the same stem, for example `backfill_user_manifest`
 
-The extraction manifest (`extraction_manifest`) is a different thing: it is the pipeline input that declares fields. The user manifest is the field-card object convert stores on the archive.
+The plugin config (`plugin_config`) is a different thing: it is the user-provided configuration passed to a plugin that declares fields. The user manifest is the field-card object convert stores on the archive.
 
 Archives written before this name may still store the previous key. Readers may accept that old key so those files keep working. New writes, labels, tests, and docs use `user_manifest`.

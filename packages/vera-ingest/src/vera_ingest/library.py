@@ -53,7 +53,7 @@ from vera_doc.library import (
 
 from .cancellation import raise_if_cancelled
 from .convert import _stored_source_file_hash, convert, read_ingest_notes, read_ingest_warnings
-from .extraction import validate_extraction_manifest
+from .extraction import validate_plugin_config
 from .formats import (
     installed_source_formats,
     is_office_owner_file,
@@ -315,8 +315,8 @@ class _PipelineResolver:
         else:
             parser, options = self.parser, dict(self.options)
         config = self.extraction_config(source_rel)
-        if config is not None and "extraction_manifest" not in options:
-            options = {**options, "extraction_manifest": config}
+        if config is not None and "plugin_config" not in options:
+            options = {**options, "plugin_config": config}
         return parser, options
 
     def converts(self, source_rel: str) -> bool:
@@ -1439,11 +1439,11 @@ def _stable_json(value: Mapping[str, Any]) -> str:
 
 
 def _fingerprint_options(options: Mapping[str, Any]) -> dict[str, Any]:
-    return {key: value for key, value in options.items() if key != "extraction_manifest"}
+    return {key: value for key, value in options.items() if key != "plugin_config"}
 
 
 def pipeline_options_token(options: Mapping[str, Any]) -> str:
-    """Short fingerprint of pipeline inputs, ignoring the extraction manifest.
+    """Short fingerprint of pipeline inputs, ignoring the plugin config.
 
     Empty options have no fingerprint. Sync leaves archives alone until a save
     stores one on the rule.
@@ -1674,7 +1674,7 @@ def save_extraction_config(
     parser: str | None = None,
     assign: bool = True,
 ) -> dict[str, Any]:
-    """Store a versioned extraction manifest and optionally bind it to a folder rule.
+    """Store a versioned plugin config and optionally bind it to a folder rule.
 
     A content change bumps ``version`` when the caller did not already supply a
     higher version. Assigning the config changes the library sync pipeline key,
@@ -1684,13 +1684,13 @@ def save_extraction_config(
     root = located or requested
     if not is_managed_library(root):
         raise LibraryNotFoundError(f"No managed library at {root}")
-    validated = validate_extraction_manifest(config)
+    validated = validate_plugin_config(config)
     stored = validated.as_dict()
     manifest = read_manifest(root)
     configs = _extraction_block(manifest)
     previous = next((item for item in configs if item.get("id") == stored["id"]), None)
     if previous is not None:
-        old = validate_extraction_manifest(previous)
+        old = validate_plugin_config(previous)
         if old.content_hash() != validated.content_hash() and int(stored["version"]) <= old.version:
             stored["version"] = old.version + 1
         configs = [stored if item.get("id") == stored["id"] else item for item in configs]

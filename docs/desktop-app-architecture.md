@@ -26,10 +26,13 @@ packages/
   vera-doc/               # Python document engine (`vera_doc`)
   vera-ingest/            # conversion registry and archive writer
   vera-ingest-pymupdf/    # default PDF pipeline
+  vera-ingest-ooxml/      # Office (DOCX/PPTX/XLSX) pipeline
   vera-ingest-docling/    # optional CLI Docling pipeline
   vera-embed-openai/      # official OpenAI embeddings plugin
-  vera-cli/               # terminal interface
+  vera-cli/               # terminal interface (`vera`)
+  vera-mcp/               # MCP stdio server
   vera-app/               # Electron desktop app plus Python sidecar
+  vera-lab/               # contributor layout lab and desktop Layout report
 ```
 
 Dependency direction stays one-way:
@@ -509,9 +512,12 @@ engine determine which legacy ingest aliases are forwarded (Tesseract
 The Convert UI loads ingest descriptors through `describe_ingest_pipelines`
 and renders them with React JSON Schema Form (`InputsForm`) inside the collapsed
 **Options** section. A plugin inputs schema replaces the generated field list.
-Choosing a pipeline loads the one template saved for that pipeline in app settings.
-With none saved, the form uses the plugin template. **Load template** and
-**Save template** read and write that JSON file and do not modify the plugin template.
+Choosing a pipeline loads its saved settings from `settings.json` — or, when a
+JSON file is attached in `plugin_config_files`, reads that attached plugin
+config file as the live source of truth (form edits write back to the file, and
+`useConversion` re-reads it right before calling `convert()`). **Attach plugin
+config** and **Save plugin config** manage that file without modifying the
+shipped plugin schema.
 Embedding providers are listed via
 `list_embedding_providers`; `describe_embedding_providers` returns the same
 Options-derived field metadata for schema-driven embedder controls.

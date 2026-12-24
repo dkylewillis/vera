@@ -340,9 +340,12 @@ The dropdown also accepts a custom `provider:model-id`. Chunking, OCR, and visio
 the sidecar `describe_ingest_pipelines` action supplies descriptors, and
 `InputsForm` renders them with React JSON Schema Form under **Ingest pipeline**.
 A plugin that publishes an inputs schema, such as vision, is rendered from that schema.
-Choosing a pipeline loads the one template saved for it on this computer. With
-none saved, the form uses the plugin's own template. **Load template** and
-**Save template** open that JSON file. Saving does not change the plugin template.
+Choosing a pipeline loads its saved settings (or its attached plugin config file
+when one is attached). With none saved, the form uses the plugin's own default
+schema. **Attach plugin config** binds a JSON file as the live source of truth
+so form edits write back to that file and conversions read it directly; **Save
+plugin config** writes a new JSON file and attaches it, and detaching falls back
+to app settings. Saving does not change the plugin schema.
 These settings are independent of the Chat
 model and are persisted in app settings. `npm run app:dev` installs the `app`
 extra into the workspace environment. The source-run

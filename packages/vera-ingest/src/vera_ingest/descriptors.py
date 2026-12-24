@@ -42,7 +42,7 @@ class PipelineField:
 
 @dataclass(frozen=True)
 class ExtractionTemplate:
-    """Opt-in extraction manifest template advertised by a pipeline plugin."""
+    """Opt-in plugin config template advertised by a pipeline plugin."""
 
     id: str
     label: str

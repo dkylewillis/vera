@@ -69,7 +69,7 @@ Options:
   into a local cache instead of failing — see `vera ocr-languages`)
 - `--pipeline-option KEY=VALUE` (repeatable; provider-owned options that
   override compatibility aliases for the same key). For vision,
-  `extraction_manifest` may be a path to a saved JSON config.
+  `plugin_config` may be a path to a saved JSON config.
 - `--embedder-option KEY=VALUE` (repeatable; provider-owned embedding options
   forwarded to the selected embedding provider)
 - `--metadata KEY=VALUE` (repeatable; stamps the same keys onto archive

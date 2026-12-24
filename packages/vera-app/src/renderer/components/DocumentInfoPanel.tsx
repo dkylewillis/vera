@@ -329,7 +329,7 @@ function locationLabel(location?: { page_number?: number; bbox?: number[]; page_
 function embedBadgeTitle(field: { embed?: boolean; declared_embed?: boolean }): string {
   if (field.embed) return 'Embedded into vectors for semantic search';
   if (field.declared_embed) {
-    return 'The extraction manifest asks to embed this field on reconvert. The vectors in this archive were built without it.';
+    return 'The plugin config asks to embed this field on reconvert. The vectors in this archive were built without it.';
   }
   return 'Stored as filterable metadata only (not embedded into vectors)';
 }

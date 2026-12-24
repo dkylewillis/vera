@@ -59,6 +59,9 @@ const IPC_CHANNELS: typeof IpcChannels = {
   saveAny: 'vera:saveAny',
   saveTextFile: 'vera:saveTextFile',
   openTextFile: 'vera:openTextFile',
+  pickPluginConfigFile: 'vera:pickPluginConfigFile',
+  readPluginConfigFile: 'vera:readPluginConfigFile',
+  writePluginConfigFile: 'vera:writePluginConfigFile',
   openTarget: 'vera:openTarget',
   openTargetReady: 'vera:openTargetReady',
   openSettings: 'vera:openSettings',
@@ -166,6 +169,9 @@ contextBridge.exposeInMainWorld('vera', {
   saveAny: () => ipcRenderer.invoke(IPC_CHANNELS.saveAny),
   saveTextFile: (suggestedName: string, contents: string) => ipcRenderer.invoke(IPC_CHANNELS.saveTextFile, suggestedName, contents),
   openTextFile: () => ipcRenderer.invoke(IPC_CHANNELS.openTextFile),
+  pickPluginConfigFile: () => ipcRenderer.invoke(IPC_CHANNELS.pickPluginConfigFile),
+  readPluginConfigFile: (filePath: string) => ipcRenderer.invoke(IPC_CHANNELS.readPluginConfigFile, filePath),
+  writePluginConfigFile: (filePath: string, contents: string) => ipcRenderer.invoke(IPC_CHANNELS.writePluginConfigFile, filePath, contents),
   openTargetReady: () => ipcRenderer.invoke(IPC_CHANNELS.openTargetReady),
   onOpenTarget: (callback: (path: string, kind?: 'library' | 'folder') => void) => {
     const listener = (_event: unknown, path: string, kind?: 'library' | 'folder') => callback(path, kind);

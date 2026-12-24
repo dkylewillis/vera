@@ -21,6 +21,31 @@ See [Architecture](architecture.md) for how pipeline packages fit into the
 rest of VERA, and [Pipeline options](conversion.md#pipeline-options) for how
 `--pipeline-option` and descriptors work from the user's side.
 
+## Plugin structure
+
+![VERA ingest plugin structure](assets/vera-plugin-structure.svg)
+
+An ingest plugin is made up of four parts that plug into `convert()`:
+
+1. **Package & entry points (`pyproject.toml`)** — registers a required
+   `vera.ingest_pipelines` factory (`create_pipeline()`) and an optional,
+   import-light `vera.ingest_pipeline_descriptors` factory
+   (`create_descriptor()`).
+2. **`PipelineDescriptor` (optional)** — declares the plugin's identity,
+   supported file formats, capabilities (OCR, API key env, extraction flags),
+   and typed options for the CLI and Desktop UI.
+3. **Config schema (optional)** — `extraction_templates` carrying a JSON Schema
+   (`$schema` + `$defs`) that drives Desktop's tabbed **Settings** and
+   **Extract** editor (`InputsForm`) and saves `plugin_config` JSON.
+4. **`IngestPipeline` callable (required)** — a plain function or callable that
+   takes `(source_path, IngestRequest)` and returns an `IngestResult` (pages,
+   blocks, chunks, plus optional `user_manifest`, figures, and 1-page preview).
+
+CLI and Desktop `InputsForm` read the descriptor to build configuration
+controls and pass `pipeline_options` and `plugin_config` into `convert()`, which
+runs the plugin and writes the resulting VERA file. See
+[Conversion flow](conversion-flow.md) for the archive table layout.
+
 ## The contract
 
 A pipeline is any callable matching this shape — a plain function, or an
@@ -377,11 +402,13 @@ are missing, so Convert shows the install hint instead of a plugin load error.
 - `extraction_supported`, `extraction_regions_supported`, and
   `extraction_preview_supported` on `PipelineCapabilities` tell Convert to show
   the shared extraction editor for any plugin that accepts
-  `pipeline_options["extraction_manifest"]`. `extraction_templates`
-  (`ExtractionTemplate` tuple on `PipelineDescriptor`) is the shipped form and
-  its starting values. Desktop keeps one saved template per pipeline and loads
-  it when that pipeline is selected. **Load template** and **Save template**
-  read and write that JSON file. The shipped template is not modified.
+  `pipeline_options["plugin_config"]`. `extraction_templates`
+  (`ExtractionTemplate` tuple on `PipelineDescriptor`) is the shipped schema and
+  its starting values. Desktop stores internal per-pipeline values in app
+  settings, and **Attach plugin config** / **Save plugin config** let users bind
+  a JSON plugin config file as the live source of truth (form edits write back
+  to the file, and `convert()` reads it directly). The shipped plugin schema is
+  not modified.
   To support one-page preview through `vera_ingest.preview_ingest_extraction`,
   attach a `preview_extraction(source_path, *, page_number=1, manifest=None, pipeline_options=None)`
   callable on the pipeline returned by `create_pipeline`.

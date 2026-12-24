@@ -98,6 +98,7 @@ point inward at the storage engine:
 
 ```text
 vera-ingest-pymupdf ─┐
+vera-ingest-ooxml ───┤
 vera-ingest-docling ─┤
 vera-embed-openai ───┤
 vera-ingest ─────────┼──> vera-doc
@@ -109,6 +110,7 @@ vera-app ──> vera-lab ┘
 - Storage/search: `packages/vera-doc/src/vera_doc`
 - Ingest core: `packages/vera-ingest/src/vera_ingest`
 - Default PDF pipeline: `packages/vera-ingest-pymupdf/src/vera_ingest_pymupdf`
+- Office (DOCX/PPTX/XLSX) pipeline: `packages/vera-ingest-ooxml/src/vera_ingest_ooxml`
 - Optional Docling pipeline: `packages/vera-ingest-docling/src/vera_ingest_docling`
 - Ingest plugin folders (`VERA_PLUGIN_DIRS`): `packages/vera-ingest/src/vera_ingest/plugins.py`
 - Pipelines in a separate Python environment (`VERA_PIPELINE_PYTHON`): `packages/vera-ingest/src/vera_ingest/external.py`

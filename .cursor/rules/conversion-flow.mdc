@@ -1,0 +1,15 @@
+---
+description: Use "conversion flow" for the convert-to-VERA-file diagram and documentation
+alwaysApply: true
+---
+
+# Conversion flow
+
+The diagram and guide showing how inputs move through ingest and `convert()` into a VERA file are called the **conversion flow**. Do not call them "metadata origins" or "ingestion pipeline."
+
+- Prose and titles: `conversion flow` (for example `VERA Conversion Flow`)
+- Doc page: `docs/conversion-flow.md`
+- Diagram asset: `docs/assets/vera-conversion-flow.svg`
+- MkDocs nav label: `Conversion flow`
+
+Use `ingest pipeline` only for the pluggable parser/extractor step (`IngestRequest` -> `IngestResult`), and `conversion flow` for the full journey from inputs through ingest and `convert()` to the VERA file.

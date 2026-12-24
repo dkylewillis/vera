@@ -1,5 +1,5 @@
 import { useRef, type Dispatch, type SetStateAction } from 'react';
-import { mergePipelineFieldValues } from '../components/InputsForm';
+import { mergePipelineFieldValues, resolvePluginConfigFromFile } from '../components/InputsForm';
 import type { SideView } from '../components/AppShell';
 import { DEFAULT_ACTION_TIMEOUT_MS, type SidecarCall } from './useSidecarCall';
 import type { BackgroundTask, BackgroundTaskAction } from '../lib/backgroundTasks';
@@ -59,6 +59,7 @@ export type ConversionHost = {
   libraryPaths: string[];
   ingestPipelineDescriptors: PipelineDescriptor[];
   ingestPipelineConfigs: Record<string, PipelineOptions>;
+  pluginConfigFiles?: Record<string, string>;
   call: SidecarCall;
   dispatchBackgroundTask: Dispatch<BackgroundTaskAction>;
   backgroundTasks: BackgroundTask[];
@@ -106,6 +107,45 @@ export function pipelineForRun(
     ingestPipeline: fallback.spec,
     pipelineOptions: mergePipelineFieldValues(fallback, host.ingestPipelineConfigs[fallback.spec]),
   };
+}
+
+/**
+ * When a plugin config JSON file is attached for the active pipeline, read it
+ * from disk right before conversion so the attached file stays the live source
+ * of truth. Without an attached file, use the internal form state unchanged.
+ */
+export async function resolvePipelineOptionsForRun(
+  host: Pick<
+    ConversionHost,
+    'ingestPipeline' | 'ingestPipelineDescriptors' | 'pluginConfigFiles' | 'setPipelineOptions'
+  >,
+  pipeline: { ingestPipeline: string; pipelineOptions: PipelineOptions },
+): Promise<{ ok: true; pipelineOptions: PipelineOptions } | { ok: false; error: string }> {
+  const attachedPath = host.pluginConfigFiles?.[pipeline.ingestPipeline]?.trim();
+  if (!attachedPath) {
+    return { ok: true, pipelineOptions: pipeline.pipelineOptions };
+  }
+  const read = await window.vera.readPluginConfigFile(attachedPath);
+  if (!read || !read.ok) {
+    return {
+      ok: false,
+      error: `Could not read attached plugin config (${fileName(attachedPath)}): ${read?.error || 'file unavailable'}.`,
+    };
+  }
+  const descriptor = host.ingestPipelineDescriptors.find(
+    (item) => item.spec === pipeline.ingestPipeline || item.provider === pipeline.ingestPipeline,
+  ) ?? null;
+  const resolved = resolvePluginConfigFromFile(descriptor, read.text);
+  if (!resolved.ok) {
+    return {
+      ok: false,
+      error: `Invalid attached plugin config (${fileName(attachedPath)}): ${resolved.error}`,
+    };
+  }
+  if (pipeline.ingestPipeline === host.ingestPipeline) {
+    host.setPipelineOptions(resolved.options);
+  }
+  return { ok: true, pipelineOptions: resolved.options };
 }
 
 export function createConversionController(getHost: () => ConversionHost) {
@@ -668,6 +708,11 @@ export function createConversionController(getHost: () => ConversionHost) {
       host,
       !selectedPaths.length || selectedPaths.some((entry) => entry.toLowerCase().endsWith('.pdf')),
     );
+    const resolvedPipelineOptions = await resolvePipelineOptionsForRun(host, pipeline);
+    if (!resolvedPipelineOptions.ok) {
+      host.setConversionError(resolvedPipelineOptions.error);
+      return 'attention';
+    }
     const ingestPreflight = await host.call<{
       ok: boolean;
       detail?: string;
@@ -708,7 +753,7 @@ export function createConversionController(getHost: () => ConversionHost) {
       embeddingModel,
       ingestPipeline: pipeline.ingestPipeline,
       storeOriginal: host.storeOriginal,
-      pipelineOptions: pipeline.pipelineOptions,
+      pipelineOptions: resolvedPipelineOptions.pipelineOptions,
       embedderOptions: host.embedderOptions,
     };
     try {

@@ -314,6 +314,8 @@ export interface AppSettings {
   ingest_pipeline: string;
   /** Per-pipeline Convert settings keyed by pipeline spec. */
   ingest_pipeline_configs: Record<string, PipelineOptions>;
+  /** Per-pipeline attached JSON plugin config file paths keyed by pipeline spec. */
+  plugin_config_files?: Record<string, string>;
   /** Per-provider Convert embedder options keyed by provider name. */
   embedder_configs?: Record<string, PipelineOptions>;
   /**

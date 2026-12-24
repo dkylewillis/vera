@@ -1606,3 +1606,81 @@ def test_ingest_plugins_and_the_plans_plugin_are_documented():
         if "--parser pymupdf:plans" in path.read_text(encoding="utf-8")
     ]
     assert stale == []
+
+
+def _workspace_package_dirs() -> list[str]:
+    """Return package directory names declared in root pyproject.toml workspace."""
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    match = re.search(r"\[tool\.uv\.workspace\][\s\S]*?members\s*=\s*\[([\s\S]*?)\]", text)
+    assert match is not None, "could not find [tool.uv.workspace] members in pyproject.toml"
+    return [
+        entry.removeprefix("packages/")
+        for entry in re.findall(r'"(packages/[^"]+)"', match.group(1))
+    ]
+
+
+def _first_text_block_under(markdown: str, heading: str) -> str:
+    assert heading in markdown, f"missing section {heading!r}"
+    section = markdown.split(heading, 1)[1]
+    return section.split("```text", 1)[1].split("```", 1)[0]
+
+
+def test_developer_architecture_diagrams_and_adrs_stay_in_sync():
+    """Keep developer package diagrams, MkDocs nav, SVGs, and ADRs aligned with the repo."""
+    workspace_packages = [name for name in _workspace_package_dirs() if name != "vera-cli-compat"]
+    assert "vera-ingest-ooxml" in workspace_packages
+
+    contributing_diagram = _first_text_block_under(
+        (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8"),
+        "## Package layout",
+    )
+    architecture_diagram = _first_text_block_under(
+        (DOCS / "architecture.md").read_text(encoding="utf-8"),
+        "## Package boundaries",
+    )
+    desktop_diagram = _first_text_block_under(
+        (DOCS / "desktop-app-architecture.md").read_text(encoding="utf-8"),
+        "## Package Boundaries",
+    )
+
+    for pkg in workspace_packages:
+        diagram_label = "vera" if pkg == "vera-cli" else pkg
+        assert re.search(rf"\b{re.escape(diagram_label)}\b", contributing_diagram), (
+            f"CONTRIBUTING.md package diagram is missing {diagram_label!r}"
+        )
+        assert re.search(rf"\b{re.escape(diagram_label)}\b", architecture_diagram), (
+            f"docs/architecture.md package diagram is missing {diagram_label!r}"
+        )
+        assert f"{pkg}/" in desktop_diagram, (
+            f"docs/desktop-app-architecture.md package tree is missing {pkg + '/'!r}"
+        )
+
+    mkdocs = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    for page in (
+        "vera-guide.md",
+        "feature-diagrams.md",
+        "architecture.md",
+        "desktop-app-architecture.md",
+        "conversion-flow.md",
+        "creating-an-ingest-pipeline.md",
+        "design/README.md",
+        "design/0001-plugin-config-and-conversion-flow-naming.md",
+        "design/construction-docs-ingest.md",
+    ):
+        assert (DOCS / page).is_file(), f"missing developer doc docs/{page}"
+        assert page in mkdocs, f"docs/{page} is not wired into mkdocs.yml nav"
+
+    design_readme = (DOCS / "design" / "README.md").read_text(encoding="utf-8")
+    adrs = sorted((DOCS / "design").glob("[0-9][0-9][0-9][0-9]-*.md"))
+    assert adrs, "expected at least one numbered ADR under docs/design/"
+    for adr in adrs:
+        assert adr.name in design_readme, f"ADR {adr.name} missing from docs/design/README.md"
+        assert f"design/{adr.name}" in mkdocs, f"ADR design/{adr.name} missing from mkdocs.yml"
+
+    all_doc_markdown = "\n".join(path.read_text(encoding="utf-8") for path in DOCS.rglob("*.md"))
+    svgs = sorted((DOCS / "assets").glob("vera-*.svg"))
+    assert svgs, "expected architecture SVGs under docs/assets/"
+    for svg in svgs:
+        assert svg.name in all_doc_markdown, (
+            f"diagram docs/assets/{svg.name} is not embedded in any docs/ markdown page"
+        )

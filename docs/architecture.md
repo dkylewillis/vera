@@ -7,6 +7,7 @@ inward toward the storage and search engine:
 
 ```text
 vera-ingest-pymupdf ─┐
+vera-ingest-ooxml ───┤
 vera-ingest-docling ─┤
 vera-embed-openai ───┤
 vera-ingest ─────────┼──> vera-doc
@@ -68,6 +69,13 @@ and do not change the 0.2 archive schema.
 - mapping pages, regions, figures, and provenance to chunk metadata.
 
 `vera` and `vera-app` depend on it so conversion works out of the box.
+
+### `vera-ingest-ooxml`
+
+`vera-ingest-ooxml` registers the `ooxml` pipeline for Microsoft Office
+documents (`.docx`, `.pptx`, `.xlsx`) with inline figure extraction and viewer
+previews. `vera` and `vera-app` depend on it so Office conversion works out of
+the box. See [vera-ingest-ooxml](packages/vera-ingest-ooxml.md).
 
 ### `vera-ingest-docling`
 

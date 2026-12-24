@@ -1,0 +1,215 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 708" width="1120" height="708" role="img" aria-label="Simplified diagram of a VERA ingest plugin's core building blocks: entry points, PipelineDescriptor, optional config schema, IngestPipeline callable, and how they plug into convert()">
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#6ea0f7"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#10b981"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: Consolas, "Courier New", ui-monospace, monospace; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+      .title { fill: #f8fafc; font-size: 18px; font-weight: 600; text-anchor: middle; }
+      .subtitle { fill: #94a3b8; font-size: 11.5px; font-weight: 400; text-anchor: middle; }
+      .legend-text { fill: #cbd5e1; font-size: 10.5px; font-weight: 500; }
+      .stage-tag { fill: #64748b; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; }
+
+      .panel { fill: #10141b; stroke: #475569; stroke-width: 1.4; }
+      .box-blue { fill: #111c2d; stroke: #3b82f6; stroke-width: 1.5; }
+      .box-amber { fill: #231b0e; stroke: #f59e0b; stroke-width: 1.5; }
+
+      .card-bg { fill: #141923; stroke: #2b3547; stroke-width: 1.2; }
+      .card-title { fill: #f8fafc; font-size: 13.5px; font-weight: 600; }
+      .card-title-center { fill: #f8fafc; font-size: 13.5px; font-weight: 600; text-anchor: middle; }
+      .card-sub { fill: #e2e8f0; font-size: 11px; font-weight: 500; }
+      .card-sub-center { fill: #cbd5e1; font-size: 11px; font-weight: 400; text-anchor: middle; }
+      .card-muted { fill: #94a3b8; font-size: 10px; font-weight: 400; }
+
+      .badge-req { fill: #112540; stroke: #3b82f6; stroke-width: 1; }
+      .badge-req-text { fill: #93c5fd; font-size: 9.4px; font-weight: 600; text-anchor: middle; }
+      .badge-opt { fill: #1a202c; stroke: #64748b; stroke-width: 1; stroke-dasharray: 3 2; }
+      .badge-opt-text { fill: #94a3b8; font-size: 9.4px; font-weight: 600; text-anchor: middle; }
+
+      .edge-blue { fill: none; stroke: #6ea0f7; stroke-width: 1.5; }
+      .edge-amber { fill: none; stroke: #f59e0b; stroke-width: 1.5; }
+      .edge-green { fill: none; stroke: #10b981; stroke-width: 1.5; }
+      .edge-pill { fill: #0a0c10; }
+      .edge-label { fill: #cbd5e1; font-size: 10px; font-weight: 500; text-anchor: middle; }
+    </style>
+  </defs>
+
+  <!-- Dark canvas -->
+  <rect x="0" y="0" width="1120" height="708" rx="12" fill="#0a0c10"/>
+
+  <!-- Header -->
+  <text x="560" y="34" class="title">VERA Ingest Plugin Structure</text>
+  <text x="560" y="54" class="subtitle">Core building blocks of an ingest plugin and how they plug into convert()</text>
+
+  <!-- Legend -->
+  <g transform="translate(274, 68)">
+    <rect x="0" y="0" width="10" height="10" rx="2" fill="#3b82f6"/>
+    <text x="16" y="9" class="legend-text">Required · convert()</text>
+
+    <rect x="176" y="0" width="10" height="10" rx="2" fill="#f59e0b"/>
+    <text x="192" y="9" class="legend-text">Descriptor &amp; options</text>
+
+    <rect x="352" y="0" width="10" height="10" rx="2" fill="#10b981"/>
+    <text x="368" y="9" class="legend-text">Optional config schema</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- STAGE 1: PACKAGE & ENTRY POINTS                           -->
+  <!-- ========================================================= -->
+  <text x="48" y="102" class="stage-tag">1 · PACKAGE &amp; ENTRY POINTS (<tspan class="mono">pyproject.toml</tspan>)</text>
+
+  <g>
+    <rect x="48" y="112" width="496" height="64" rx="10" class="box-amber"/>
+    <rect x="467" y="120" width="65" height="18" rx="9" class="badge-opt"/>
+    <text x="499.5" y="132.5" class="badge-opt-text">Optional</text>
+    <text x="296" y="136" class="card-title-center">Descriptor entry point</text>
+    <text x="296" y="157" class="card-sub-center"><tspan class="mono">vera.ingest_pipeline_descriptors</tspan> → <tspan class="mono">create_descriptor()</tspan></text>
+  </g>
+
+  <g>
+    <rect x="576" y="112" width="496" height="64" rx="10" class="box-blue"/>
+    <rect x="995" y="120" width="65" height="18" rx="9" class="badge-req"/>
+    <text x="1027.5" y="132.5" class="badge-req-text">Required</text>
+    <text x="824" y="136" class="card-title-center">Pipeline entry point</text>
+    <text x="824" y="157" class="card-sub-center"><tspan class="mono">vera.ingest_pipelines</tspan> → <tspan class="mono">create_pipeline()</tspan></text>
+  </g>
+
+  <!-- Arrows from Entry Points into Plugin Components -->
+  <path d="M 296 176 L 296 218" class="edge-amber" marker-end="url(#arrow-amber)"/>
+  <rect x="224" y="186" width="144" height="19" rx="4" class="edge-pill"/>
+  <text x="296" y="199" class="edge-label mono">PipelineDescriptor</text>
+
+  <path d="M 824 176 L 824 218" class="edge-blue" marker-end="url(#arrow-blue)"/>
+  <rect x="756" y="186" width="136" height="19" rx="4" class="edge-pill"/>
+  <text x="824" y="199" class="edge-label mono">IngestPipeline</text>
+
+  <!-- ========================================================= -->
+  <!-- STAGE 2: PLUGIN COMPONENTS                                -->
+  <!-- ========================================================= -->
+  <text x="48" y="210" class="stage-tag">2 · PLUGIN COMPONENTS</text>
+
+  <rect x="48" y="220" width="1024" height="218" rx="14" class="panel"/>
+  <text x="70" y="245" class="card-title">Plugin package</text>
+  <text x="180" y="245" class="card-muted">e.g. <tspan class="mono">vera-ingest-pymupdf</tspan> · <tspan class="mono">vera-ingest-vision</tspan></text>
+  <text x="1050" y="245" class="card-muted" text-anchor="end">Metadata stays import-light and separate from runtime ingest</text>
+
+  <!-- Card 1: PipelineDescriptor -->
+  <g>
+    <rect x="70" y="260" width="314" height="160" rx="10" class="card-bg"/>
+    <rect x="70" y="260" width="314" height="5" rx="2.5" fill="#f59e0b"/>
+    <text x="86" y="287" class="card-title mono">PipelineDescriptor</text>
+    <rect x="303" y="273" width="65" height="18" rx="9" class="badge-opt"/>
+    <text x="335.5" y="285.5" class="badge-opt-text">Optional</text>
+
+    <circle cx="91" cy="312" r="3.5" fill="#f59e0b"/>
+    <text x="103" y="316" class="card-sub">Identity</text>
+    <text x="103" y="331" class="card-muted">Name, label &amp; supported file formats</text>
+
+    <circle cx="91" cy="353" r="3.5" fill="#f59e0b"/>
+    <text x="103" y="357" class="card-sub">Capabilities</text>
+    <text x="103" y="372" class="card-muted">OCR, API key env &amp; extraction flags</text>
+
+    <circle cx="91" cy="394" r="3.5" fill="#f59e0b"/>
+    <text x="103" y="398" class="card-sub">Options</text>
+    <text x="103" y="412" class="card-muted">Typed settings fields for CLI &amp; Desktop UI</text>
+  </g>
+
+  <!-- Connector showing Config schema is declared on PipelineDescriptor -->
+  <path d="M 384 282 L 401 282" class="edge-green" marker-end="url(#arrow-green)"/>
+
+  <!-- Card 2: Optional Config Schema -->
+  <g>
+    <rect x="403" y="260" width="314" height="160" rx="10" class="card-bg"/>
+    <rect x="403" y="260" width="314" height="5" rx="2.5" fill="#10b981"/>
+    <text x="419" y="287" class="card-title">Config schema</text>
+    <rect x="636" y="273" width="65" height="18" rx="9" class="badge-opt"/>
+    <text x="668.5" y="285.5" class="badge-opt-text">Optional</text>
+
+    <circle cx="424" cy="312" r="3.5" fill="#10b981"/>
+    <text x="436" y="316" class="card-sub">Extraction templates</text>
+    <text x="436" y="331" class="card-muted">JSON Schema (<tspan class="mono">$schema</tspan> + <tspan class="mono">$defs</tspan>)</text>
+
+    <circle cx="424" cy="353" r="3.5" fill="#10b981"/>
+    <text x="436" y="357" class="card-sub">Structured editor</text>
+    <text x="436" y="372" class="card-muted">Drives Settings &amp; Extract tabs in Desktop</text>
+
+    <circle cx="424" cy="394" r="3.5" fill="#10b981"/>
+    <text x="436" y="398" class="card-sub">Plugin config</text>
+    <text x="436" y="412" class="card-muted">Saved &amp; passed as <tspan class="mono">plugin_config</tspan> JSON</text>
+  </g>
+
+  <!-- Card 3: IngestPipeline -->
+  <g>
+    <rect x="736" y="260" width="314" height="160" rx="10" class="card-bg"/>
+    <rect x="736" y="260" width="314" height="5" rx="2.5" fill="#3b82f6"/>
+    <text x="752" y="287" class="card-title mono">IngestPipeline</text>
+    <rect x="969" y="273" width="65" height="18" rx="9" class="badge-req"/>
+    <text x="1001.5" y="285.5" class="badge-req-text">Required</text>
+
+    <circle cx="757" cy="312" r="3.5" fill="#3b82f6"/>
+    <text x="769" y="316" class="card-sub">Plain callable</text>
+    <text x="769" y="331" class="card-muted"><tspan class="mono">(source_path, IngestRequest)</tspan> · no base class</text>
+
+    <circle cx="757" cy="353" r="3.5" fill="#3b82f6"/>
+    <text x="769" y="357" class="card-sub">Returns <tspan class="mono">IngestResult</tspan></text>
+    <text x="769" y="372" class="card-muted">Pages, layout blocks &amp; searchable chunks</text>
+
+    <circle cx="757" cy="394" r="3.5" fill="#3b82f6"/>
+    <text x="769" y="398" class="card-sub">Optional outputs</text>
+    <text x="769" y="412" class="card-muted"><tspan class="mono">user_manifest</tspan>, figures &amp; 1-page preview</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- STAGE 3: PLUGGING INTO CONVERT                            -->
+  <!-- ========================================================= -->
+  <text x="48" y="474" class="stage-tag">3 · PLUGGING INTO CONVERT</text>
+
+  <!-- Arrows out of Plugin Components -->
+  <path d="M 255 438 L 255 482" class="edge-amber" marker-end="url(#arrow-amber)"/>
+  <rect x="200" y="447" width="110" height="19" rx="4" class="edge-pill"/>
+  <text x="255" y="460" class="edge-label">descriptor</text>
+
+  <path d="M 560 438 L 560 482" class="edge-green" marker-end="url(#arrow-green)"/>
+  <rect x="500" y="447" width="120" height="19" rx="4" class="edge-pill"/>
+  <text x="560" y="460" class="edge-label">config schema</text>
+
+  <!-- Direct runtime arrow from IngestPipeline to convert() -->
+  <path d="M 893 438 L 893 574" class="edge-blue" marker-end="url(#arrow-blue)"/>
+  <rect x="795" y="499" width="196" height="20" rx="4" class="edge-pill"/>
+  <text x="893" y="513" class="edge-label mono">IngestRequest → IngestResult</text>
+
+  <!-- CLI & Desktop InputsForm -->
+  <g>
+    <rect x="48" y="484" width="669" height="54" rx="10" class="box-amber"/>
+    <text x="382.5" y="506" class="card-title-center">CLI &amp; Desktop <tspan class="mono">InputsForm</tspan></text>
+    <text x="382.5" y="525" class="card-sub-center">Builds the options UI from the descriptor and passes <tspan class="mono">pipeline_options</tspan> &amp; <tspan class="mono">plugin_config</tspan></text>
+  </g>
+
+  <path d="M 382.5 538 L 382.5 574" class="edge-amber" marker-end="url(#arrow-amber)"/>
+  <rect x="282.5" y="545" width="200" height="19" rx="4" class="edge-pill"/>
+  <text x="382.5" y="558" class="edge-label mono">pipeline_options &amp; plugin_config</text>
+
+  <!-- Convert -->
+  <g>
+    <rect x="48" y="576" width="1024" height="54" rx="10" class="box-blue"/>
+    <text x="560" y="598" class="card-title-center">Convert (<tspan class="mono">convert()</tspan>)</text>
+    <text x="560" y="617" class="card-sub-center">Validates options &amp; result · runs the plugin · embeds chunks into vectors</text>
+  </g>
+
+  <path d="M 560 630 L 560 654" class="edge-blue" marker-end="url(#arrow-blue)"/>
+
+  <!-- VERA file output dock -->
+  <g>
+    <rect x="48" y="656" width="1024" height="36" rx="10" class="panel"/>
+    <text x="70" y="679" class="card-title">VERA file</text>
+    <text x="148" y="679" class="card-muted">SQLite archive schema (v0.2)</text>
+    <text x="1050" y="679" class="card-muted" text-anchor="end">See Conversion Flow for table layout</text>
+  </g>
+</svg>

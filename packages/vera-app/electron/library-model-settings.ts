@@ -16,7 +16,7 @@ export function visionRulesToUpdate(
 ): Array<{ folder: string; pipeline_options: Record<string, unknown> }> {
   const scalarConfig: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(config || {})) {
-    if (key === 'extraction_manifest') continue;
+    if (key === 'plugin_config') continue;
     scalarConfig[key] = value;
   }
   const hasConfig = Object.keys(scalarConfig).length > 0;

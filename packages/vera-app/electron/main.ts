@@ -187,6 +187,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   embedding_model: DESKTOP_DEFAULT_EMBEDDING_MODEL,
   ingest_pipeline: 'pymupdf',
   ingest_pipeline_configs: {},
+  plugin_config_files: {},
   embedder_configs: {},
   agent_service: { enabled: false, library_roots: [], port: DEFAULT_AGENT_SERVICE_PORT, cloud_enabled: false },
   layout_lab_dir: '',
@@ -242,6 +243,25 @@ function normalizePipelineConfigs(raw: unknown): Record<string, PipelineOptions>
     configs[spec] = normalizePipelineOptions(value);
   }
   return configs;
+}
+
+function normalizePluginConfigFiles(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const files: Record<string, string> = {};
+  for (const [spec, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!spec.trim() || typeof value !== 'string') continue;
+    const trimmed = value.trim();
+    if (trimmed) files[spec] = trimmed;
+  }
+  return files;
+}
+
+function assertPluginConfigJsonPath(rawPath: unknown): string {
+  const filePath = typeof rawPath === 'string' ? rawPath.trim() : '';
+  if (!filePath || !filePath.toLowerCase().endsWith('.json')) {
+    throw new Error('Plugin config path must be a .json file.');
+  }
+  return filePath;
 }
 
 // Serve materialized source PDFs without shipping base64 through JSON IPC.
@@ -1063,6 +1083,7 @@ function readSettings(): AppSettings {
         ? raw.ingest_pipeline.trim()
         : 'pymupdf',
       ingest_pipeline_configs: normalizePipelineConfigs(raw.ingest_pipeline_configs),
+      plugin_config_files: normalizePluginConfigFiles(raw.plugin_config_files),
       embedder_configs: normalizePipelineConfigs(raw.embedder_configs),
       agent_service: normalizeAgentServiceSettings(raw.agent_service),
       layout_lab_dir: typeof raw.layout_lab_dir === 'string' ? raw.layout_lab_dir.trim() : '',
@@ -1079,11 +1100,13 @@ function writeSettings(settings: AppSettings): AppSettings {
   let previousAgent: AgentServiceSettings = { enabled: false, library_roots: [], port: DEFAULT_AGENT_SERVICE_PORT };
   let previousLayoutLabDir = '';
   let previousAllowPrerelease = false;
+  let previousPluginConfigFiles: Record<string, string> = {};
   try {
     const raw = JSON.parse(readFileSync(settingsPath(), 'utf8')) as Partial<AppSettings>;
     previousAgent = normalizeAgentServiceSettings(raw.agent_service);
     previousLayoutLabDir = typeof raw.layout_lab_dir === 'string' ? raw.layout_lab_dir.trim() : '';
     previousAllowPrerelease = raw.allow_prerelease_updates === true;
+    previousPluginConfigFiles = normalizePluginConfigFiles(raw.plugin_config_files);
   } catch {
     /* first write */
   }
@@ -1096,6 +1119,9 @@ function writeSettings(settings: AppSettings): AppSettings {
   const allowPrereleaseUpdates = settings.allow_prerelease_updates === undefined
     ? previousAllowPrerelease
     : settings.allow_prerelease_updates === true;
+  const pluginConfigFiles = settings.plugin_config_files === undefined
+    ? previousPluginConfigFiles
+    : normalizePluginConfigFiles(settings.plugin_config_files);
   let sanitized: AppSettings = {
     providers: (settings.providers || [])
       .map(normalizeProvider)
@@ -1106,6 +1132,7 @@ function writeSettings(settings: AppSettings): AppSettings {
     embedding_model: settings.embedding_model?.trim() || DESKTOP_DEFAULT_EMBEDDING_MODEL,
     ingest_pipeline: settings.ingest_pipeline?.trim() || 'pymupdf',
     ingest_pipeline_configs: normalizePipelineConfigs(settings.ingest_pipeline_configs),
+    plugin_config_files: pluginConfigFiles,
     embedder_configs: normalizePipelineConfigs(settings.embedder_configs),
     agent_service: incomingAgent,
     layout_lab_dir: layoutLabDir,
@@ -2602,9 +2629,9 @@ if (singleInstanceLock) app.whenReady().then(() => {
   ipcMain.handle(IPC_CHANNELS.saveTextFile, async (_event, suggestedName: string, contents: string) => {
     const name = typeof suggestedName === 'string' && suggestedName.trim()
       ? suggestedName.trim()
-      : 'extraction.json';
+      : 'plugin-config.json';
     const result = await dialog.showSaveDialog({
-      title: 'Save template',
+      title: 'Save plugin config',
       defaultPath: name.endsWith('.json') ? name : `${name}.json`,
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
@@ -2614,13 +2641,40 @@ if (singleInstanceLock) app.whenReady().then(() => {
   });
   ipcMain.handle(IPC_CHANNELS.openTextFile, async () => {
     const result = await dialog.showOpenDialog({
-      title: 'Open template',
+      title: 'Open plugin config',
       properties: ['openFile'],
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
     const filePath = result.canceled ? '' : result.filePaths[0];
     if (!filePath) return null;
     return readFileSync(filePath, 'utf8');
+  });
+  ipcMain.handle(IPC_CHANNELS.pickPluginConfigFile, async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Attach plugin config',
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    const filePath = result.canceled ? '' : result.filePaths[0];
+    if (!filePath) return null;
+    return { path: filePath, text: readFileSync(filePath, 'utf8') };
+  });
+  ipcMain.handle(IPC_CHANNELS.readPluginConfigFile, async (_event, rawPath: string) => {
+    try {
+      const filePath = assertPluginConfigJsonPath(rawPath);
+      return { ok: true as const, text: readFileSync(filePath, 'utf8') };
+    } catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : 'Could not read plugin config file.' };
+    }
+  });
+  ipcMain.handle(IPC_CHANNELS.writePluginConfigFile, async (_event, rawPath: string, contents: string) => {
+    try {
+      const filePath = assertPluginConfigJsonPath(rawPath);
+      writeFileSync(filePath, typeof contents === 'string' ? contents : '', 'utf8');
+      return { ok: true as const };
+    } catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : 'Could not save plugin config file.' };
+    }
   });
   ipcMain.handle(IPC_CHANNELS.openTargetReady, (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);

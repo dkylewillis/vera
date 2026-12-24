@@ -39,7 +39,13 @@ import { AskSetupDialog } from './components/AskSetupDialog';
 import { UpdateNotifier } from './components/UpdateDialog';
 import { PRO_PRESET_KEY } from '../shared/pro';
 import { embedderAsPipelineDescriptor } from './components/EmbedderConfigForm';
-import { mergePipelineFieldValues, optionsForPlugin } from './components/InputsForm';
+import {
+  mergePipelineFieldValues,
+  optionsForPlugin,
+  pluginConfigToSave,
+  resolvePluginConfigFromFile,
+  serializePluginConfig,
+} from './components/InputsForm';
 import { VeraIcon } from './components/VeraIcon';
 import { loadIngestPipelineDescriptors, useAppBootstrap } from './hooks/useAppBootstrap';
 import { useConversion } from './hooks/useConversion';
@@ -172,6 +178,9 @@ function App() {
   const [ingestPipeline, setIngestPipeline] = useState('pymupdf');
   const [ingestPipelineDescriptors, setIngestPipelineDescriptors] = useState<PipelineDescriptor[]>([]);
   const [ingestPipelineConfigs, setIngestPipelineConfigs] = useState<Record<string, PipelineOptions>>({});
+  const [pluginConfigFiles, setPluginConfigFiles] = useState<Record<string, string>>({});
+  const [pluginConfigNotice, setPluginConfigNotice] = useState('');
+  const [pluginConfigNoticeError, setPluginConfigNoticeError] = useState(false);
   const [embedderConfigs, setEmbedderConfigs] = useState<Record<string, PipelineOptions>>({});
   const [pipelineOptions, setPipelineOptions] = useState<PipelineOptions>({});
   const [embedderOptions, setEmbedderOptions] = useState<PipelineOptions>({});
@@ -597,6 +606,7 @@ function App() {
     libraryPaths,
     ingestPipelineDescriptors,
     ingestPipelineConfigs,
+    pluginConfigFiles,
     call,
     dispatchBackgroundTask,
     backgroundTasks,
@@ -2094,6 +2104,7 @@ function App() {
     setEmbeddingModel(saved.embedding_model || DEFAULT_EMBEDDING_MODEL);
     setIngestPipeline(saved.ingest_pipeline || 'pymupdf');
     setIngestPipelineConfigs(saved.ingest_pipeline_configs || {});
+    setPluginConfigFiles(saved.plugin_config_files || {});
     setEmbedderConfigs(saved.embedder_configs || {});
     setHasHfToken(Boolean(saved.has_hf_token));
     setHasEnvSecrets(saved.has_env_secrets || {});
@@ -2111,6 +2122,7 @@ function App() {
     setEmbeddingModel(saved.embedding_model || DEFAULT_EMBEDDING_MODEL);
     setIngestPipeline(saved.ingest_pipeline || 'pymupdf');
     setIngestPipelineConfigs(saved.ingest_pipeline_configs || {});
+    setPluginConfigFiles(saved.plugin_config_files || {});
     setEmbedderConfigs(saved.embedder_configs || {});
     setHasHfToken(Boolean(saved.has_hf_token));
     setHasEnvSecrets(saved.has_env_secrets || {});
@@ -2128,6 +2140,7 @@ function App() {
       embedding_model: embeddingModel,
       ingest_pipeline: ingestPipeline,
       ingest_pipeline_configs: ingestPipelineConfigs,
+      plugin_config_files: pluginConfigFiles,
       embedder_configs: embedderConfigs,
       layout_lab_dir: layoutLabDir,
       allow_prerelease_updates: allowPrereleaseUpdates,
@@ -2145,10 +2158,13 @@ function App() {
 
   async function saveIngestPipeline(pipeline: string) {
     const nextPipeline = pipeline.trim() || 'pymupdf';
-    const nextConfigs = {
-      ...ingestPipelineConfigs,
-      [ingestPipeline]: pipelineOptions,
-    };
+    const currentAttached = Boolean(pluginConfigFiles[ingestPipeline]);
+    const nextConfigs = currentAttached
+      ? ingestPipelineConfigs
+      : {
+        ...ingestPipelineConfigs,
+        [ingestPipeline]: pipelineOptions,
+      };
     const nextDescriptor = ingestPipelineDescriptors.find(
       (item) => item.spec === nextPipeline || item.provider === nextPipeline,
     ) ?? null;
@@ -2158,21 +2174,84 @@ function App() {
     setPipelineOptions(nextOptions);
     await persistSettings(settingsSnapshot({
       ingest_pipeline: nextPipeline,
-      ingest_pipeline_configs: {
-        ...nextConfigs,
-        [nextPipeline]: nextOptions,
-      },
+      ingest_pipeline_configs: pluginConfigFiles[nextPipeline]
+        ? nextConfigs
+        : {
+          ...nextConfigs,
+          [nextPipeline]: nextOptions,
+        },
     }));
   }
 
   async function savePipelineOptions(nextOptions: PipelineOptions) {
     setPipelineOptions(nextOptions);
+    const attachedPath = pluginConfigFiles[ingestPipeline];
+    if (attachedPath) {
+      const descriptor = ingestPipelineDescriptors.find(
+        (item) => item.spec === ingestPipeline || item.provider === ingestPipeline,
+      ) ?? null;
+      const payload = serializePluginConfig(pluginConfigToSave(descriptor, nextOptions));
+      const write = await window.vera.writePluginConfigFile(attachedPath, payload);
+      if (!write.ok) {
+        setPluginConfigNotice(`Could not save ${fileName(attachedPath)}: ${write.error}`);
+        setPluginConfigNoticeError(true);
+      } else {
+        setPluginConfigNotice(`Saved to ${fileName(attachedPath)}.`);
+        setPluginConfigNoticeError(false);
+      }
+      return;
+    }
     const nextConfigs = {
       ...ingestPipelineConfigs,
       [ingestPipeline]: nextOptions,
     };
     setIngestPipelineConfigs(nextConfigs);
     await persistSettings(settingsSnapshot({ ingest_pipeline_configs: nextConfigs }));
+  }
+
+  async function attachPluginConfigFile(filePath: string, options: PipelineOptions) {
+    const nextFiles = { ...pluginConfigFiles, [ingestPipeline]: filePath };
+    setPluginConfigFiles(nextFiles);
+    setPipelineOptions(options);
+    setPluginConfigNotice('');
+    setPluginConfigNoticeError(false);
+    await persistSettings(settingsSnapshot({ plugin_config_files: nextFiles }));
+  }
+
+  async function detachPluginConfigFile() {
+    const nextFiles = { ...pluginConfigFiles };
+    delete nextFiles[ingestPipeline];
+    setPluginConfigFiles(nextFiles);
+    const descriptor = ingestPipelineDescriptors.find(
+      (item) => item.spec === ingestPipeline || item.provider === ingestPipeline,
+    ) ?? null;
+    setPipelineOptions(optionsForPlugin(descriptor, ingestPipelineConfigs[ingestPipeline]));
+    setPluginConfigNotice('');
+    setPluginConfigNoticeError(false);
+    await persistSettings(settingsSnapshot({ plugin_config_files: nextFiles }));
+  }
+
+  async function reloadAttachedPluginConfig() {
+    const attachedPath = pluginConfigFiles[ingestPipeline];
+    if (!attachedPath) return;
+    const read = await window.vera.readPluginConfigFile(attachedPath);
+    if (!read.ok) {
+      setPluginConfigNotice(`Could not read ${fileName(attachedPath)}: ${read.error}`);
+      setPluginConfigNoticeError(true);
+      return;
+    }
+    const descriptor = ingestPipelineDescriptors.find(
+      (item) => item.spec === ingestPipeline || item.provider === ingestPipeline,
+    ) ?? null;
+    const resolved = resolvePluginConfigFromFile(descriptor, read.text);
+    if (!resolved.ok) {
+      setPluginConfigNotice(resolved.error);
+      setPluginConfigNoticeError(true);
+      return;
+    }
+    setPipelineOptions(resolved.options);
+    setPluginConfigNotice(`Reloaded ${fileName(attachedPath)}.`);
+    setPluginConfigNoticeError(false);
   }
 
   async function saveEmbedderOptions(nextOptions: PipelineOptions) {
@@ -2400,6 +2479,7 @@ function App() {
       setEmbeddingModel(saved.embedding_model || DEFAULT_EMBEDDING_MODEL);
       setIngestPipeline(saved.ingest_pipeline || 'pymupdf');
       setIngestPipelineConfigs(saved.ingest_pipeline_configs || {});
+      setPluginConfigFiles(saved.plugin_config_files || {});
       setEmbedderConfigs(saved.embedder_configs || {});
       setHasHfToken(Boolean(saved.has_hf_token));
       setHasEnvSecrets(saved.has_env_secrets || {});
@@ -2423,11 +2503,36 @@ function App() {
     const descriptor = ingestPipelineDescriptors.find(
       (item) => item.spec === ingestPipeline || item.provider === ingestPipeline,
     ) ?? null;
-    setPipelineOptions(optionsForPlugin(
-      descriptor,
-      ingestPipelineConfigs[ingestPipeline],
-    ));
-  }, [ingestPipelineDescriptors, ingestPipeline, ingestPipelineConfigs]);
+    const attachedPath = pluginConfigFiles[ingestPipeline];
+    if (!attachedPath) {
+      setPluginConfigNotice('');
+      setPluginConfigNoticeError(false);
+      setPipelineOptions(optionsForPlugin(
+        descriptor,
+        ingestPipelineConfigs[ingestPipeline],
+      ));
+      return;
+    }
+    let cancelled = false;
+    void window.vera.readPluginConfigFile(attachedPath).then((read) => {
+      if (cancelled) return;
+      if (!read.ok) {
+        setPluginConfigNotice(`Could not read ${fileName(attachedPath)}: ${read.error}`);
+        setPluginConfigNoticeError(true);
+        return;
+      }
+      const resolved = resolvePluginConfigFromFile(descriptor, read.text);
+      if (!resolved.ok) {
+        setPluginConfigNotice(resolved.error);
+        setPluginConfigNoticeError(true);
+        return;
+      }
+      setPipelineOptions(resolved.options);
+      setPluginConfigNotice('');
+      setPluginConfigNoticeError(false);
+    });
+    return () => { cancelled = true; };
+  }, [ingestPipelineDescriptors, ingestPipeline, ingestPipelineConfigs, pluginConfigFiles]);
 
   useEffect(() => {
     if (!embeddingDescriptors.length) return;
@@ -2676,6 +2781,9 @@ function App() {
                   ingestPipeline={ingestPipeline}
                   ingestPipelineDescriptors={ingestPipelineDescriptors}
                   pipelineOptions={pipelineOptions}
+                  attachedPluginConfigPath={pluginConfigFiles[ingestPipeline] || ''}
+                  pluginConfigNotice={pluginConfigNotice}
+                  pluginConfigNoticeError={pluginConfigNoticeError}
                   libraryModel={convertLibraryModel}
                   libraryPolicyNote={libraryPolicyNote}
                   busy={busy}
@@ -2698,6 +2806,9 @@ function App() {
                   onSaveEmbedderOptions={(next) => { void saveEmbedderOptions(next); }}
                   onSaveIngestPipeline={(pipeline) => { void saveIngestPipeline(pipeline); }}
                   onSavePipelineOptions={(next) => { void savePipelineOptions(next); }}
+                  onAttachPluginConfig={(filePath, options) => { void attachPluginConfigFile(filePath, options); }}
+                  onDetachPluginConfig={() => { void detachPluginConfigFile(); }}
+                  onReloadPluginConfig={() => { void reloadAttachedPluginConfig(); }}
                   onChoosePdfs={() => { void choosePdfs(); }}
                   onChooseDirectory={() => { void chooseBatchDirectory(); }}
                   onToggleSelectedPdf={toggleSelectedPdf}

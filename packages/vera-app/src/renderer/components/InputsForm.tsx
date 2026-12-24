@@ -33,14 +33,25 @@ export function mergePipelineFieldValues(
     const savedValue = saved?.[field.key];
     merged[field.key] = savedValue === undefined ? defaultFor(field) : savedValue;
   }
-  if (descriptor.capabilities?.extraction_supported && saved?.extraction_manifest !== undefined) {
-    merged.extraction_manifest = saved.extraction_manifest;
+  if (descriptor.capabilities?.extraction_supported && saved?.plugin_config !== undefined) {
+    merged.plugin_config = saved.plugin_config;
   }
   return merged;
 }
 
 function isRecord(value: unknown): value is Record<string, JsonValue> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function hasDeclaredPluginSchema(descriptor: PipelineDescriptor | null | undefined): boolean {
+  if (!descriptor) return false;
+  for (const template of descriptor.extraction_templates ?? []) {
+    const manifest = template.manifest;
+    if (isRecord(manifest) && typeof manifest.$schema === 'string' && isRecord(manifest.$defs)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function pluginInputsSchema(descriptor: PipelineDescriptor | null | undefined): RJSFSchema | null {
@@ -216,7 +227,7 @@ export function formDataForSchema(schema: RJSFSchema, options: PipelineOptions):
       if (!prop || typeof prop !== 'object') continue;
       settings[key] = options[key] !== undefined ? options[key] : ((prop.default ?? '') as JsonValue);
     }
-    return { settings, extract: savedExtract(options.extraction_manifest, schema) };
+    return { settings, extract: savedExtract(options.plugin_config, schema) };
   }
   const data: Record<string, JsonValue> = {};
   for (const key of Object.keys(properties)) {
@@ -234,11 +245,11 @@ export function optionsFromFormData(
   const properties = schema.properties ?? {};
   if (properties.settings && properties.extract) {
     const settings = isRecord(data.settings) ? data.settings : {};
-    const extract = isRecord(data.extract) ? data.extract : savedExtract(previous.extraction_manifest, schema);
+    const extract = isRecord(data.extract) ? data.extract : savedExtract(previous.plugin_config, schema);
     return {
       ...previous,
       ...settings,
-      extraction_manifest: { settings, extract },
+      plugin_config: { settings, extract },
     };
   }
   const next: PipelineOptions = { ...previous };
@@ -248,13 +259,13 @@ export function optionsFromFormData(
   return next;
 }
 
-function manifestSettings(value: JsonValue | undefined): PipelineOptions {
+function configSettings(value: JsonValue | undefined): PipelineOptions {
   if (!isRecord(value) || !isRecord(value.settings)) return {};
   return { ...value.settings };
 }
 
 /**
- * The reader's saved template when one exists, otherwise the plugin defaults.
+ * The reader's saved plugin config when one exists, otherwise the plugin defaults.
  * Saved values win, including fields the user added. The plugin schema is only read.
  */
 export function optionsForPlugin(
@@ -265,13 +276,13 @@ export function optionsForPlugin(
   if (!saved || !Object.keys(saved).length) return defaults;
   return {
     ...defaults,
-    ...manifestSettings(saved.extraction_manifest),
+    ...configSettings(saved.plugin_config),
     ...saved,
   };
 }
 
-/** What Save template writes: the form's current inputs, not the plugin schema. */
-export function templateToSave(
+/** What saving a plugin config writes: the form's current inputs, not the plugin schema. */
+export function pluginConfigToSave(
   descriptor: PipelineDescriptor | null | undefined,
   values: PipelineOptions,
 ): PipelineOptions {
@@ -281,12 +292,12 @@ export function templateToSave(
   return optionsFromFormData(schema, formDataForSchema(schema, resolved), resolved);
 }
 
-export function serializePluginTemplate(options: PipelineOptions): string {
+export function serializePluginConfig(options: PipelineOptions): string {
   return `${JSON.stringify(options, null, 2)}\n`;
 }
 
-/** A saved template is pipeline options. A plugin schema file is refused. */
-export function parsePluginTemplate(
+/** A saved plugin config is pipeline options. A plugin schema file is refused. */
+export function parsePluginConfig(
   text: string,
 ): { ok: true; options: PipelineOptions } | { ok: false; error: string } {
   let parsed: unknown;
@@ -295,17 +306,27 @@ export function parsePluginTemplate(
   } catch {
     return { ok: false, error: 'That file is not valid JSON.' };
   }
-  if (!isRecord(parsed)) return { ok: false, error: 'A template file must be a JSON object.' };
+  if (!isRecord(parsed)) return { ok: false, error: 'A plugin config file must be a JSON object.' };
   if (typeof parsed.$schema === 'string' && isRecord(parsed.$defs)) {
-    return { ok: false, error: 'That file is the plugin template, not a saved template.' };
+    return { ok: false, error: 'That file is the plugin schema, not a saved plugin config.' };
   }
   if (
-    parsed.extraction_manifest !== undefined
+    parsed.plugin_config !== undefined
     || (!isRecord(parsed.settings) && !isRecord(parsed.extract) && !Array.isArray(parsed.attributes) && !Array.isArray(parsed.regions))
   ) {
     return { ok: true, options: parsed };
   }
-  return { ok: true, options: { extraction_manifest: parsed } };
+  return { ok: true, options: { plugin_config: parsed } };
+}
+
+/** Parse a plugin config JSON file and resolve it against the active plugin's defaults. */
+export function resolvePluginConfigFromFile(
+  descriptor: PipelineDescriptor | null | undefined,
+  text: string,
+): { ok: true; options: PipelineOptions } | { ok: false; error: string } {
+  const parsed = parsePluginConfig(text);
+  if (!parsed.ok) return parsed;
+  return { ok: true, options: optionsForPlugin(descriptor, parsed.options) };
 }
 
 export type InputSection = {
@@ -318,6 +339,8 @@ type InputsFormContext = {
   sections: InputSection[];
   activeSection: string;
   onSelectSection: (name: string) => void;
+  pluginName: string;
+  schemaDriven: boolean;
 };
 
 function resolveSchemaNode(root: RJSFSchema, node: RJSFSchema): RJSFSchema {
@@ -489,11 +512,23 @@ function CompactObjectTemplate(props: ObjectFieldTemplateProps) {
             </button>
           ))}
         </div>
-        {visible.map((property) => (
-          <div key={property.name} role="tabpanel" hidden={property.name !== active} className="inputsTabPanel">
-            {property.content}
-          </div>
-        ))}
+        {visible.map((property) => {
+          const section = sections.find((item) => item.name === property.name);
+          const showExtractNote = Boolean(
+            context?.schemaDriven && (property.name === 'extract' || section?.hasArrays),
+          );
+          const pluginLabel = context?.pluginName || 'this plugin';
+          return (
+            <div key={property.name} role="tabpanel" hidden={property.name !== active} className="inputsTabPanel">
+              {showExtractNote ? (
+                <p className="inputsExtractNote">
+                  Plugin config entries below follow {pluginLabel}&apos;s schema — add, edit, reorder, or remove fields, sheets, and regions to configure what is extracted.
+                </p>
+              ) : null}
+              {property.content}
+            </div>
+          );
+        })}
       </div>
     );
   }
@@ -645,12 +680,14 @@ export function InputsForm({
   schema,
   values,
   disabled = false,
+  headerSlot,
   onChange,
 }: {
   descriptor?: PipelineDescriptor | null;
   schema?: RJSFSchema | null;
   values: PipelineOptions;
   disabled?: boolean;
+  headerSlot?: ReactNode;
   onChange: (next: PipelineOptions) => void;
 }) {
   const resolved = schema ?? pluginInputsSchema(descriptor);
@@ -665,30 +702,54 @@ export function InputsForm({
   const preferred = defaultInputSection(sections);
   const [selected, setSelected] = useState(preferred);
   const activeSection = sections.some((section) => section.name === selected) ? selected : preferred;
+  const pluginName = descriptor?.label || descriptor?.spec || descriptor?.provider || '';
+  const schemaDriven = hasDeclaredPluginSchema(descriptor);
   return (
-    <div className="inputsForm">
-      <Form
-        schema={formSchema}
-        validator={validator}
-        formData={formData}
-        disabled={disabled}
-        liveValidate={false}
-        noHtml5Validate
-        idPrefix={descriptor?.spec || 'inputs'}
-        formContext={{ sections, activeSection, onSelectSection: setSelected } satisfies InputsFormContext}
-        widgets={{ CheckboxWidget }}
-        templates={{
-          FieldTemplate: InputsFieldTemplate,
-          ObjectFieldTemplate: CompactObjectTemplate,
-          ArrayFieldTemplate: CompactArrayTemplate,
-          ArrayFieldItemTemplate: CompactArrayItemTemplate,
-        }}
-        onChange={(event) => {
-          onChange(optionsFromFormData(resolved, event.formData as Record<string, JsonValue>, values));
-        }}
-      >
-        <span />
-      </Form>
+    <div className={descriptor ? 'inputsForm has-config-sections' : 'inputsForm'}>
+      {descriptor ? (
+        <div className="inputsConfigBanner" role="region" aria-label="Plugin config editor">
+          <div className="inputsConfigBannerHead">
+            <span className="inputsConfigTitle">Plugin config editor</span>
+            {pluginName ? <span className="inputsConfigPluginBadge">{pluginName}</span> : null}
+          </div>
+          <p className="inputsConfigSubtitle">
+            {schemaDriven
+              ? `Building the plugin config for ${pluginName}. Every field follows ${pluginName}'s declared schema.`
+              : `Editing plugin config options for ${pluginName}, driven by ${pluginName}'s declared schema.`}
+          </p>
+        </div>
+      ) : null}
+      {headerSlot ? <div className="inputsConfigSourceSlot">{headerSlot}</div> : null}
+      <div className={descriptor && sections.length < 2 ? 'inputsFlatPanel' : 'inputsFormBody'}>
+        <Form
+          schema={formSchema}
+          validator={validator}
+          formData={formData}
+          disabled={disabled}
+          liveValidate={false}
+          noHtml5Validate
+          idPrefix={descriptor?.spec || 'inputs'}
+          formContext={{
+            sections,
+            activeSection,
+            onSelectSection: setSelected,
+            pluginName,
+            schemaDriven,
+          } satisfies InputsFormContext}
+          widgets={{ CheckboxWidget }}
+          templates={{
+            FieldTemplate: InputsFieldTemplate,
+            ObjectFieldTemplate: CompactObjectTemplate,
+            ArrayFieldTemplate: CompactArrayTemplate,
+            ArrayFieldItemTemplate: CompactArrayItemTemplate,
+          }}
+          onChange={(event) => {
+            onChange(optionsFromFormData(resolved, event.formData as Record<string, JsonValue>, values));
+          }}
+        >
+          <span />
+        </Form>
+      </div>
       {descriptor?.notes?.length ? <p className="sideMuted">{descriptor.notes.join(' ')}</p> : null}
     </div>
   );

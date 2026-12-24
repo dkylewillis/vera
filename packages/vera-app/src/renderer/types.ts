@@ -156,6 +156,9 @@ export interface VeraApi {
   saveAny(): Promise<string | null>;
   saveTextFile(suggestedName: string, contents: string): Promise<string | null>;
   openTextFile(): Promise<string | null>;
+  pickPluginConfigFile(): Promise<{ path: string; text: string } | null>;
+  readPluginConfigFile(filePath: string): Promise<{ ok: true; text: string } | { ok: false; error: string }>;
+  writePluginConfigFile(filePath: string, contents: string): Promise<{ ok: true } | { ok: false; error: string }>;
   openTargetReady(): Promise<void>;
   onOpenTarget(callback: (path: string, kind?: 'library' | 'folder') => void): () => void;
   onOpenSettings(callback: () => void): () => void;

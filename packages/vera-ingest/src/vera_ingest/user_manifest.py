@@ -10,7 +10,7 @@ from typing import Any
 from vera_doc import VeraDocument, index_database_path
 from vera_doc.library import find_library_root, read_manifest
 
-from .extraction import field_cards_document, validate_extraction_manifest
+from .extraction import field_cards_document, validate_plugin_config
 
 # Archives written before the rename stored the same object under this key.
 _PREVIOUS_KEY = "metadata_map"
@@ -99,7 +99,7 @@ def _cards_for_archive(archive: Path, metadata: dict[str, Any]) -> dict[str, Any
                 for item in configs:
                     if isinstance(item, dict) and str(item.get("id") or "") == extraction_id:
                         try:
-                            return field_cards_document(validate_extraction_manifest(item))
+                            return field_cards_document(validate_plugin_config(item))
                         except ValueError:
                             break
     parser_name = str(metadata.get("parser_name") or "")
